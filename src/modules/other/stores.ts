@@ -44,7 +44,7 @@ const LOGOS_SVG: Record<string, "silueta" | "original"> = {
   nequi: "silueta", nu: "silueta", bbva: "silueta", bancodebogota: "silueta", occidente: "silueta", homecenter: "silueta",
   falabella: "original", exito: "original", d1: "original", olimpica: "original", dominos: "original", claro: "original", itau: "original",
   // Redibujados a mano a partir del logo oficial (no están en Wikimedia Commons)
-  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta",
+  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta", frisby: "silueta", isimo: "silueta",
 };
 
 const g = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
@@ -94,6 +94,7 @@ export const STORES: Store[] = [
 
   /* ── Supermercados ── */
   s({ id: "d1", name: "D1", group: "supermercado", domain: "tiendasd1.com", domains: ["d1.com.co"], aliases: ["tiendas d1", "tienda d1"], color: "#E30613" }),
+  s({ id: "isimo", name: "Ísimo", group: "supermercado", domain: "isimo.com.co", aliases: ["isimo", "tiendas isimo"], color: "#111412" }),
   s({ id: "ara", name: "Ara", group: "supermercado", domain: "aratiendas.com", aliases: ["tiendas ara", "tienda ara"], color: "#EB6018" }),
   s({ id: "olimpica", name: "Olímpica", group: "supermercado", domain: "olimpica.com", aliases: ["sao"], color: "#E30613" }),
   s({ id: "carulla", name: "Carulla", group: "supermercado", domain: "carulla.com", color: "#006341" }),
@@ -108,6 +109,7 @@ export const STORES: Store[] = [
   s({ id: "starbucks", name: "Starbucks", group: "comida", domain: "starbucks.com.co", color: "#00704A" }),
   s({ id: "mcdonalds", name: "McDonald's", group: "comida", domain: "mcdonalds.com.co", aliases: ["mcdonalds", "mc donalds"], color: "#FFC72C" }),
   s({ id: "kfc", name: "KFC", group: "comida", domain: "kfc.com.co", color: "#E4002B" }),
+  s({ id: "frisby", name: "Frisby", group: "comida", domain: "frisby.com.co", color: "#E30613" }),
   s({ id: "dominos", name: "Domino's", group: "comida", domain: "dominos.com.co", aliases: ["dominos"], color: "#006491" }),
 
   /* ── Transporte y gasolina ── */
@@ -131,6 +133,8 @@ export const STORES: Store[] = [
   s({ id: "primevideo", name: "Prime Video", group: "suscripcion", domain: "primevideo.com", aliases: ["amazon prime"], color: "#00A8E1" }),
   s({ id: "youtube", name: "YouTube", group: "suscripcion", domain: "youtube.com", aliases: ["youtube premium"], color: "#FF0000" }),
   s({ id: "openai", name: "ChatGPT", group: "suscripcion", domain: "openai.com", aliases: ["openai", "chat gpt"], color: "#000000" }),
+  s({ id: "claude", name: "Claude", group: "suscripcion", domain: "claude.ai", aliases: ["claude code", "anthropic"], color: "#D97757" }),
+  s({ id: "google", name: "Google", group: "suscripcion", domain: "google.com", aliases: ["google one", "google workspace", "google play", "youtube premium"], color: "#4285F4" }),
   s({ id: "adobe", name: "Adobe", group: "suscripcion", domain: "adobe.com", aliases: ["creative cloud"], color: "#FA0F00" }),
   s({ id: "canva", name: "Canva", group: "suscripcion", domain: "canva.com", color: "#3D5BD9" }),
   s({ id: "figma", name: "Figma", group: "suscripcion", domain: "figma.com", color: "#000000" }),
@@ -143,7 +147,7 @@ export const STORES: Store[] = [
   s({ id: "miloto", name: "Miloto", group: "apuestas", color: "#82CBEC" }),
 
   /* ── Gimnasios ── */
-  s({ id: "smartfit", name: "Smart Fit", group: "gimnasio", domain: "smartfit.com.co", aliases: ["smartfit"], color: "#FFB612" }),
+  s({ id: "smartfit", name: "Smart Fit", group: "gimnasio", domain: "smartfit.com.co", aliases: ["smartfit", "samrt fit", "smart fitt"], color: "#FFB612" }),
   s({ id: "bodytech", name: "Bodytech", group: "gimnasio", domain: "bodytech.com.co", aliases: ["body tech"], color: "#E30613" }),
 
   /* ── Bancos y billeteras ── */

@@ -3,6 +3,8 @@
 import { useState } from "react";
 import {
   siAdidas,
+  siClaude,
+  siGoogle,
   siApple,
   siFigma,
   siHandm,
@@ -28,6 +30,8 @@ import type { Store } from "@/modules/other/stores";
 /** Logotipos vectoriales oficiales (Simple Icons, CC0) por id de tienda */
 const VECTORES: Record<string, SimpleIcon> = {
   adidas: siAdidas,
+  claude: siClaude,
+  google: siGoogle,
   apple: siApple,
   figma: siFigma,
   hm: siHandm,
