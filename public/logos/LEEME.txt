@@ -1,3 +1,14 @@
 Coloca aquí logos oficiales (PNG o SVG) con el id de la marca como nombre de archivo.
 Ejemplos: morse.png, plata.svg, pse.png
 Se usan antes que cualquier otra fuente. Formato recomendado: cuadrado, fondo transparente, 128 px o más.
+
+Logos SVG descargados de Wikimedia Commons el 2026-11-28 (limpios de scripts y metadatos):
+amazon, mercadolibre, falabella, exito, homecenter (Sodimac), temu, shein, rappi, d1, olimpica, carulla,
+farmatodo, cruzverde, dominos, didi, claro, tigo, enel, cinemark, disneyplus, primevideo, openai, adobe,
+smartfit, bodytech, bancolombia, nequi, nu, bbva, bancodebogota, occidente, itau.
+Son marcas registradas de sus dueños: se usan solo para identificar la tienda o el banco.
+En src/modules/other/stores.ts (LOGOS_SVG) se elige si se pinta en «silueta» o «original».
+
+Sin SVG en Commons (pon el archivo aquí con este nombre y agrégalo a LOGOS_SVG):
+alkosto, ktronix, ara, jumbo, pricesmart, terpel, cinecolombia, canva, baloto, miloto,
+davivienda, daviplata, lulo, morse, plata, rappipay, pse.

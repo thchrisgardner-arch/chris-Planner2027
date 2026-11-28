@@ -24,7 +24,22 @@ export interface Store {
   color: string;
   wishlist?: boolean;
   svg?: "samsung" | "ikea";
+  /**
+   * Logo SVG en alta calidad guardado en public/logos (Wikimedia Commons, 2026-11-28).
+   * «silueta»: logotipo de texto o símbolo, se pinta en un solo tono sobre el color de la marca.
+   * «original»: ícono que ya trae su propio fondo de color, se muestra tal cual.
+   */
+  logo?: { src: string; modo: "silueta" | "original" };
 }
+
+/** Marcas con logo SVG en public/logos y cómo se muestra en el recuadro a color */
+const LOGOS_SVG: Record<string, "silueta" | "original"> = {
+  amazon: "silueta", mercadolibre: "silueta", temu: "silueta", shein: "silueta", rappi: "silueta", carulla: "silueta",
+  farmatodo: "silueta", cruzverde: "silueta", tigo: "silueta", enel: "silueta", cinemark: "silueta", disneyplus: "silueta",
+  primevideo: "silueta", didi: "silueta", openai: "silueta", adobe: "silueta", smartfit: "silueta", bodytech: "silueta", bancolombia: "silueta",
+  nequi: "silueta", nu: "silueta", bbva: "silueta", bancodebogota: "silueta", occidente: "silueta", homecenter: "silueta",
+  falabella: "original", exito: "original", d1: "original", olimpica: "original", dominos: "original", claro: "original", itau: "original",
+};
 
 const g = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
 
@@ -43,6 +58,7 @@ function s(def: Def): Store {
     domains: domain ? [domain, ...domains] : domains,
     aliases: [normalize(def.name), ...aliases],
     icons: def.svg ? [] : [...own, ...(domain ? [g(domain)] : local(def.id))],
+    ...(LOGOS_SVG[def.id] ? { logo: { src: `/logos/${def.id}.svg`, modo: LOGOS_SVG[def.id] } } : {}),
   };
 }
 
