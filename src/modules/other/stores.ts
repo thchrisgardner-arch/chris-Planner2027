@@ -34,7 +34,7 @@ export interface Store {
 }
 
 /** Íconos oficiales cuadrados (WebP 256 px) que pasó la persona el 2026-11-28 */
-const LOGOS_ICONO = new Set(["alkosto", "lulo", "davivienda", "daviplata", "ara", "jumbo", "pricesmart", "canva", "baloto", "miloto", "morse", "plata", "pse"]);
+const LOGOS_ICONO = new Set(["oxxo", "alkosto", "lulo", "davivienda", "daviplata", "ara", "jumbo", "pricesmart", "canva", "baloto", "miloto", "morse", "plata", "pse"]);
 
 /** Marcas con logo SVG en public/logos y cómo se muestra en el recuadro a color */
 const LOGOS_SVG: Record<string, "silueta" | "original"> = {
@@ -44,7 +44,7 @@ const LOGOS_SVG: Record<string, "silueta" | "original"> = {
   nequi: "silueta", nu: "silueta", bbva: "silueta", bancodebogota: "silueta", occidente: "silueta", homecenter: "silueta",
   falabella: "original", exito: "original", d1: "original", olimpica: "original", dominos: "original", claro: "original", itau: "original",
   // Redibujados a mano a partir del logo oficial (no están en Wikimedia Commons)
-  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta", frisby: "silueta", isimo: "silueta",
+  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta", frisby: "original", isimo: "silueta", dollarcity: "original", osto: "silueta", aire: "silueta", gasesdelcaribe: "silueta",
 };
 
 const g = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
@@ -95,6 +95,9 @@ export const STORES: Store[] = [
   /* ── Supermercados ── */
   s({ id: "d1", name: "D1", group: "supermercado", domain: "tiendasd1.com", domains: ["d1.com.co"], aliases: ["tiendas d1", "tienda d1"], color: "#E30613" }),
   s({ id: "isimo", name: "Ísimo", group: "supermercado", domain: "isimo.com.co", aliases: ["isimo", "tiendas isimo"], color: "#111412" }),
+  s({ id: "oxxo", name: "OXXO", group: "supermercado", domain: "oxxo.com.co", aliases: ["oxoo", "tienda oxxo"], color: "#C42522" }),
+  s({ id: "dollarcity", name: "Dollarcity", group: "tienda", domain: "dollarcity.com", aliases: ["dollar city"], color: "#0E9150" }),
+  s({ id: "osto", name: "Osto", group: "tienda", domain: "osto.com.co", color: "#E5131A" }),
   s({ id: "ara", name: "Ara", group: "supermercado", domain: "aratiendas.com", aliases: ["tiendas ara", "tienda ara"], color: "#EB6018" }),
   s({ id: "olimpica", name: "Olímpica", group: "supermercado", domain: "olimpica.com", aliases: ["sao"], color: "#E30613" }),
   s({ id: "carulla", name: "Carulla", group: "supermercado", domain: "carulla.com", color: "#006341" }),
@@ -109,7 +112,7 @@ export const STORES: Store[] = [
   s({ id: "starbucks", name: "Starbucks", group: "comida", domain: "starbucks.com.co", color: "#00704A" }),
   s({ id: "mcdonalds", name: "McDonald's", group: "comida", domain: "mcdonalds.com.co", aliases: ["mcdonalds", "mc donalds"], color: "#FFC72C" }),
   s({ id: "kfc", name: "KFC", group: "comida", domain: "kfc.com.co", color: "#E4002B" }),
-  s({ id: "frisby", name: "Frisby", group: "comida", domain: "frisby.com.co", color: "#E30613" }),
+  s({ id: "frisby", name: "Frisby", group: "comida", domain: "frisby.com.co", color: "#F7BF2E" }),
   s({ id: "dominos", name: "Domino's", group: "comida", domain: "dominos.com.co", aliases: ["dominos"], color: "#006491" }),
 
   /* ── Transporte y gasolina ── */
@@ -122,6 +125,8 @@ export const STORES: Store[] = [
   s({ id: "movistar", name: "Movistar", group: "servicios", domain: "movistar.co", color: "#019DF4" }),
   s({ id: "tigo", name: "Tigo", group: "servicios", domain: "tigo.com.co", aliases: ["une"], color: "#00377B" }),
   s({ id: "enel", name: "Enel", group: "servicios", domain: "enel.com", aliases: ["codensa", "enel codensa"], color: "#0555FA" }),
+  s({ id: "aire", name: "Air-e", group: "servicios", domain: "air-e.com", aliases: ["air-e", "air e", "recibo de la luz", "recibo de luz", "factura de la luz", "pago de la luz"], color: "#1A5DAD" }),
+  s({ id: "gasesdelcaribe", name: "Gases del Caribe", group: "servicios", domain: "gascaribe.com", aliases: ["gascaribe", "recibo del gas", "recibo de gas", "factura del gas", "pago del gas"], color: "#0F4C9A" }),
   s({ id: "cinecolombia", name: "Cine Colombia", group: "servicios", domain: "cinecolombia.com", color: "#13235B" }),
   s({ id: "cinemark", name: "Cinemark", group: "servicios", domain: "cinemark.com.co", color: "#C8102E" }),
 

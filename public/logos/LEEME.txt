@@ -14,3 +14,6 @@ alkosto, lulo, davivienda, daviplata, ara, jumbo, pricesmart, canva, baloto, mil
 
 Redibujados a mano en SVG a partir del logo oficial: terpel, cinecolombia, rappipay.
 Sin logo oficial todavía (versión simplificada): ktronix.
+
+Agregados el 2026-11-28: oxxo (imagen oficial, WebP), dollarcity y osto (recreados en SVG a partir del logo que pasó la persona).
+También: aire (Air-e, luz) y gasesdelcaribe (gas) recreados en SVG; frisby redibujado según su logo (rojo con borde blanco sobre amarillo).
