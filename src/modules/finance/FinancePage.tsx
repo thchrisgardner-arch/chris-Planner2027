@@ -23,6 +23,7 @@ import { endOfMonth, formatShortDate, monthKey, monthLabel, addMonths, relativeD
 import { formatCOP, formatKpiCOP, pct, sum } from "@/utils/money";
 import { cn } from "@/utils/cn";
 import { StoreLogo } from "@/components/ui/StoreLogo";
+import { IconoMovimiento } from "@/components/ui/IconoMovimiento";
 import { detectStoreInText } from "@/modules/other/stores";
 import { ActivityCard as ActivityWidget } from "@/modules/dashboard/DashboardWidgets";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, accountTypeLabel } from "./constants";
@@ -581,14 +582,7 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
             {shop ? (
               <StoreLogo store={shop} size={40} />
             ) : (
-            <span
-              className={cn(
-                "grid h-10 w-10 shrink-0 place-items-center rounded-[12px] border border-line",
-                t.type === "ingreso" ? "text-brand-soft" : t.type === "gasto" ? "text-warn" : "text-info",
-              )}
-            >
-              <ArrowLeftRight size={18} />
-            </span>
+              <IconoMovimiento descripcion={t.description} categoria={t.category} tipo={t.type} />
             )}
             <div className="min-w-0 flex-1">
               <p className="truncate text-[14px]">{t.description}</p>
