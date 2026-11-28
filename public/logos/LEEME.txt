@@ -17,3 +17,6 @@ Sin logo oficial todavía (versión simplificada): ktronix.
 
 Agregados el 2026-11-28: oxxo (imagen oficial, WebP), dollarcity y osto (recreados en SVG a partir del logo que pasó la persona).
 También: aire (Air-e, luz) y gasesdelcaribe (gas) recreados en SVG; frisby redibujado según su logo (rojo con borde blanco sobre amarillo).
+brasilia (Expreso Brasilia): imagen oficial que pasó la persona, WebP.
+booking: recreado en SVG («Booking» en blanco sobre azul); también se usa para hoteles, hostales y hospedajes.
+mrchuzz: recreado en SVG a partir del logo que pasó la persona.

@@ -34,7 +34,7 @@ export interface Store {
 }
 
 /** Íconos oficiales cuadrados (WebP 256 px) que pasó la persona el 2026-11-28 */
-const LOGOS_ICONO = new Set(["oxxo", "alkosto", "lulo", "davivienda", "daviplata", "ara", "jumbo", "pricesmart", "canva", "baloto", "miloto", "morse", "plata", "pse"]);
+const LOGOS_ICONO = new Set(["brasilia", "oxxo", "alkosto", "lulo", "davivienda", "daviplata", "ara", "jumbo", "pricesmart", "canva", "baloto", "miloto", "morse", "plata", "pse"]);
 
 /** Marcas con logo SVG en public/logos y cómo se muestra en el recuadro a color */
 const LOGOS_SVG: Record<string, "silueta" | "original"> = {
@@ -44,7 +44,7 @@ const LOGOS_SVG: Record<string, "silueta" | "original"> = {
   nequi: "silueta", nu: "silueta", bbva: "silueta", bancodebogota: "silueta", occidente: "silueta", homecenter: "silueta",
   falabella: "original", exito: "original", d1: "original", olimpica: "original", dominos: "original", claro: "original", itau: "original",
   // Redibujados a mano a partir del logo oficial (no están en Wikimedia Commons)
-  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta", frisby: "original", isimo: "silueta", dollarcity: "original", osto: "silueta", aire: "silueta", gasesdelcaribe: "silueta",
+  ktronix: "silueta", terpel: "silueta", cinecolombia: "silueta", rappipay: "silueta", frisby: "original", isimo: "silueta", dollarcity: "original", osto: "silueta", aire: "silueta", gasesdelcaribe: "silueta", booking: "silueta", mrchuzz: "silueta",
 };
 
 const g = (domain: string) => `https://www.google.com/s2/favicons?domain=${domain}&sz=128`;
@@ -113,12 +113,16 @@ export const STORES: Store[] = [
   s({ id: "mcdonalds", name: "McDonald's", group: "comida", domain: "mcdonalds.com.co", aliases: ["mcdonalds", "mc donalds"], color: "#FFC72C" }),
   s({ id: "kfc", name: "KFC", group: "comida", domain: "kfc.com.co", color: "#E4002B" }),
   s({ id: "frisby", name: "Frisby", group: "comida", domain: "frisby.com.co", color: "#F7BF2E" }),
+  s({ id: "mrchuzz", name: "Mr. Chuzz", group: "comida", aliases: ["mr chuzz", "mrchuzz", "mister chuzz"], color: "#000000" }),
   s({ id: "dominos", name: "Domino's", group: "comida", domain: "dominos.com.co", aliases: ["dominos"], color: "#006491" }),
 
   /* ── Transporte y gasolina ── */
   s({ id: "uber", name: "Uber", group: "transporte", domain: "uber.com", aliases: ["uber eats"], color: "#000000" }),
   s({ id: "didi", name: "DiDi", group: "transporte", domain: "didiglobal.com", color: "#FC4C02" }),
   s({ id: "terpel", name: "Terpel", group: "transporte", domain: "terpel.com", color: "#E30613" }),
+  s({ id: "brasilia", name: "Expreso Brasilia", group: "transporte", domain: "expresobrasilia.com", aliases: ["expreso brasilia", "brasilia"], color: "#E30917" }),
+  // Hospedajes: cualquier hotel, hostal o casa de huéspedes se muestra con Booking
+  s({ id: "booking", name: "Booking", group: "transporte", domain: "booking.com", aliases: ["booking", "hotel", "hostal", "hospedaje", "alojamiento", "huesped", "huespedes", "posada", "glamping"], color: "#003580" }),
 
   /* ── Servicios y telefonía ── */
   s({ id: "claro", name: "Claro", group: "servicios", domain: "claro.com.co", color: "#DA291C" }),
