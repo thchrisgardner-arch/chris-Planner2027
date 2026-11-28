@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:db": "node supabase/pruebas/migraciones.mjs"
+    "test:db": "node supabase/pruebas/migraciones.mjs && node supabase/pruebas/negocio.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
