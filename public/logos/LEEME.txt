@@ -9,6 +9,8 @@ smartfit, bodytech, bancolombia, nequi, nu, bbva, bancodebogota, occidente, itau
 Son marcas registradas de sus dueños: se usan solo para identificar la tienda o el banco.
 En src/modules/other/stores.ts (LOGOS_SVG) se elige si se pinta en «silueta» o «original».
 
-Sin SVG en Commons (pon el archivo aquí con este nombre y agrégalo a LOGOS_SVG):
-alkosto, ktronix, ara, jumbo, pricesmart, terpel, cinecolombia, canva, baloto, miloto,
-davivienda, daviplata, lulo, morse, plata, rappipay, pse.
+Íconos oficiales (WebP 256 px) a partir de las imágenes que pasó la persona el 2026-11-28:
+alkosto, lulo, davivienda, daviplata, ara, jumbo, pricesmart, canva, baloto, miloto, morse, plata, pse.
+
+Redibujados a mano en SVG a partir del logo oficial: terpel, cinecolombia, rappipay.
+Sin logo oficial todavía (versión simplificada): ktronix.

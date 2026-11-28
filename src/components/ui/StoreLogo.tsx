@@ -85,6 +85,10 @@ export function StoreLogo({ store, size = 32, className }: { store: Store; size?
             mask: `url(${store.logo.src}) center / contain no-repeat`,
           }}
         />
+      ) : store.logo?.modo === "icono" ? (
+        // Ícono oficial cuadrado: ocupa todo el recuadro (un poco ampliado para no dejar esquinas)
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={store.logo.src} alt={store.name} className="h-full w-full scale-[1.08] object-cover" />
       ) : store.logo ? (
         // Ícono que ya trae su propio fondo de color: tal cual
         // eslint-disable-next-line @next/next/no-img-element
