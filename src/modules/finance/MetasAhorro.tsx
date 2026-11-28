@@ -22,6 +22,7 @@ import {
   proximaFecha,
   recalcularPlan,
   ritmo,
+  puntosPlan,
   textoPlan,
   type FrecuenciaAporte,
   type PlanAporte,
@@ -32,6 +33,7 @@ import { useArchivoUrl } from "@/modules/proyectos/Imagenes";
 import type { SavingsGoal } from "@/types/db";
 import { formatShortDate } from "@/utils/dates";
 import { formatAmountInput, formatCOP, parseCOP } from "@/utils/money";
+import { cn } from "@/utils/cn";
 
 /**
  * Demo (?demo=1): los aportes viejos del fondo quedan ahorrados y los del viaje, saltados, para ver
@@ -51,7 +53,30 @@ export function sembrarAportesDemo(metas: SavingsGoal[], hoy: string) {
 
 /* ═════════ En la tarjeta de la meta ═════════ */
 /** Recuadro de información de la meta (proyección o plan): el mismo en todas las tarjetas */
-export const CAJA_META = "mt-3 grid gap-1 rounded-[16px] bg-bg-2 px-3.5 py-3 text-[13px] leading-snug";
+export const CAJA_META = "mt-3 rounded-[16px] bg-bg-2 px-3.5 py-3 text-[13px] leading-snug";
+
+export interface Punto {
+  etiqueta: string;
+  valor: string;
+  tono?: "alerta" | "suave";
+}
+
+/** Datos de la meta en puntos cortos: «• Etiqueta: valor» */
+export function PuntosMeta({ puntos }: { puntos: Punto[] }) {
+  return (
+    <ul className={cn(CAJA_META, "grid gap-1.5")}>
+      {puntos.map((p) => (
+        <li key={p.etiqueta} className="flex gap-2">
+          <span className={cn("mt-[7px] h-1.5 w-1.5 shrink-0 rounded-full", p.tono === "alerta" ? "bg-warn" : "bg-line-strong")} aria-hidden />
+          <span className="min-w-0">
+            <span className="text-muted">{p.etiqueta}:</span>{" "}
+            <span className={cn("font-medium", p.tono === "alerta" ? "text-warn" : p.tono === "suave" ? "text-muted" : "text-fg")}>{p.valor}</span>
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * Plan de aporte en la tarjeta: el recuadro con el plan y el ritmo, y debajo los aportes por confirmar
@@ -79,11 +104,8 @@ export function PlanEnTarjeta({ meta }: { meta: SavingsGoal }) {
   const r = ritmo(meta, plan, today);
   return (
     <>
-      <div className={CAJA_META}>
-        <p>{textoPlan(meta, plan, today)}</p>
-        <p className={r.diferencia < 0 ? "text-warn" : "text-muted"} aria-live="polite">
-          {r.texto}
-        </p>
+      <div aria-live="polite">
+        <PuntosMeta puntos={[...puntosPlan(meta, plan, today), { etiqueta: "Ritmo", valor: r.texto.replace(/\.$/, ""), tono: r.diferencia < 0 ? "alerta" : undefined }]} />
       </div>
       {pendientes.length ? (
         <ul className="mt-2 grid gap-2" aria-label={`Aportes por confirmar de ${meta.name}`}>

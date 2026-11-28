@@ -129,6 +129,35 @@ export function textoPlan(meta: Pick<SavingsGoal, "target_amount" | "current_amo
   return f ? `Con ${formatCOP(plan.monto)} ${cada} llegas el ${fechaConAnio(f, hoy)}.` : `Ahorra ${formatCOP(plan.monto)} ${cada}.`;
 }
 
+export interface PuntoPlan {
+  etiqueta: string;
+  valor: string;
+  /** «alerta» cuando con el aporte actual no se llega a la fecha */
+  tono?: "alerta";
+}
+
+/**
+ * El plan en puntos cortos para la tarjeta: aporte, cuándo llegas y, si con el aporte no
+ * alcanza la fecha de la meta, cuánto se necesita para llegar a tiempo.
+ */
+export function puntosPlan(meta: Pick<SavingsGoal, "target_amount" | "current_amount" | "target_date">, plan: PlanAporte, hoy: string): PuntoPlan[] {
+  if (meta.current_amount >= meta.target_amount) return [{ etiqueta: "Estado", valor: "Llegaste a la meta" }];
+  const cada = FRECUENCIAS.find((f) => f.value === plan.frecuencia)!.cada;
+  const f = fechaEstimada(meta, plan, hoy);
+  const necesario = meta.target_date && meta.target_date > hoy ? aporteNecesario(meta, plan, hoy) : null;
+  const noAlcanza = necesario !== null && plan.monto < necesario * 0.95;
+  const puntos: PuntoPlan[] = [
+    { etiqueta: "Aporte", valor: `${formatCOP(plan.monto)} ${cada}` },
+    {
+      etiqueta: "Llegas",
+      valor: f ? `${fechaConAnio(f, hoy)}${meta.target_date && !noAlcanza ? " · a tiempo" : ""}` : "En más de 30 años",
+      tono: noAlcanza ? "alerta" : undefined,
+    },
+  ];
+  if (noAlcanza) puntos.push({ etiqueta: `Para el ${fechaConAnio(meta.target_date!, hoy)}`, valor: `${formatCOP(necesario!)} ${cada}` });
+  return puntos;
+}
+
 /**
  * Al confirmar un aporte de más o de menos, una meta con fecha recalcula el valor de los siguientes
  * aportes; sin fecha, el aporte fijado no cambia (cambia la fecha estimada).

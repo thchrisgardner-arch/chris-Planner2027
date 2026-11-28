@@ -18,7 +18,7 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
 import type { SavingsGoal, Transaction } from "@/types/db";
-import { CAJA_META, ImagenMeta, PlanAporteForm, PlanEnTarjeta, sembrarAportesDemo } from "./MetasAhorro";
+import { ImagenMeta, PlanAporteForm, PlanEnTarjeta, PuntosMeta, sembrarAportesDemo, type Punto } from "./MetasAhorro";
 import { endOfMonth, formatShortDate, monthKey, monthLabel, addMonths, relativeDay } from "@/utils/dates";
 import { formatCOP, formatKpiCOP, pct, sum } from "@/utils/money";
 import { cn } from "@/utils/cn";
@@ -720,34 +720,15 @@ function Accounts() {
 function ProyeccionEnTarjeta({ meta, hoy }: { meta: SavingsGoal; hoy: string }) {
   const p = proyeccionMeta(meta, hoy);
   if (!p) return null;
-  return (
-    <div className={CAJA_META}>
-      {p.llega ? (
-        <p>
-          A tu ritmo (~{formatCOP(Math.round(p.ritmo / 1000) * 1000)} al mes) llega en <span className="font-medium">{mesTexto(p.llega)}</span>
-          {p.aTiempo === false ? <span className="text-danger">, después de su fecha</span> : p.aTiempo ? ", a tiempo" : ""}.
-        </p>
-      ) : (
-        <p>
-          {p.reciente
-            ? "Meta nueva: en unas semanas te digo a qué ritmo vas y cuándo llega."
-            : p.ritmo > 0
-              ? "A tu ritmo actual tardaría más de 10 años."
-              : "Aún no tiene ahorro: con el primer aporte te digo cuándo llega."}
-        </p>
-      )}
-      {p.llegaConExtra ? (
-        <p className="text-muted">
-          Con {formatCOP(p.extra)} más al mes, en {mesTexto(p.llegaConExtra)}.
-        </p>
-      ) : null}
-      {p.necesarioAlMes !== null && p.aTiempo !== true ? (
-        <p className="text-muted">
-          Para llegar en {mesTexto(monthKey(meta.target_date!))} necesitas {formatCOP(p.necesarioAlMes)} al mes.
-        </p>
-      ) : null}
-    </div>
-  );
+  const puntos: Punto[] = [];
+  if (p.reciente) puntos.push({ etiqueta: "Ritmo", valor: "en unas semanas te digo cómo vas", tono: "suave" });
+  else if (p.ritmo > 0) puntos.push({ etiqueta: "Ritmo", valor: `~${formatCOP(Math.round(p.ritmo / 1000) * 1000)} al mes` });
+  else puntos.push({ etiqueta: "Ritmo", valor: "aún sin ahorro", tono: "suave" });
+  if (p.llega) puntos.push({ etiqueta: "Llega", valor: `${mesTexto(p.llega)}${p.aTiempo === false ? " · después de su fecha" : p.aTiempo ? " · a tiempo" : ""}`, tono: p.aTiempo === false ? "alerta" : undefined });
+  else if (!p.reciente && p.ritmo > 0) puntos.push({ etiqueta: "Llega", valor: "en más de 10 años", tono: "alerta" });
+  if (p.llegaConExtra) puntos.push({ etiqueta: `Con ${formatCOP(p.extra)} más al mes`, valor: mesTexto(p.llegaConExtra) });
+  if (p.necesarioAlMes !== null && p.aTiempo !== true) puntos.push({ etiqueta: `Para ${mesTexto(monthKey(meta.target_date!))}`, valor: `${formatCOP(p.necesarioAlMes)} al mes` });
+  return <PuntosMeta puntos={puntos} />;
 }
 
 function Savings() {

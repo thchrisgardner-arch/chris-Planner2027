@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { formatCOP } from "../../utils/money";
-import { aporteNecesario, aportesPendientes, fechaEstimada, fechasAporte, recalcularPlan, ritmo, textoPlan, type PlanAporte } from "./planAporte";
+import { aporteNecesario, aportesPendientes, fechaEstimada, fechasAporte, recalcularPlan, puntosPlan, ritmo, textoPlan, type PlanAporte } from "./planAporte";
 
 const HOY = "2026-11-27";
 const c = (txt: string) => txt.replace(/\$([\d.]+\d)/g, (_, v: string) => formatCOP(Number(v.replace(/\./g, ""))));
@@ -59,5 +59,27 @@ describe("texto del plan cuando la cuota no alcanza la fecha", () => {
     const plan: PlanAporte = { frecuencia: "mensual", monto: 500_000, inicio: "2026-11-27", base: 4_000_000 };
     const t = textoPlan(meta, plan, "2026-11-28").replace(/ /g, " ");
     expect(t).toMatch(/^Con \$ ?500\.000 cada mes llegas el \d+ de \w+ de 20\d\d\. Para el 24 de diciembre necesitas \$ ?56\.000\.000 cada mes\.$/);
+  });
+});
+
+describe("plan en puntos para la tarjeta", () => {
+  const HOY2 = "2026-11-28";
+  const plan: PlanAporte = { frecuencia: "mensual", monto: 500_000, inicio: HOY2, base: 0 };
+  const c = (s: string) => s.replace(/ /g, " ");
+  it("con el aporte no alcanza la fecha: avisa y dice cuánto se necesita", () => {
+    const p = puntosPlan({ target_amount: 50_000_000, current_amount: 0, target_date: "2027-12-24" }, plan, HOY2).map((x) => ({ ...x, valor: c(x.valor) }));
+    expect(p[0]).toEqual({ etiqueta: "Aporte", valor: "$ 500.000 cada mes".replace(/ /g, " ") });
+    expect(p[1].etiqueta).toBe("Llegas");
+    expect(p[1].tono).toBe("alerta");
+    expect(p[2].etiqueta).toBe("Para el 24 de diciembre de 2027");
+  });
+  it("a tiempo y sin fecha", () => {
+    const aTiempo = puntosPlan({ target_amount: 1_000_000, current_amount: 0, target_date: "2027-12-24" }, plan, HOY2);
+    expect(aTiempo).toHaveLength(2);
+    expect(aTiempo[1].valor).toContain("a tiempo");
+    expect(puntosPlan({ target_amount: 1_000_000, current_amount: 0, target_date: null }, plan, HOY2)[1].valor).not.toContain("a tiempo");
+  });
+  it("meta cumplida", () => {
+    expect(puntosPlan({ target_amount: 100, current_amount: 100, target_date: null }, plan, HOY2)).toEqual([{ etiqueta: "Estado", valor: "Llegaste a la meta" }]);
   });
 });
