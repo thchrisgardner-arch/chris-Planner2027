@@ -127,7 +127,7 @@ export function ModalVenta({ cajas, onClose, onVendida, onAbrirCaja }: { cajas: 
           <ChoiceGroup<MedioPago> value={medio} onChange={setMedio} options={MEDIOS_VENTA.map((m) => ({ value: m.id, label: m.nombre }))} />
         </div>
         {delMedio.length ? (
-          <Field label="Con qué" hint={tarifaUsada ? `Comisión ${tarifaUsada.pct.toLocaleString("es-CO")} %${tarifaUsada.fijo ? ` + ${formatoMonto(tarifaUsada.fijo * 100)}` : ""}${tarifaUsada.iva_sobre_comision ? " + IVA" : ""}. En la caja entra lo que te llega.` : undefined}>
+          <Field label="Con qué" hint={tarifaUsada ? `Comisión ${tarifaUsada.pct.toLocaleString("es-CO")} %${tarifaUsada.fijo ? ` + ${formatoMonto(tarifaUsada.fijo * 100)}` : ""}${tarifaUsada.iva_sobre_comision ? " + IVA" : ""}${tarifaUsada.retencion_pct ? `, y retención de ${tarifaUsada.retencion_pct.toLocaleString("es-CO")} %` : ""}. En la caja entra lo que te llega.` : undefined}>
             {(id) => (
               <select id={id} value={tarifaUsada?.clave ?? ""} onChange={(e) => setTarifa(e.target.value)} className="focus-ring h-11 w-full cursor-pointer rounded-[14px] bg-bg-2 px-4 text-[15px]">
                 {delMedio.map((t) => (

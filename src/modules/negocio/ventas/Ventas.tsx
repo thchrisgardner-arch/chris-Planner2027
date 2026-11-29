@@ -287,7 +287,7 @@ function MisVentasHoy({ ventas, cajas, varios }: { ventas: Venta[] | null; cajas
         <div className="mt-4 h-20 animate-pulse rounded-[16px] bg-bg-2" aria-busy="true" />
       ) : ventas.length ? (
         <ul className="mt-3 flex flex-col divide-y divide-line">
-          {ventas.map((x) => (
+          {[...ventas].sort((a, b) => b.vendida_en.localeCompare(a.vendida_en)).map((x) => (
             <li key={x.id} className="flex items-center gap-3 py-2.5 text-[14px]">
               <span className="w-[72px] shrink-0 text-[12.5px] text-muted">{horaBogota(x.vendida_en)}</span>
               <span className="min-w-0 flex-1">
