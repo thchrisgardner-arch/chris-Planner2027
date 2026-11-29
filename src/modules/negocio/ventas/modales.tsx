@@ -11,7 +11,9 @@ import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
 import { formatoMonto, leerMonto } from "@/lib/negocio/cartera";
 import { MEDIOS_VENTA, horaBogota, textoDiferencia } from "@/lib/negocio/ventas";
-import type { CajaParaVender, MedioPago, TarifaNegocio, Venta } from "@/lib/negocio/tipos";
+import type { CajaParaVender, MedioPago, ProductoParaVender, TarifaNegocio, Venta } from "@/lib/negocio/tipos";
+import { formatoCantidad } from "@/lib/negocio/inventario";
+import { Carrito, cantidadesValidas, totalCarrito, type LineaCarrito } from "./Carrito";
 import { cn } from "@/utils/cn";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 
@@ -54,6 +56,23 @@ export function ModalVenta({ cajas, onClose, onVendida, onAbrirCaja }: { cajas: 
   const [guardando, setGuardando] = useState(false);
   const [ultimas, setUltimas] = useState<{ monto: number; medio: MedioPago }[]>([]);
   const ref = useRef<HTMLInputElement>(null);
+  // C5: con el módulo de inventario se puede vender eligiendo productos (descuenta existencias)
+  const conInventario = !!datos?.negocio.modulos_activos.inventario;
+  const [modo, setModo] = useState<"valor" | "productos">("valor");
+  const [productos, setProductos] = useState<ProductoParaVender[]>([]);
+  const [lineas, setLineas] = useState<LineaCarrito[]>([]);
+  const negocioId = datos?.negocio.id;
+  const cargarProductos = useMemo(
+    () => () => {
+      if (!negocioId || !conInventario) return;
+      adaptador.productosParaVender(negocioId).then(setProductos, () => undefined);
+    },
+    [adaptador, negocioId, conInventario],
+  );
+  useEffect(() => {
+    cargarProductos();
+  }, [cargarProductos]);
+  const totalProductos = totalCarrito(lineas, productos);
 
   useEffect(() => {
     if (!datos) return;
@@ -71,16 +90,23 @@ export function ModalVenta({ cajas, onClose, onVendida, onAbrirCaja }: { cajas: 
   const vender = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setError(null);
-    const valor = leerMonto(monto);
+    const porProductos = modo === "productos";
+    const items = porProductos ? cantidadesValidas(lineas) : null;
+    const valor = porProductos ? totalProductos : leerMonto(monto);
+    if (porProductos && !lineas.length) return setError("Agrega al menos un producto.");
+    if (porProductos && !items) return setError("Revisa las cantidades.");
     if (!valor || valor <= 0) return setError("Escribe el valor de la venta.");
     if (!cajaId) return setError("Abre una caja para vender.");
     if (!datos) return;
     setGuardando(true);
     try {
-      await adaptador.registrarVenta(datos.negocio.id, { caja_id: cajaId, monto: valor, medio_pago: medio, tarifa_clave: tarifaUsada?.clave ?? null });
+      if (items) await adaptador.venderConProductos(datos.negocio.id, { caja_id: cajaId, items, medio_pago: medio, tarifa_clave: tarifaUsada?.clave ?? null });
+      else await adaptador.registrarVenta(datos.negocio.id, { caja_id: cajaId, monto: valor, medio_pago: medio, tarifa_clave: tarifaUsada?.clave ?? null });
       recordarCaja(cajaId);
       setUltimas((u) => [{ monto: valor, medio }, ...u].slice(0, 3));
       setMonto("");
+      setLineas([]);
+      if (items) cargarProductos();
       setMedio("efectivo");
       onVendida();
       ref.current?.focus();
@@ -119,9 +145,32 @@ export function ModalVenta({ cajas, onClose, onVendida, onAbrirCaja }: { cajas: 
       }
     >
       <form id="form-venta" onSubmit={vender} className="flex flex-col gap-4">
-        <Field label="Valor de la venta">
-          {(id) => <Input id={id} ref={ref} value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="numeric" placeholder="$ 25.000" autoFocus className="num h-14 text-[26px] font-bold" />}
-        </Field>
+        {conInventario ? (
+          <ChoiceGroup<"valor" | "productos">
+            value={modo}
+            onChange={(v) => {
+              setModo(v);
+              setError(null);
+            }}
+            options={[
+              { value: "valor", label: "Por valor" },
+              { value: "productos", label: "Con productos" },
+            ]}
+          />
+        ) : null}
+        {modo === "productos" ? (
+          <>
+            <Carrito productos={productos} lineas={lineas} onCambio={setLineas} />
+            <p className="flex items-baseline justify-between gap-3">
+              <span className="text-[13px] text-muted">Total</span>
+              <span className="figure num text-[26px] font-bold">{formatoMonto(totalProductos)}</span>
+            </p>
+          </>
+        ) : (
+          <Field label="Valor de la venta">
+            {(id) => <Input id={id} ref={ref} value={monto} onChange={(e) => setMonto(e.target.value)} inputMode="numeric" placeholder="$ 25.000" autoFocus className="num h-14 text-[26px] font-bold" />}
+          </Field>
+        )}
         <div className="flex flex-col gap-1.5">
           <span className="text-[13px] text-muted">¿Cómo te pagaron?</span>
           <ChoiceGroup<MedioPago> value={medio} onChange={setMedio} options={MEDIOS_VENTA.map((m) => ({ value: m.id, label: m.nombre }))} />
@@ -319,6 +368,8 @@ export function ModalDetalleVenta({ venta, caja, vendedor, onClose }: { venta: V
   const [anulando, setAnulando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const gestor = datos?.yo.rol === "dueno" || datos?.yo.rol === "admin";
+  const items = (datos?.ventas?.items ?? []).filter((i) => i.venta_id === venta.id);
+  const unidadDe = (id: string) => datos?.inventario?.productos.find((p) => p.id === id)?.unidad ?? "unidad";
   return (
     <Modal
       open
@@ -357,6 +408,18 @@ export function ModalDetalleVenta({ venta, caja, vendedor, onClose }: { venta: V
         ) : undefined
       }
     >
+      {items.length ? (
+        <ul className="mb-3 flex flex-col gap-1.5 rounded-[14px] bg-bg-2 p-3 text-[14px]" aria-label="Productos de la venta">
+          {items.map((i) => (
+            <li key={i.id} className="flex justify-between gap-3">
+              <span>
+                {i.nombre} <span className="text-muted">· {formatoCantidad(i.cantidad, unidadDe(i.producto_id))}</span>
+              </span>
+              <span className="num font-medium">{formatoMonto(Math.round(i.precio_unitario * i.cantidad))}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
       <dl className="flex flex-col divide-y divide-line text-[14px]">
         {(
           [

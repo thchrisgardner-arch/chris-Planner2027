@@ -146,3 +146,14 @@ describe("fechas tributarias", () => {
     expect(copiarAnio([fecha({ fecha: "2026-02-28" })], 2026)[0].fecha).toBe("2027-02-28");
   });
 });
+
+describe("C5 · deudas con proveedores en la caja proyectada", () => {
+  it("cada deuda pendiente sale en su fecha; las pagadas no", () => {
+    const d = (id: string, vence_en: string | null, pagado_en: string | null = null) => ({ id, negocio_id: "n", proveedor_id: "p1", concepto: "x", monto: 50_000, vence_en, pagado_en, movimiento_id: null, created_at: "" });
+    const ev = eventosFuturos(fin(), null, HOY, 30, [], [d("a", "2026-12-05"), d("b", "2026-11-20"), d("c", "2026-12-01", "2026-11-27")], [{ id: "p1", nombre: "El Prado" }]);
+    expect(ev.map((e) => [e.fecha, e.monto, e.texto])).toEqual([
+      ["2026-11-29", -50_000, "Proveedor: El Prado"],
+      ["2026-12-05", -50_000, "Proveedor: El Prado"],
+    ]);
+  });
+});

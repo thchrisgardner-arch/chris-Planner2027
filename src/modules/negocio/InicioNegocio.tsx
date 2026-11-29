@@ -12,7 +12,7 @@ import { filasCartera } from "@/lib/negocio/cartera";
 import { Recordatorios, ResumenCartera, fiadosDeCartera } from "./cobros/Cobros";
 import { hoyNegocio } from "./cobros/piezas";
 import { AlertasCaja, useCaja } from "./caja/Caja";
-import { AccesosRapidos, ActividadReciente, PanelCifras } from "./panel/Panel";
+import { AccesosRapidos, ActividadReciente, AlertaInventarioPanel, PanelCifras } from "./panel/Panel";
 import { AvisosTic } from "./caja/Impuestos";
 import { fechaCorta, nombreVisible } from "./comun";
 import { EtiquetaEstado, PildoraCobalto } from "./ui";
@@ -41,6 +41,7 @@ export function InicioNegocio() {
 
       <PanelCifras />
       <AccesosRapidos />
+      <AlertaInventarioPanel className="mb-3" />
 
       {cartera ? (
         <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">

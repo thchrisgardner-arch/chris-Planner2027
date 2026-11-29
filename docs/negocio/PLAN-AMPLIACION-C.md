@@ -2,7 +2,7 @@
 
 > **Aprobado el 28 nov 2026** con las propuestas de D1–D8 tal como están (§0). D7: no hay correcciones pendientes registradas; si aparecen, van en su propia rama.
 >
-> **Estado:** C1 hecha (rama `negocio/c1-modulos`, migraciones 1004 y 1005). C2 hecha (rama `negocio/c2-herramientas`, migración 1006). C3 hecha (rama `negocio/c3-fiado`, migración 1007). ⛔ **Parada:** pruebas con negocios reales de Barranquilla antes de C4.
+> **Estado:** C1 hecha (rama `negocio/c1-modulos`, migraciones 1004 y 1005). C2 hecha (rama `negocio/c2-herramientas`, migración 1006). C3 hecha (rama `negocio/c3-fiado`, migración 1007). C4 quedó reemplazada por D1 (anexo D). C5 hecha (rama `negocio/c5-inventario`, migración 1013): inventario básico, proveedores y deudas, productos en las ventas y alerta de Centavo. Sigue N4 con tu visto bueno.
 > Amplía `PLAN-ARQUITECTURA.md` (N1–N7). Todo lo que no se dice aquí sigue igual: esquema `negocio`, patrones RLS A–F, paleta Cobalto solo bajo `[data-espacio="negocio"]`, Personal separado, claves solo en `.env.local` y Vercel, y la app **nunca mueve dinero**.
 > **Base:** rama `negocio/n3-caja` (aún sin fusionar en `main`, PR #1). La rama de este anexo es `negocio/c0-ampliacion`.
 

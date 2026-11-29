@@ -5,9 +5,11 @@
  * Lo de plata solo lo ven dueño, admin y contador; los accesos dependen del rol y de los módulos.
  */
 import { useMemo } from "react";
-import { ArrowLeftRight, HandCoins, Link2, NotebookPen, ReceiptText, Smartphone, Lock, Banknote, Wallet, MinusCircle } from "lucide-react";
+import { ArrowUpRight, ArrowLeftRight, HandCoins, Link2, NotebookPen, ReceiptText, Smartphone, Lock, Banknote, Wallet, MinusCircle } from "lucide-react";
 import Link from "@/components/Enlace";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
+import { Asistente } from "@/components/asistentes/Asistente";
+import { alertaCentavo, productosPorAcabarse } from "@/lib/negocio/inventario";
 import { puede, puedeVender } from "@/lib/negocio/permisos";
 import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
 import { actividadReciente, textoVariacion, ventasHoy, ventasSemana, type TipoActividad } from "@/lib/negocio/panel";
@@ -169,5 +171,25 @@ export function ActividadReciente({ className }: { className?: string }) {
         <Banknote size={13} aria-hidden /> Poku Poku organiza tu plata; no la mueve ni la guarda.
       </p>
     </section>
+  );
+}
+
+/* ───────── C5 · Centavo avisa lo que se acaba ───────── */
+
+/** Tarjeta corta en el Panel: solo si hay productos por pedir (el detalle está en Inventario) */
+export function AlertaInventarioPanel({ className }: { className?: string }) {
+  const { datos } = useNegocio();
+  const productos = datos?.inventario?.productos;
+  const bajos = useMemo(() => productosPorAcabarse(productos ?? []), [productos]);
+  if (!datos?.negocio.modulos_activos.inventario || !bajos.length) return null;
+  return (
+    <Link href="/negocio/inventario" className={cn("card focus-ring flex items-center gap-3 p-4 transition-colors hover:bg-elev sm:p-5", className)} style={{ background: "var(--char-cobalt-soft)", color: "var(--char-cobalt-ink)" }}>
+      <Asistente id="centavo" size={48} decorativo animado pose="preocupado" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-[15px] font-bold">Toca pedir mercancía</span>
+        <span className="block text-[13.5px]">{alertaCentavo(bajos)}</span>
+      </span>
+      <ArrowUpRight size={18} aria-hidden className="shrink-0" />
+    </Link>
   );
 }
