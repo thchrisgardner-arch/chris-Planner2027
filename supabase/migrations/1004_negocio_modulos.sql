@@ -183,6 +183,7 @@ begin
   if exists (
     select 1 from referencia.parametros_legales p
     where p.clave = new.clave and p.id <> new.id
+      and p.vigente_desde <> new.vigente_desde   -- la misma fecha la resuelve el «unique» (on conflict)
       and p.vigente_desde <= coalesce(new.vigente_hasta, 'infinity'::date)
       and new.vigente_desde <= coalesce(p.vigente_hasta, 'infinity'::date)) then
     raise exception 'La vigencia de «%» se cruza con otra. Cierra la anterior (vigente hasta) antes de agregar la nueva.', new.clave

@@ -61,6 +61,9 @@ check("1003 se ejecuta dos veces sin errores", true);
 await correr("1004_negocio_modulos.sql");
 await correr("1004_negocio_modulos.sql");
 check("1004 se ejecuta dos veces sin errores", true);
+await correr("1005_referencia_valores.sql");
+await correr("1005_referencia_valores.sql");
+check("1005 (valores de referencia) se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -339,6 +342,11 @@ check("el valor vigente sale por fecha (después del cambio)", Number((await db.
 await falla("si falta el valor vigente, el cálculo no sigue", `select referencia.parametro('prueba_valor', '2029-12-31')`);
 await falla("sin sesión no se ve quién es admin de plataforma", `select * from referencia.admins_plataforma`);
 await db.exec(`reset role; delete from referencia.parametros_legales where clave = 'prueba_valor';`);
+await como("anon", null);
+check("el SMLMV vigente hoy viene de la tabla", Number((await db.query(`select referencia.parametro('smlmv', '2026-11-28') as v`)).rows[0].v) === 1750905);
+check("recargo dominical: 80 % el 30 jun 2026 y 90 % el 1 jul 2026", Number((await db.query(`select referencia.parametro('recargo_dominical_pct', '2026-06-30') as v`)).rows[0].v) === 80 && Number((await db.query(`select referencia.parametro('recargo_dominical_pct', '2026-07-01') as v`)).rows[0].v) === 90);
+check("jornada: 42 h desde el 15 jul 2026", Number((await db.query(`select referencia.parametro('jornada_max_semanal', '2026-07-15') as v`)).rows[0].v) === 42);
+check("hay temporadas de plantilla", (await n(`select count(*)::int n from referencia.temporadas_plantilla`)) === 5);
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");

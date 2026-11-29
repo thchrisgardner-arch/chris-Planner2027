@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
-    "test:db": "node supabase/pruebas/migraciones.mjs && node supabase/pruebas/negocio.mjs"
+    "test:db": "node supabase/pruebas/migraciones.mjs && node supabase/pruebas/negocio.mjs",
+    "datos:parametros": "node scripts/generar-parametros-sql.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
