@@ -4,8 +4,9 @@ import "./globals.css";
 import { Providers } from "@/components/providers/Providers";
 import { THEME_INIT_SCRIPT } from "@/lib/themeScript";
 
-// Inter en todo el proyecto: 300 cifras, 400 texto, 500 controles, 700 títulos
-const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["300", "400", "500", "700"], display: "swap" });
+// Inter en todo el proyecto: 300 cifras, 400 texto, 500 controles, 700 títulos, 900 titulares grandes
+// en mayúsculas (como la web: «¿Dónde trabajas hoy?»)
+const inter = Inter({ variable: "--font-inter", subsets: ["latin"], weight: ["300", "400", "500", "700", "900"], display: "swap" });
 
 export const metadata: Metadata = {
   title: "Poku Poku",
