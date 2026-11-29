@@ -1,7 +1,7 @@
 "use client";
 
 /** Modales del fiado: nuevo fiado en 3 toques, abono, recordatorio, tope y anulación. */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Check, MessageCircle, Search, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup, Field, Input, Textarea } from "@/components/ui/Field";
@@ -17,6 +17,9 @@ import { cn } from "@/utils/cn";
 import { fechaCorta } from "../comun";
 import { claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
+import { cajaPreferida } from "../ventas/modales";
+import { puedeVender } from "@/lib/negocio/permisos";
+import type { CajaParaVender } from "@/lib/negocio/tipos";
 
 /** Enlace de WhatsApp con el comprobante de un abono */
 export function enlaceComprobante(fila: Pick<FilaFiado, "fiado" | "cliente">, a: Pick<AbonoFiado, "monto" | "fecha">, negocio: Pick<Negocio, "nombre">, saldo: number | null): string {
@@ -245,6 +248,16 @@ export function ModalAbonoFiado({ fila, filas, mostrador, onClose, onListo }: { 
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [hecho, setHecho] = useState<{ monto: number; saldo: number | null } | null>(null);
+  // El abono en efectivo entra a la caja abierta de este dispositivo (cuenta en su cuadre)
+  const [caja, setCaja] = useState<CajaParaVender | null>(null);
+  useEffect(() => {
+    if (!datos || !datos.negocio.modulos_activos.caja_dia || !puedeVender(datos.yo)) return;
+    let vivo = true;
+    adaptador.mostradorVentas(datos.negocio.id).then((m) => vivo && setCaja(cajaPreferida(m.cajas)), () => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [adaptador, datos]);
 
   const opciones = mostrador
     ? mostrador.fiadosAbiertos.map((f) => ({ id: f.id, texto: `${f.cliente_nombre} · ${f.concepto}` }))
@@ -265,7 +278,7 @@ export function ModalAbonoFiado({ fila, filas, mostrador, onClose, onListo }: { 
     if (!datos) return;
     setGuardando(true);
     try {
-      await adaptador.registrarAbono(datos.negocio.id, { fiado_id: fiadoId, monto: valor, medio_pago: medio });
+      await adaptador.registrarAbono(datos.negocio.id, { fiado_id: fiadoId, monto: valor, medio_pago: medio, turno_id: medio === "efectivo" ? (caja?.turno_id ?? null) : null });
       await recargar();
       onListo?.();
       setHecho({ monto: valor, saldo: elegida ? elegida.estado.saldo - valor : null });
@@ -340,6 +353,7 @@ export function ModalAbonoFiado({ fila, filas, mostrador, onClose, onListo }: { 
           <span className="text-[13px] text-muted">¿Cómo te pagó?</span>
           <ChoiceGroup<MedioPago> value={medio} onChange={setMedio} options={MEDIOS_ABONO.map((m) => ({ value: m.id, label: m.nombre }))} />
         </div>
+        {medio === "efectivo" && caja?.turno_id ? <p className="text-[13px] text-muted">El efectivo entra a {caja.caja_nombre} y cuenta en su cuadre.</p> : null}
         {error ? (
           <p className="text-[13px] text-danger" role="alert">
             {error}
