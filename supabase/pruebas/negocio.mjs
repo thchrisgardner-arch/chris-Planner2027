@@ -91,6 +91,9 @@ check("1012 se ejecuta dos veces sin errores", true);
 await correr("1013_negocio_inventario.sql");
 await correr("1013_negocio_inventario.sql");
 check("1013 se ejecuta dos veces sin errores", true);
+await correr("1014_negocio_cotizaciones.sql");
+await correr("1014_negocio_cotizaciones.sql");
+check("1014 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -759,6 +762,68 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await como("authenticated", U.intruso, "x@otro.co");
   check("otro negocio no ve inventario ni proveedores", (await n(`select count(*)::int n from negocio.productos`)) === 0 && (await n(`select count(*)::int n from negocio.proveedores`)) === 0 && (await n(`select count(*)::int n from negocio.deudas_proveedor`)) === 0);
   await falla("otro negocio no vende productos ajenos", `select negocio.vender_con_productos('${N}', '${CAJA5}', '${items(ARROZ.id, 1)}'::jsonb)`);
+}
+
+// ── N4: de la cotización al cobro ──
+{
+  const u = async (sql, params) => (await db.query(sql, params)).rows[0];
+  const SOFI = mid("miembro");
+  await como("authenticated", U.duena, "ana@estudio.co");
+  const K1 = await u(`insert into negocio.cotizaciones (negocio_id, cliente_id, numero, estado, total) values ($1, $2, 99, 'aprobada', 5) returning id, numero, estado, total`, [N, C]);
+  check("la cotización arranca en borrador, con su número y sin totales inventados", K1.estado === "borrador" && Number(K1.total) === 0 && K1.numero >= 1);
+  const K2 = await u(`insert into negocio.cotizaciones (negocio_id, cliente_id, incluye_iva) values ($1, $2, true) returning id, numero`, [N, C]);
+  check("el número es consecutivo por negocio", K2.numero === K1.numero + 1);
+  await db.query(`insert into negocio.cotizacion_items (negocio_id, cotizacion_id, descripcion, cantidad, valor_unitario) values ($1, $2, 'Logo', 1, 120000000), ($1, $2, 'Horas de ajuste', 2.5, 8000000)`, [N, K2.id]);
+  const tot = await u(`select subtotal, iva, total from negocio.cotizaciones where id = $1`, [K2.id]);
+  check("el servidor suma los ítems y el IVA", Number(tot.subtotal) === 140000000 && Number(tot.iva) === 26600000 && Number(tot.total) === 166600000, JSON.stringify(tot));
+  await db.query(`update negocio.cotizaciones set total = 1 where id = $1`, [K2.id]);
+  check("los totales no se cambian a mano", Number((await u(`select total from negocio.cotizaciones where id = $1`, [K2.id])).total) === 166600000);
+  await falla("no se aprueba cambiando el estado a mano", `update negocio.cotizaciones set estado = 'aprobada' where id = '${K2.id}'`);
+  await db.query(`update negocio.cotizaciones set estado = 'enviada' where id = $1`, [K2.id]);
+  await falla("una cotización enviada no cambia sus ítems", `insert into negocio.cotizacion_items (negocio_id, cotizacion_id, descripcion, valor_unitario) values ('${N}', '${K2.id}', 'Extra', 100)`);
+  await falla("una cotización enviada no cambia su IVA", `update negocio.cotizaciones set incluye_iva = false where id = '${K2.id}'`);
+  await db.query(`update negocio.cotizaciones set estado = 'enviada' where id = $1`, [K1.id]);
+  await db.query(`update negocio.cotizaciones set estado = 'rechazada' where id = $1`, [K1.id]);
+  await falla("de rechazada no se vuelve a enviada sin pasar por borrador", `update negocio.cotizaciones set estado = 'enviada' where id = '${K1.id}'`);
+  await db.query(`update negocio.cotizaciones set estado = 'borrador' where id = $1`, [K1.id]);
+  await falla("sin ítems no se aprueba", `select negocio.aprobar_cotizacion('${K1.id}', 'Vacía', 100)`);
+
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro no ve cotizaciones", (await n(`select count(*)::int n from negocio.cotizaciones`)) === 0);
+  await falla("la miembro no aprueba cotizaciones", `select negocio.aprobar_cotizacion('${K2.id}', 'X', 50)`);
+
+  await como("authenticated", U.duena, "ana@estudio.co");
+  const cobrosAntes = await n(`select count(*)::int n from negocio.cobros`);
+  const PROY = (await u(`select negocio.aprobar_cotizacion($1, 'Marca Café La Loma', 50, negocio.hoy() + 5, negocio.hoy() + 35) as id`, [K2.id])).id;
+  const aprob = await u(`select estado, proyecto_id from negocio.cotizaciones where id = $1`, [K2.id]);
+  check("al aprobar queda aprobada y enlazada al proyecto", aprob.estado === "aprobada" && aprob.proyecto_id === PROY);
+  check("el proyecto nace con el presupuesto de la cotización", Number((await u(`select presupuesto from negocio.proyectos_finanzas where proyecto_id = $1`, [PROY])).presupuesto) === 166600000);
+  const cobrosN4 = (await db.query(`select concepto, monto from negocio.cobros where proyecto_id = $1 order by monto`, [PROY])).rows;
+  check("con 50 % se crean el anticipo y el saldo", (await n(`select count(*)::int n from negocio.cobros`)) === cobrosAntes + 2 && cobrosN4.reduce((s, c) => s + Number(c.monto), 0) === 166600000 && cobrosN4.some((c) => c.concepto.startsWith("Anticipo 50")));
+  await falla("una aprobada no vuelve a borrador", `update negocio.cotizaciones set estado = 'borrador' where id = '${K2.id}'`);
+  await falla("no se aprueba dos veces", `select negocio.aprobar_cotizacion('${K2.id}', 'Otra', 100)`);
+
+  // Tareas y horas: la miembro registra horas donde tiene una tarea
+  const TAREA = (await u(`insert into negocio.tareas_negocio (negocio_id, proyecto_id, titulo, responsable_id) values ($1, $2, 'Bocetos del logo', $3) returning id`, [N, PROY, SOFI])).id;
+  await db.query(`insert into negocio.costos_miembro (miembro_id, negocio_id, costo_hora) values ($1, $2, 3000000) on conflict (miembro_id) do update set costo_hora = 3000000`, [SOFI, N]);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro ve el proyecto donde tiene una tarea, sin su plata", (await n(`select count(*)::int n from negocio.proyectos_negocio where id = '${PROY}'`)) === 1 && (await n(`select count(*)::int n from negocio.proyectos_finanzas`)) === 0);
+  check("la miembro no ve su costo por hora", (await n(`select count(*)::int n from negocio.costos_miembro`)) === 0);
+  const H = await u(`insert into negocio.registros_horas (negocio_id, miembro_id, proyecto_id, inicio, fin, origen) values ($1, $2, $3, now() - interval '95 minutes', now() - interval '5 minutes', 'cronometro') returning minutos`, [N, SOFI, PROY]);
+  check("con el cronómetro, los minutos salen del inicio y el fin", H.minutos === 90);
+  await falla("no registra horas a nombre de otro", `insert into negocio.registros_horas (negocio_id, miembro_id, proyecto_id, minutos) values ('${N}', '${mid("admin")}', '${PROY}', 30)`);
+  await falla("no registra horas en el futuro", `insert into negocio.registros_horas (negocio_id, miembro_id, proyecto_id, inicio, fin) values ('${N}', '${SOFI}', '${PROY}', now() + interval '1 hour', now() + interval '2 hours')`);
+  await falla("el fin va después del inicio", `insert into negocio.registros_horas (negocio_id, miembro_id, proyecto_id, inicio, fin) values ('${N}', '${SOFI}', '${PROY}', now() - interval '1 hour', now() - interval '2 hours')`);
+  check("la miembro cambia el estado de su tarea", (await db.query(`update negocio.tareas_negocio set estado = 'hecha' where id = $1 returning estado`, [TAREA])).rows[0]?.estado === "hecha");
+
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador no ve cotizaciones, horas ni costos del equipo", (await n(`select count(*)::int n from negocio.cotizaciones`)) === 0 && (await n(`select count(*)::int n from negocio.registros_horas`)) === 0 && (await n(`select count(*)::int n from negocio.costos_miembro`)) === 0);
+  check("el contador sí ve los cobros que creó la aprobación", (await n(`select count(*)::int n from negocio.cobros where proyecto_id = '${PROY}'`)) === 2);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve cotizaciones ni proyectos", (await n(`select count(*)::int n from negocio.cotizaciones`)) === 0 && (await n(`select count(*)::int n from negocio.proyectos_negocio where id = '${PROY}'`)) === 0);
+  await falla("otro negocio no aprueba cotizaciones ajenas", `select negocio.aprobar_cotizacion('${K1.id}', 'X', 100)`);
 }
 
 // ── Otro negocio: aislamiento total ──
