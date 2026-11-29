@@ -1,0 +1,53 @@
+/**
+ * Contrato de datos del espacio Negocio. Dos implementaciones:
+ *  - nube  (adaptadorNube.ts): Supabase, esquema `negocio`, con sesión obligatoria
+ *  - demo  (demo.ts): «Estudio Ejemplo» en memoria (?demo=1&espacio=negocio). No toca nada real.
+ * Nunca lee ni escribe los almacenes de Personal (lifeos:*).
+ */
+import type {
+  DatosNegocio,
+  Negocio,
+  OpcionesInvitacion,
+  ResumenNegocio,
+  Rol,
+  RolInvitable,
+  Sesion,
+  TipoNegocio,
+  VistaInvitacion,
+} from "./tipos";
+
+export type ModoNegocio = "nube" | "demo";
+
+export interface AdaptadorNegocio {
+  modo: ModoNegocio;
+  sesion(): Promise<Sesion | null>;
+  misNegocios(): Promise<ResumenNegocio[]>;
+  crearNegocio(nombre: string, tipo: TipoNegocio, tratamientoVersion: string): Promise<string>;
+  cargar(negocioId: string): Promise<DatosNegocio>;
+  actualizarNegocio(negocioId: string, cambio: Partial<Pick<Negocio, "nombre" | "tipo" | "llave_breb" | "ocultar_sueldo_admins">>): Promise<void>;
+  borrarNegocio(negocioId: string): Promise<void>;
+  /** Devuelve el token (solo esta vez: en la base queda su hash) */
+  crearInvitacion(negocioId: string, rol: RolInvitable, opciones?: OpcionesInvitacion): Promise<string>;
+  revocarInvitacion(invitacionId: string): Promise<void>;
+  verInvitacion(token: string): Promise<VistaInvitacion | null>;
+  aceptarInvitacion(token: string, nombre?: string): Promise<string>;
+  cambiarRol(miembroId: string, rol: RolInvitable): Promise<void>;
+  quitarMiembro(miembroId: string): Promise<void>;
+  cambiarMiNombre(miembroId: string, nombre: string): Promise<void>;
+  cerrarSesion(): Promise<void>;
+}
+
+/** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
+export class ErrorNegocio extends Error {}
+
+/** Traduce los errores de Postgres/Supabase a frases cortas y sin culpa */
+export function mensajeDeError(e: unknown): string {
+  const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
+  if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
+  if (/schema must be one of/i.test(msg)) return "Falta exponer el esquema «negocio» en Supabase (ver README).";
+  if (/Failed to fetch|NetworkError|network/i.test(msg)) return "Sin conexión. Inténtalo de nuevo en un momento.";
+  return msg || "Algo salió mal. Inténtalo de nuevo.";
+}
+
+export const ROLES_INVITABLES: RolInvitable[] = ["admin", "miembro", "contador"];
+export const esRolInvitable = (r: Rol): r is RolInvitable => r !== "dueno";

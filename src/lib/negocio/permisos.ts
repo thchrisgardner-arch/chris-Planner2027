@@ -1,0 +1,37 @@
+/**
+ * Permisos por rol en la interfaz. Son un ESPEJO de la RLS (supabase/migrations/1001): la base de
+ * datos es la que de verdad protege; esto solo decide qué se muestra. Si cambias uno, cambia el otro.
+ */
+import type { Rol } from "./tipos";
+
+export type Accion =
+  | "ver_dinero" // cobros, movimientos, cartera, impuestos
+  | "editar_dinero"
+  | "ver_equipo" // lista de miembros
+  | "gestionar_equipo" // invitar, cambiar roles, quitar
+  | "editar_negocio" // nombre, tipo, llave Bre-B
+  | "ocultar_sueldo" // «Ocultar mi sueldo a los administradores»
+  | "borrar_negocio"
+  | "ver_rentabilidad"
+  | "ver_configuracion";
+
+const MATRIZ: Record<Accion, Rol[]> = {
+  ver_dinero: ["dueno", "admin", "contador"],
+  editar_dinero: ["dueno", "admin"],
+  ver_equipo: ["dueno", "admin", "miembro"],
+  gestionar_equipo: ["dueno", "admin"],
+  editar_negocio: ["dueno", "admin"],
+  ocultar_sueldo: ["dueno"],
+  borrar_negocio: ["dueno"],
+  ver_rentabilidad: ["dueno", "admin"],
+  ver_configuracion: ["dueno", "admin"],
+};
+
+export function puede(rol: Rol | null | undefined, accion: Accion): boolean {
+  return !!rol && MATRIZ[accion].includes(rol);
+}
+
+/** Roles que cada rol puede asignar al invitar o editar (nunca «dueño») */
+export function rolesAsignables(rol: Rol | null | undefined): Exclude<Rol, "dueno">[] {
+  return puede(rol, "gestionar_equipo") ? ["admin", "miembro", "contador"] : [];
+}
