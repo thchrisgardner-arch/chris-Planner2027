@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import type { Metadata } from "next";
 import { EspacioNegocio } from "@/modules/negocio/EspacioNegocio";
 
@@ -11,5 +12,11 @@ export const instant = false;
  * `negocio`), su navegación y el acento Cobalto. Nada de Personal se monta aquí.
  */
 export default function NegocioLayout({ children }: { children: React.ReactNode }) {
-  return <EspacioNegocio>{children}</EspacioNegocio>;
+  // El marco lee la ruta (usePathname). En las rutas dinámicas (/negocio/clientes/[id]…) eso solo se
+  // conoce en el navegador: con Cache Components debe ir dentro de <Suspense> o la compilación falla.
+  return (
+    <Suspense fallback={<div className="min-h-dvh bg-bg" aria-busy="true" />}>
+      <EspacioNegocio>{children}</EspacioNegocio>
+    </Suspense>
+  );
 }
