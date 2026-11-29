@@ -5,7 +5,7 @@
 import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
-import type { Cartera, Cliente, Cobro, DatosNegocio, Invitacion, Miembro, Negocio, PagoCobro, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -33,6 +33,28 @@ async function cargarCartera(negocio: Negocio): Promise<Cartera> {
     pagos: num(exigir<PagoCobro[]>(pagos)),
     recordatorios: exigir<RecordatorioCobro[]>(recordatorios),
     qrUrl,
+  };
+}
+
+/** Movimientos, caja, bolsillo y fechas tributarias (la RLS esconde «Sueldo del dueño» si toca) */
+async function cargarFinanzas(negocioId: string): Promise<Finanzas> {
+  const s = await db();
+  const [movs, caja, config, bolsillo, fechas] = await Promise.all([
+    s.from("movimientos_negocio").select("id, negocio_id, tipo, categoria, descripcion, moneda, monto, monto_cop, fecha, cobro_id, es_fijo, recurrencia, created_at").eq("negocio_id", negocioId).is("deleted_at", null).order("fecha", { ascending: false }),
+    s.from("caja").select("saldo_base, fecha_base, updated_at").eq("negocio_id", negocioId).maybeSingle(),
+    s.from("config_impuestos").select("porcentaje_apartar, regimen").eq("negocio_id", negocioId).maybeSingle(),
+    s.from("bolsillo_impuestos").select("id, movimiento_id, porcentaje, monto_apartado, fecha").eq("negocio_id", negocioId).is("deleted_at", null),
+    s.from("fechas_tributarias").select("id, anio, nombre, fecha, descripcion, origen, recordar_dias_antes").eq("negocio_id", negocioId).is("deleted_at", null).order("fecha"),
+  ]);
+  const n = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+  const c = exigir<Caja | null>(caja);
+  const cfg = exigir<ConfigImpuestos | null>(config);
+  return {
+    movimientos: exigir<Movimiento[]>(movs).map((m) => ({ ...m, monto: Number(m.monto), monto_cop: n(m.monto_cop) })),
+    caja: c ? { ...c, saldo_base: Number(c.saldo_base) } : null,
+    config: { porcentaje_apartar: Number(cfg?.porcentaje_apartar ?? 0), regimen: cfg?.regimen ?? null },
+    bolsillo: exigir<ApartadoBolsillo[]>(bolsillo).map((b) => ({ ...b, monto_apartado: Number(b.monto_apartado), porcentaje: Number(b.porcentaje) })),
+    fechas: exigir<FechaTributaria[]>(fechas),
   };
 }
 
@@ -74,8 +96,9 @@ export const adaptadorNube: AdaptadorNegocio = {
     const invitaciones = exigir<Invitacion[]>(
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
     );
-    const cartera = puede(yo.rol, "ver_dinero") ? await cargarCartera(negocio) : null;
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera };
+    const dinero = puede(yo.rol, "ver_dinero");
+    const [cartera, finanzas] = dinero ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id)]) : [null, null];
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -186,5 +209,40 @@ export const adaptadorNube: AdaptadorNegocio = {
   async quitarQr(negocioId) {
     await (await getSupabase()).storage.from(BUCKET).remove([rutaQr(negocioId)]);
     exigir(await (await db()).from("negocios").update({ qr_cobro_path: null }).eq("id", negocioId));
+  },
+
+  /* ── N3 ── */
+  async guardarSaldo(negocioId, saldo, fecha) {
+    exigir(await (await db()).from("caja").upsert({ negocio_id: negocioId, saldo_base: saldo, fecha_base: fecha }));
+  },
+
+  async crearMovimiento(negocioId, datos) {
+    const r = exigir<{ id: string }>(await (await db()).from("movimientos_negocio").insert({ ...datos, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async actualizarMovimiento(movimientoId, datos) {
+    exigir(await (await db()).from("movimientos_negocio").update(datos).eq("id", movimientoId));
+  },
+
+  async borrarMovimiento(movimientoId) {
+    exigir(await (await db()).from("movimientos_negocio").delete().eq("id", movimientoId));
+  },
+
+  async guardarConfigImpuestos(negocioId, porcentaje, regimen) {
+    exigir(await (await db()).from("config_impuestos").upsert({ negocio_id: negocioId, porcentaje_apartar: porcentaje, regimen }));
+  },
+
+  async crearFechas(negocioId, fechas) {
+    if (!fechas.length) return;
+    exigir(await (await db()).from("fechas_tributarias").insert(fechas.map((f) => ({ ...f, negocio_id: negocioId }))));
+  },
+
+  async actualizarFecha(fechaId, datos) {
+    exigir(await (await db()).from("fechas_tributarias").update(datos).eq("id", fechaId));
+  },
+
+  async borrarFecha(fechaId) {
+    exigir(await (await db()).from("fechas_tributarias").delete().eq("id", fechaId));
   },
 };

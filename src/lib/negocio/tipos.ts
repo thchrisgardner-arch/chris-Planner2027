@@ -91,6 +91,8 @@ export interface DatosNegocio {
   invitaciones: Invitacion[];
   /** Clientes y cobros: solo para quienes ven dinero (dueño, administradores, contador) */
   cartera: Cartera | null;
+  /** Caja, bolsillo de impuestos y fechas tributarias (mismos roles que la cartera) */
+  finanzas: Finanzas | null;
 }
 
 export interface OpcionesInvitacion {
@@ -172,3 +174,81 @@ export interface Cartera {
 
 export type NuevoCliente = Pick<Cliente, "nombre" | "whatsapp" | "correo" | "tipo_documento" | "documento" | "notas">;
 export type NuevoCobro = Pick<Cobro, "cliente_id" | "concepto" | "moneda" | "monto" | "vence_en">;
+
+/* ───────── N3 · Caja, impuestos y sueldo del dueño ───────── */
+
+export type Recurrencia = "mensual" | "quincenal" | "semanal" | "anual";
+
+export const RECURRENCIA_NOMBRE: Record<Recurrencia, string> = {
+  mensual: "Cada mes",
+  quincenal: "Cada 15 días",
+  semanal: "Cada semana",
+  anual: "Cada año",
+};
+
+/** Movimiento del negocio. Con es_fijo, es una PLANTILLA que se repite desde `fecha` según `recurrencia`. */
+export interface Movimiento {
+  id: string;
+  negocio_id: string;
+  tipo: "ingreso" | "gasto";
+  categoria: string;
+  descripcion: string | null;
+  moneda: string;
+  monto: number;
+  monto_cop: number | null;
+  fecha: string;
+  cobro_id: string | null;
+  es_fijo: boolean;
+  recurrencia: Recurrencia | null;
+  created_at: string;
+}
+
+export interface Caja {
+  saldo_base: number;
+  fecha_base: string;
+  updated_at: string;
+}
+
+export type Regimen = "simple" | "ordinario" | "no_responsable" | "otro";
+
+export const REGIMEN_NOMBRE: Record<Regimen, string> = {
+  simple: "Régimen Simple (RST)",
+  ordinario: "Régimen ordinario",
+  no_responsable: "Persona natural no responsable de IVA",
+  otro: "Otro",
+};
+
+export interface ConfigImpuestos {
+  porcentaje_apartar: number;
+  regimen: Regimen | null;
+}
+
+export interface ApartadoBolsillo {
+  id: string;
+  movimiento_id: string;
+  porcentaje: number;
+  monto_apartado: number;
+  fecha: string;
+}
+
+export interface FechaTributaria {
+  id: string;
+  anio: number;
+  nombre: string;
+  fecha: string;
+  descripcion: string | null;
+  origen: "plantilla" | "manual";
+  recordar_dias_antes: number;
+}
+
+/** Caja e impuestos: solo para quienes ven dinero (dueño, administradores, contador) */
+export interface Finanzas {
+  movimientos: Movimiento[];
+  caja: Caja | null;
+  config: ConfigImpuestos;
+  bolsillo: ApartadoBolsillo[];
+  fechas: FechaTributaria[];
+}
+
+export type NuevoMovimiento = Pick<Movimiento, "tipo" | "categoria" | "descripcion" | "moneda" | "monto" | "fecha" | "es_fijo" | "recurrencia">;
+export type NuevaFecha = Pick<FechaTributaria, "anio" | "nombre" | "fecha" | "descripcion" | "origen" | "recordar_dias_antes">;

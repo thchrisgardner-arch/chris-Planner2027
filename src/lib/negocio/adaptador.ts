@@ -6,6 +6,9 @@
  */
 import type {
   Cobro,
+  NuevaFecha,
+  NuevoMovimiento,
+  Regimen,
   DatosNegocio,
   NuevoCliente,
   NuevoCobro,
@@ -54,6 +57,16 @@ export interface AdaptadorNegocio {
   marcarRecordatorio(negocioId: string, cobroId: string, tono: TonoRecordatorio, mensaje: string, estado: "enviado" | "descartado", fecha: string): Promise<void>;
   subirQr(negocioId: string, archivo: Blob): Promise<void>;
   quitarQr(negocioId: string): Promise<void>;
+
+  /* ── N3 · Caja, movimientos e impuestos (RLS: escriben dueño y administradores) ── */
+  guardarSaldo(negocioId: string, saldo: number, fecha: string): Promise<void>;
+  crearMovimiento(negocioId: string, datos: NuevoMovimiento): Promise<string>;
+  actualizarMovimiento(movimientoId: string, datos: Partial<NuevoMovimiento>): Promise<void>;
+  borrarMovimiento(movimientoId: string): Promise<void>;
+  guardarConfigImpuestos(negocioId: string, porcentaje: number, regimen: Regimen | null): Promise<void>;
+  crearFechas(negocioId: string, fechas: NuevaFecha[]): Promise<void>;
+  actualizarFecha(fechaId: string, datos: Partial<NuevaFecha>): Promise<void>;
+  borrarFecha(fechaId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

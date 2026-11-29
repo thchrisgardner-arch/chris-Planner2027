@@ -6,7 +6,8 @@
 import { addDays, todayISO } from "@/utils/dates";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
-import type { Cartera, Cliente, Cobro, DatosNegocio, Invitacion, Miembro, Negocio, Rol, RolInvitable } from "./tipos";
+import { CATEGORIA_SUELDO } from "./caja";
+import type { Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -83,6 +84,48 @@ function carteraEjemplo(hoy: string): Cartera {
   };
 }
 
+/** Caja del demo: arma una alerta real («te faltan … para la nómina si Tienda Mora no paga») */
+function finanzasEjemplo(hoy: string): Finanzas {
+  const mov = (id: string, p: Partial<Movimiento>): Movimiento => ({
+    id,
+    negocio_id: DEMO_NEGOCIO_ID,
+    tipo: "gasto",
+    categoria: "Otros gastos",
+    descripcion: null,
+    moneda: "COP",
+    monto: 0,
+    monto_cop: null,
+    fecha: hoy,
+    cobro_id: null,
+    es_fijo: false,
+    recurrencia: null,
+    created_at: `${addDays(hoy, -30)}T15:00:00.000Z`,
+    ...p,
+  });
+  const anio = Number(hoy.slice(0, 4));
+  return {
+    caja: { saldo_base: 420_000_000, fecha_base: addDays(hoy, -3), updated_at: `${addDays(hoy, -3)}T15:00:00.000Z` },
+    config: { porcentaje_apartar: 15, regimen: "simple" },
+    movimientos: [
+      mov("f1", { categoria: "Nómina", descripcion: "Nómina", monto: 550_000_000, fecha: addDays(hoy, 17), es_fijo: true, recurrencia: "mensual" }),
+      mov("f2", { categoria: "Arriendo", descripcion: "Arriendo de la oficina", monto: 120_000_000, fecha: addDays(hoy, 5), es_fijo: true, recurrencia: "mensual" }),
+      mov("f3", { categoria: "Software", descripcion: "Software de diseño", monto: 25_000_000, fecha: addDays(hoy, 9), es_fijo: true, recurrencia: "mensual" }),
+      mov("f4", { tipo: "ingreso", categoria: "Mensualidades", descripcion: "Mensualidades de clientes", monto: 750_000_000, fecha: addDays(hoy, 20), es_fijo: true, recurrencia: "mensual" }),
+      mov("m1", { tipo: "ingreso", categoria: "Cobros", descripcion: "la tienda en línea", monto: 100_000_000, fecha: addDays(hoy, -20), cobro_id: "k4" }),
+      mov("m2", { tipo: "ingreso", categoria: "Cobros", descripcion: "las fotos del menú", monto: 45_000_000, fecha: addDays(hoy, -28), cobro_id: "k6" }),
+      mov("m3", { categoria: CATEGORIA_SUELDO, descripcion: "Sueldo de noviembre", monto: 200_000_000, fecha: addDays(hoy, -25) }),
+    ],
+    bolsillo: [
+      { id: "b1", movimiento_id: "m1", porcentaje: 15, monto_apartado: 15_000_000, fecha: addDays(hoy, -20) },
+      { id: "b2", movimiento_id: "m2", porcentaje: 15, monto_apartado: 6_750_000, fecha: addDays(hoy, -28) },
+    ],
+    fechas: [
+      { id: "t1", anio, nombre: "Anticipo bimestral Régimen Simple (6.º bimestre)", fecha: addDays(hoy, 4), descripcion: "Revisa el día exacto con el calendario DIAN de tu NIT.", origen: "plantilla", recordar_dias_antes: 5 },
+      { id: "t2", anio: anio + 1, nombre: "Declaración anual del Régimen Simple", fecha: addDays(hoy, 140), descripcion: null, origen: "plantilla", recordar_dias_antes: 10 },
+    ],
+  };
+}
+
 function estadoInicial() {
   const hoy = todayISO();
   const ahora = new Date().toISOString();
@@ -121,7 +164,7 @@ function estadoInicial() {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy), finanzas: finanzasEjemplo(hoy), borrado: false };
 }
 
 let estado = estadoInicial();
@@ -171,6 +214,14 @@ export const adaptadorDemo: AdaptadorNegocio = {
             ...structuredClone(estado.cartera),
             recordatorios: puede(r, "editar_dinero") ? structuredClone(estado.cartera.recordatorios) : [],
           }
+        : null,
+      // Como la RLS: «Sueldo del dueño» oculto a los administradores si la dueña lo pide
+      finanzas: puede(r, "ver_dinero")
+        ? (() => {
+            const f = structuredClone(estado.finanzas);
+            if (r === "admin" && estado.negocio.ocultar_sueldo_admins) f.movimientos = f.movimientos.filter((m) => m.categoria !== CATEGORIA_SUELDO);
+            return f;
+          })()
         : null,
     };
   },
@@ -300,7 +351,13 @@ export const adaptadorDemo: AdaptadorNegocio = {
     const pagado = estado.cartera.pagos.filter((p) => p.cobro_id === cobroId).reduce((s, p) => s + p.monto, 0);
     if (monto <= 0) throw new ErrorNegocio("El pago debe ser mayor a cero.");
     if (monto > k.monto - pagado) throw new ErrorNegocio("El pago es mayor a lo que falta por cobrar.");
-    estado.cartera.pagos.push({ id: `p-${++secuencia}`, cobro_id: cobroId, monto, moneda: k.moneda, fecha: fecha ?? todayISO(), created_at: new Date().toISOString() });
+    const pagoId = `p-${++secuencia}`;
+    const fechaPago = fecha ?? todayISO();
+    estado.cartera.pagos.push({ id: pagoId, cobro_id: cobroId, monto, moneda: k.moneda, fecha: fechaPago, created_at: new Date().toISOString() });
+    // Como el servidor: el pago crea su ingreso y el ingreso aparta el bolsillo
+    const movId = `m-${pagoId}`;
+    agregarMovimiento({ id: movId, tipo: "ingreso", categoria: "Cobros", descripcion: k.concepto, moneda: k.moneda, monto, fecha: fechaPago, cobro_id: cobroId, es_fijo: false, recurrencia: null });
+    movimientoDePago.set(pagoId, movId);
     recalcular(cobroId);
   },
 
@@ -308,6 +365,8 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigir("editar_dinero");
     const p = estado.cartera.pagos.find((x) => x.id === pagoId);
     estado.cartera.pagos = estado.cartera.pagos.filter((x) => x.id !== pagoId);
+    const movId = movimientoDePago.get(pagoId);
+    if (movId) quitarMovimiento(movId);
     if (p) recalcular(p.cobro_id);
   },
 
@@ -332,7 +391,72 @@ export const adaptadorDemo: AdaptadorNegocio = {
     estado.cartera.qrUrl = null;
     estado.negocio.qr_cobro_path = null;
   },
+
+  /* ── N3 ── */
+  async guardarSaldo(_id, saldo, fecha) {
+    exigir("editar_dinero");
+    estado.finanzas.caja = { saldo_base: saldo, fecha_base: fecha, updated_at: new Date().toISOString() };
+  },
+
+  async crearMovimiento(_id, datos) {
+    exigir("editar_dinero");
+    if (datos.categoria === CATEGORIA_SUELDO && rolDemo() === "admin" && estado.negocio.ocultar_sueldo_admins) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    const id = `m-${++secuencia}`;
+    agregarMovimiento({ ...datos, id, cobro_id: null });
+    return id;
+  },
+
+  async actualizarMovimiento(movimientoId, datos) {
+    exigir("editar_dinero");
+    const m = estado.finanzas.movimientos.find((x) => x.id === movimientoId);
+    if (!m) return;
+    quitarMovimiento(movimientoId);
+    agregarMovimiento({ ...m, ...datos });
+  },
+
+  async borrarMovimiento(movimientoId) {
+    exigir("editar_dinero");
+    quitarMovimiento(movimientoId);
+  },
+
+  async guardarConfigImpuestos(_id, porcentaje, regimen) {
+    exigir("editar_dinero");
+    estado.finanzas.config = { porcentaje_apartar: porcentaje, regimen };
+  },
+
+  async crearFechas(_id, fechas) {
+    exigir("editar_dinero");
+    for (const f of fechas) estado.finanzas.fechas.push({ ...f, id: `t-${++secuencia}` });
+  },
+
+  async actualizarFecha(fechaId, datos) {
+    exigir("editar_dinero");
+    estado.finanzas.fechas = estado.finanzas.fechas.map((f) => (f.id === fechaId ? { ...f, ...datos } : f));
+  },
+
+  async borrarFecha(fechaId) {
+    exigir("editar_dinero");
+    estado.finanzas.fechas = estado.finanzas.fechas.filter((f) => f.id !== fechaId);
+  },
 };
+
+const movimientoDePago = new Map<string, string>();
+
+/** Como el disparador de 1003: cada ingreso en COP aparta el % del bolsillo */
+function agregarMovimiento(m: Omit<Movimiento, "negocio_id" | "created_at" | "monto_cop"> & Partial<Pick<Movimiento, "monto_cop" | "created_at">>) {
+  const completo: Movimiento = { negocio_id: DEMO_NEGOCIO_ID, monto_cop: null, created_at: new Date().toISOString(), ...m };
+  estado.finanzas.movimientos.unshift(completo);
+  const pct = estado.finanzas.config.porcentaje_apartar;
+  const base = completo.moneda === "COP" ? completo.monto : completo.monto_cop;
+  if (completo.tipo === "ingreso" && !completo.es_fijo && base && pct > 0) {
+    estado.finanzas.bolsillo.push({ id: `b-${completo.id}`, movimiento_id: completo.id, porcentaje: pct, monto_apartado: Math.round((base * pct) / 100), fecha: completo.fecha });
+  }
+}
+
+function quitarMovimiento(id: string) {
+  estado.finanzas.movimientos = estado.finanzas.movimientos.filter((x) => x.id !== id);
+  estado.finanzas.bolsillo = estado.finanzas.bolsillo.filter((b) => b.movimiento_id !== id);
+}
 
 /** Como el servidor: el estado del cobro sale de sus pagos (salvo «anulado») */
 function recalcular(cobroId: string) {
