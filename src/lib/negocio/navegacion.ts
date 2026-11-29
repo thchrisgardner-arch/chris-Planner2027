@@ -1,7 +1,7 @@
-import { Building2, Contact, HandCoins, Landmark, LayoutDashboard, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
-import { puede, type Accion } from "./permisos";
+import { Building2, Contact, HandCoins, Landmark, LayoutDashboard, NotebookPen, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { puede, puedeVender, type Accion } from "./permisos";
 import { moduloActivo } from "./modulos";
-import type { Modulo, ModulosActivos, Rol } from "./tipos";
+import type { Miembro, Modulo, ModulosActivos, Rol } from "./tipos";
 
 export interface ItemNegocio {
   href: string;
@@ -13,12 +13,15 @@ export interface ItemNegocio {
   permiso?: Accion;
   /** Módulo al que pertenece (sin módulo: siempre visible). Ver modulos.ts */
   modulo?: Modulo;
+  /** También la ve el Miembro con «Puede registrar ventas» (aunque no tenga el permiso) */
+  vendedor?: boolean;
 }
 
 /** Secciones del espacio Negocio. Cada fase agrega las suyas (N2: Clientes y cobros, N3: Caja…; C2: Herramientas…). */
 export const NAV_NEGOCIO: ItemNegocio[] = [
   { href: "/negocio", label: "Inicio", icon: LayoutDashboard, exact: true },
   { href: "/negocio/cobros", label: "Cobros", icon: HandCoins, permiso: "ver_dinero" },
+  { href: "/negocio/fiado", label: "Fiado", icon: NotebookPen, permiso: "ver_dinero", modulo: "fiado", vendedor: true },
   { href: "/negocio/clientes", label: "Clientes", icon: Contact, permiso: "ver_dinero" },
   { href: "/negocio/caja", label: "Caja", icon: Wallet, permiso: "ver_dinero" },
   { href: "/negocio/impuestos", label: "Impuestos", icon: Landmark, permiso: "ver_dinero" },
@@ -28,6 +31,12 @@ export const NAV_NEGOCIO: ItemNegocio[] = [
 ];
 
 /** Secciones visibles: por rol Y por módulos activos del negocio */
-export function navegacionNegocio(rol: Rol | null | undefined, modulos?: ModulosActivos | null, items: ItemNegocio[] = NAV_NEGOCIO): ItemNegocio[] {
-  return items.filter((i) => (!i.permiso || puede(rol, i.permiso)) && moduloActivo(modulos, i.modulo));
+export function navegacionNegocio(
+  quien: Rol | Pick<Miembro, "rol" | "puede_vender" | "activo"> | null | undefined,
+  modulos?: ModulosActivos | null,
+  items: ItemNegocio[] = NAV_NEGOCIO,
+): ItemNegocio[] {
+  const rol = typeof quien === "string" || !quien ? quien : quien.rol;
+  const vende = typeof quien === "object" && quien ? puedeVender(quien) : false;
+  return items.filter((i) => (!i.permiso || puede(rol, i.permiso) || (i.vendedor && vende)) && moduloActivo(modulos, i.modulo));
 }

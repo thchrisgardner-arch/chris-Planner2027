@@ -14,6 +14,7 @@
 import { addDays, diffDays } from "@/utils/dates";
 import { filasCartera } from "./cartera";
 import type { Cartera, Finanzas, FechaTributaria, Movimiento, Recurrencia, Regimen } from "./tipos";
+import { eventosFiado, type FilaFiado } from "./fiado";
 
 export const CATEGORIA_SUELDO = "Sueldo del dueño";
 /** Gastos que salen del bolsillo de impuestos */
@@ -111,7 +112,8 @@ export interface Punto {
   eventos: Evento[];
 }
 
-export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "pagos" | "clientes"> | null, hoy: string, dias: number): Evento[] {
+/** Ingresos y gastos que vienen. Los fiados (C3) entran con sus cuotas pendientes; «cuando pueda» no. */
+export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "pagos" | "clientes"> | null, hoy: string, dias: number, fiados: FilaFiado[] = []): Evento[] {
   const hasta = addDays(hoy, dias);
   const pct = Math.min(100, Math.max(0, f.config.porcentaje_apartar)) / 100;
   const ev: Evento[] = [];
@@ -130,6 +132,7 @@ export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "p
       cliente: fila.cliente?.nombre ?? null,
     });
   }
+  for (const e of eventosFiado(fiados, hoy, dias, pct)) ev.push({ ...e, tipo: "cobro" });
   for (const m of f.movimientos) {
     const v = enPesos(m);
     if (v === null) continue;

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -16,7 +16,7 @@ async function cargarCartera(negocio: Negocio): Promise<Cartera> {
   const s = await db();
   const id = negocio.id;
   const [clientes, cobros, pagos, recordatorios] = await Promise.all([
-    s.from("clientes").select("id, negocio_id, nombre, whatsapp, correo, tipo_documento, documento, notas, created_at").eq("negocio_id", id).is("deleted_at", null).order("nombre"),
+    s.from("clientes").select("id, negocio_id, nombre, whatsapp, correo, tipo_documento, documento, notas, tope_fiado, created_at").eq("negocio_id", id).is("deleted_at", null).order("nombre"),
     s.from("cobros").select("id, negocio_id, cliente_id, concepto, moneda, monto, vence_en, estado, created_at").eq("negocio_id", id).is("deleted_at", null).order("vence_en"),
     s.from("pagos_cobro").select("id, cobro_id, monto, moneda, fecha, created_at").eq("negocio_id", id).is("deleted_at", null).order("fecha"),
     s.from("recordatorios_cobro").select("id, cobro_id, tono, programado_para, mensaje, estado, enviado_en").eq("negocio_id", id).is("deleted_at", null),
@@ -29,7 +29,7 @@ async function cargarCartera(negocio: Negocio): Promise<Cartera> {
   // bigint llega como número (montos < 2^53)
   const num = <T extends { monto: number | string }>(filas: T[]) => filas.map((f) => ({ ...f, monto: Number(f.monto) }));
   return {
-    clientes: exigir<Cliente[]>(clientes),
+    clientes: exigir<Cliente[]>(clientes).map((c) => ({ ...c, tope_fiado: c.tope_fiado === null || c.tope_fiado === undefined ? null : Number(c.tope_fiado) })),
     cobros: num(exigir<Cobro[]>(cobros)),
     pagos: num(exigir<PagoCobro[]>(pagos)),
     recordatorios: exigir<RecordatorioCobro[]>(recordatorios),
@@ -57,6 +57,21 @@ async function cargarFinanzas(negocioId: string): Promise<Finanzas> {
     bolsillo: exigir<ApartadoBolsillo[]>(bolsillo).map((b) => ({ ...b, monto_apartado: Number(b.monto_apartado), porcentaje: Number(b.porcentaje) })),
     fechas: exigir<FechaTributaria[]>(fechas),
   };
+}
+
+const COLS_FIADO = "id, negocio_id, cliente_id, concepto, total, num_cuotas, frecuencia, fecha_inicio, estado, anulado_en, motivo_anulacion, creado_por, created_at";
+const COLS_ABONO = "id, negocio_id, fiado_id, monto, fecha, medio_pago, anulado_en, motivo_anulacion, creado_por, created_at";
+const numFiado = (f: Fiado): Fiado => ({ ...f, total: Number(f.total) });
+const numAbono = (a: AbonoFiado): AbonoFiado => ({ ...a, monto: Number(a.monto) });
+
+/** Fiados y abonos (la RLS los entrega completos solo a quien ve dinero) */
+async function cargarFiado(negocioId: string): Promise<DatosFiado> {
+  const s = await db();
+  const [fiados, abonos] = await Promise.all([
+    s.from("fiados").select(COLS_FIADO).eq("negocio_id", negocioId).neq("estado", "anulado").order("created_at"),
+    s.from("abonos_fiado").select(COLS_ABONO).eq("negocio_id", negocioId).order("fecha"),
+  ]);
+  return { fiados: exigir<Fiado[]>(fiados).map(numFiado), abonos: exigir<AbonoFiado[]>(abonos).map(numAbono) };
 }
 
 async function db() {
@@ -105,8 +120,8 @@ export const adaptadorNube: AdaptadorNegocio = {
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
     );
     const dinero = puede(yo.rol, "ver_dinero");
-    const [cartera, finanzas] = dinero ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id)]) : [null, null];
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas };
+    const [cartera, finanzas, fiado] = dinero ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id)]) : [null, null, null];
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -312,5 +327,52 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async borrarCalculo(calculoId) {
     exigir(await (await db()).from("calculos_guardados").delete().eq("id", calculoId));
+  },
+
+  /* ── C3 ── */
+  async crearFiado(negocioId, d) {
+    const r = exigir<{ id: string }>(await (await db()).from("fiados").insert({ ...d, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async registrarAbono(negocioId, d) {
+    const r = exigir<{ id: string }>(await (await db()).from("abonos_fiado").insert({ ...d, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async anularFiado(fiadoId, motivo) {
+    exigir(await (await db()).rpc("anular_fiado", { p_fiado: fiadoId, p_motivo: motivo }));
+  },
+
+  async anularAbono(abonoId, motivo) {
+    exigir(await (await db()).rpc("anular_abono", { p_abono: abonoId, p_motivo: motivo }));
+  },
+
+  async crearClienteRapido(negocioId, nombre, whatsapp) {
+    return exigir<string>(await (await db()).rpc("crear_cliente_rapido", { p_negocio: negocioId, p_nombre: nombre, p_whatsapp: whatsapp }));
+  },
+
+  async mostrador(negocioId) {
+    const s = await db();
+    const sesion = await this.sesion();
+    const [clientes, abiertos, fiados, abonos] = await Promise.all([
+      s.rpc("clientes_para_venta", { p_negocio: negocioId }),
+      s.rpc("fiados_para_abono", { p_negocio: negocioId }),
+      s.from("fiados").select(COLS_FIADO).eq("negocio_id", negocioId).eq("creado_por", sesion?.userId ?? "").order("created_at", { ascending: false }),
+      s.from("abonos_fiado").select(COLS_ABONO).eq("negocio_id", negocioId).eq("creado_por", sesion?.userId ?? "").order("created_at", { ascending: false }),
+    ]);
+    // Para dueño y admin la RLS entrega todo lo suyo; el mostrador muestra solo lo de hoy
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+    const deHoy = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso)) === hoy;
+    return {
+      clientes: exigir<OpcionCliente[]>(clientes) ?? [],
+      fiadosAbiertos: exigir<OpcionFiado[]>(abiertos) ?? [],
+      misFiadosHoy: exigir<Fiado[]>(fiados).map(numFiado).filter((f) => deHoy(f.created_at)),
+      misAbonosHoy: exigir<AbonoFiado[]>(abonos).map(numAbono).filter((a) => deHoy(a.created_at)),
+    };
+  },
+
+  async cambiarTopeFiado(clienteId, tope) {
+    exigir(await (await db()).from("clientes").update({ tope_fiado: tope }).eq("id", clienteId));
   },
 };

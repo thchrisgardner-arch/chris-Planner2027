@@ -59,7 +59,7 @@ function Marco({ children }: { children: React.ReactNode }) {
   const { datos, modo } = useNegocio();
   const [expandido, setExpandido] = useState(false);
   const [cajon, setCajon] = useState(false);
-  const items = navegacionNegocio(datos?.yo.rol, datos?.negocio.modulos_activos);
+  const items = navegacionNegocio(datos?.yo, datos?.negocio.modulos_activos);
 
   useEffect(() => {
     // Preferencia de este navegador

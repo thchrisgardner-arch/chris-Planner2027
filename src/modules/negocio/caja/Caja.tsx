@@ -37,6 +37,7 @@ import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
+import { filasFiado } from "@/lib/negocio/fiado";
 import { GraficaCaja } from "./GraficaCaja";
 
 export const AVISO_CONTADOR = "Poku Poku te ayuda a organizarte; no reemplaza a tu contador.";
@@ -50,7 +51,8 @@ export function useCaja(datos: DatosNegocio | null) {
     const saldo = saldoHoy(f, hoy);
     const bolsillo = saldoBolsillo(f, hoy);
     const disponible = saldo - bolsillo;
-    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90);
+    const fiados = datos?.fiado ? filasFiado(datos.fiado, datos.cartera?.clientes ?? [], hoy) : [];
+    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90, fiados);
     const puntos = proyectar(disponible, eventos, hoy, 90);
     const colchon = fijosMensuales(f);
     return {

@@ -6,11 +6,11 @@
  */
 import { addDays, todayISO } from "@/utils/dates";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
-import { puede } from "./permisos";
+import { puede, puedeVender } from "./permisos";
 import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
-import type { CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -176,9 +176,10 @@ function carteraTienda(hoy: string): Cartera {
   });
   return {
     clientes: [
-      cliente("tc1", "Don Carlos", "+573011234567", "Vecino de la esquina. Paga los sábados."),
+      { ...cliente("tc1", "Don Carlos", "+573011234567", "Vecino de la esquina. Paga los sábados."), tope_fiado: 20_000_000 },
       cliente("tc2", "Señora Luz", "+573021234567"),
       cliente("tc3", "Colegio San Roque", "+573051234567", "Pedido de útiles para el regreso a clases."),
+      cliente("tc4", "Doña Ana", "+573041234567", "Compra el mercado de la quincena."),
     ],
     cobros: [
       { id: "tk1", negocio_id: DEMO_TIENDA_ID, cliente_id: "tc3", concepto: "el pedido de útiles", moneda: "COP", monto: 68_000_000, vence_en: addDays(hoy, 6), estado: "pendiente", created_at: creado },
@@ -186,6 +187,47 @@ function carteraTienda(hoy: string): Cartera {
     pagos: [],
     recordatorios: [],
     qrUrl: null,
+  };
+}
+
+/** Fiados de la tienda: Don Carlos atrasado, Señora Luz «cuando pueda» y Doña Ana al día */
+function fiadoTienda(hoy: string): DatosFiado {
+  const fiado = (id: string, p: Partial<Fiado>): Fiado => ({
+    id,
+    negocio_id: DEMO_TIENDA_ID,
+    cliente_id: "tc1",
+    concepto: "Mercado",
+    total: 0,
+    num_cuotas: null,
+    frecuencia: "libre",
+    fecha_inicio: hoy,
+    estado: "abierto",
+    anulado_en: null,
+    motivo_anulacion: null,
+    creado_por: "demo-rosa",
+    created_at: `${addDays(hoy, -20)}T15:00:00.000Z`,
+    ...p,
+  });
+  const abono = (id: string, fiado_id: string, monto: number, fecha: string, por = "demo-rosa"): AbonoFiado => ({
+    id,
+    negocio_id: DEMO_TIENDA_ID,
+    fiado_id,
+    monto,
+    fecha,
+    medio_pago: "efectivo",
+    anulado_en: null,
+    motivo_anulacion: null,
+    creado_por: por,
+    created_at: `${fecha}T16:00:00.000Z`,
+  });
+  return {
+    fiados: [
+      // 4 cuotas semanales de $45.000: van 2 pagas y la tercera venció hace 5 días
+      fiado("fi1", { cliente_id: "tc1", concepto: "Mercado del mes", total: 18_000_000, num_cuotas: 4, frecuencia: "semanal", fecha_inicio: addDays(hoy, -19) }),
+      fiado("fi2", { cliente_id: "tc2", concepto: "Útiles del colegio", total: 3_500_000, frecuencia: "libre", created_at: `${addDays(hoy, -10)}T15:00:00.000Z` }),
+      fiado("fi3", { cliente_id: "tc4", concepto: "Mercado de la quincena", total: 6_000_000, num_cuotas: 3, frecuencia: "quincenal", fecha_inicio: addDays(hoy, 6), creado_por: "demo-yeison", created_at: `${addDays(hoy, -2)}T15:00:00.000Z` }),
+    ],
+    abonos: [abono("ab1", "fi1", 4_500_000, addDays(hoy, -19)), abono("ab2", "fi1", 4_500_000, addDays(hoy, -12)), abono("ab3", "fi2", 1_000_000, addDays(hoy, -3), "demo-yeison")],
   };
 }
 
@@ -267,7 +309,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -281,7 +323,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -388,6 +430,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
             return f;
           })()
         : null,
+      fiado: puede(r, "ver_dinero") ? structuredClone(estado.fiado) : null,
     };
   },
 
@@ -666,7 +709,106 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigir("editar_dinero");
     estado.calculos = estado.calculos.filter((c) => c.id !== calculoId);
   },
+
+  /* ── C3 ── (como la RLS de 1007: crean gestores y el Miembro vendedor; nadie edita; gestores anulan) */
+  async crearFiado(_id, d) {
+    exigirVender();
+    const cliente = estado.cartera.clientes.find((c) => c.id === d.cliente_id);
+    if (!cliente) throw new ErrorNegocio("El cliente no existe.");
+    if (d.frecuencia === "libre" ? d.num_cuotas !== null : !d.num_cuotas) throw new ErrorNegocio("Elige en cuántas cuotas o «cuando pueda».");
+    if (d.total <= 0) throw new ErrorNegocio("El fiado debe ser mayor a cero.");
+    if (cliente.tope_fiado !== null && cliente.tope_fiado !== undefined) {
+      const debe = estado.fiado.fiados.filter((x) => x.cliente_id === cliente.id && x.estado === "abierto").reduce((t, x) => t + saldoFiadoDemo(x.id), 0);
+      if (debe + d.total > cliente.tope_fiado) throw new ErrorNegocio("Este fiado pasa el tope que tiene este cliente. Pídele al dueño o a un administrador que lo autorice.");
+    }
+    const id = `fi-${++secuencia}`;
+    estado.fiado.fiados.push({ ...d, id, negocio_id: estado.negocio.id, estado: "abierto", anulado_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async registrarAbono(_id, d) {
+    exigirVender();
+    const fi = estado.fiado.fiados.find((x) => x.id === d.fiado_id);
+    if (!fi) throw new ErrorNegocio("El fiado no existe.");
+    if (fi.estado !== "abierto") throw new ErrorNegocio("Este fiado ya está pagado o anulado.");
+    if (d.monto <= 0) throw new ErrorNegocio("El abono debe ser mayor a cero.");
+    if (d.monto > saldoFiadoDemo(fi.id)) throw new ErrorNegocio("El abono es mayor a lo que falta por pagar.");
+    const id = `ab-${++secuencia}`;
+    const fecha = d.fecha ?? todayISO();
+    estado.fiado.abonos.push({ id, negocio_id: estado.negocio.id, fiado_id: fi.id, monto: d.monto, fecha, medio_pago: d.medio_pago, anulado_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+    // Como el servidor: el abono crea su ingreso «Abonos de fiado» (y el ingreso aparta el bolsillo)
+    const cliente = estado.cartera.clientes.find((c) => c.id === fi.cliente_id);
+    const movId = `m-${id}`;
+    agregarMovimiento({ id: movId, tipo: "ingreso", categoria: "Abonos de fiado", descripcion: `Abono de ${cliente?.nombre ?? "cliente"} · ${fi.concepto}`, moneda: "COP", monto: d.monto, fecha, cobro_id: null, es_fijo: false, recurrencia: null });
+    movimientoDeAbono.set(id, movId);
+    fi.estado = saldoFiadoDemo(fi.id) <= 0 ? "pagado" : "abierto";
+    return id;
+  },
+
+  async anularFiado(fiadoId, motivo) {
+    exigir("editar_dinero");
+    const fi = estado.fiado.fiados.find((x) => x.id === fiadoId);
+    if (!fi) throw new ErrorNegocio("El fiado no existe.");
+    if (!motivo.trim()) throw new ErrorNegocio("Escribe por qué lo anulas.");
+    if (estado.fiado.abonos.some((a) => a.fiado_id === fiadoId && !a.anulado_en)) throw new ErrorNegocio("Este fiado tiene abonos. Anula primero los abonos que fueron un error.");
+    fi.estado = "anulado";
+    fi.anulado_en = new Date().toISOString();
+    fi.motivo_anulacion = motivo.trim();
+  },
+
+  async anularAbono(abonoId, motivo) {
+    exigir("editar_dinero");
+    const a = estado.fiado.abonos.find((x) => x.id === abonoId);
+    if (!a) throw new ErrorNegocio("El abono no existe.");
+    if (a.anulado_en) throw new ErrorNegocio("Este abono ya está anulado.");
+    if (!motivo.trim()) throw new ErrorNegocio("Escribe por qué lo anulas.");
+    a.anulado_en = new Date().toISOString();
+    a.motivo_anulacion = motivo.trim();
+    const movId = movimientoDeAbono.get(abonoId);
+    if (movId) quitarMovimiento(movId);
+    const fi = estado.fiado.fiados.find((x) => x.id === a.fiado_id);
+    if (fi && fi.estado !== "anulado") fi.estado = saldoFiadoDemo(fi.id) <= 0 ? "pagado" : "abierto";
+  },
+
+  async crearClienteRapido(_id, nombre, whatsapp) {
+    exigirVender();
+    if (!nombre.trim()) throw new ErrorNegocio("Escribe el nombre del cliente.");
+    const id = `c-${++secuencia}`;
+    estado.cartera.clientes.push({ id, negocio_id: estado.negocio.id, nombre: nombre.trim(), whatsapp, correo: null, tipo_documento: null, documento: null, notas: null, tope_fiado: null, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async mostrador() {
+    exigirVender();
+    const quien = yo().user_id;
+    const hoy = todayISO();
+    const deHoy = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso)) === hoy;
+    const nombres = new Map(estado.cartera.clientes.map((c) => [c.id, c.nombre]));
+    return {
+      clientes: estado.cartera.clientes.map((c) => ({ id: c.id, nombre: c.nombre })).sort((a, b) => a.nombre.localeCompare(b.nombre, "es")),
+      fiadosAbiertos: estado.fiado.fiados.filter((x) => x.estado === "abierto").map((x) => ({ id: x.id, cliente_id: x.cliente_id, cliente_nombre: nombres.get(x.cliente_id) ?? "Cliente", concepto: x.concepto })),
+      misFiadosHoy: structuredClone(estado.fiado.fiados.filter((x) => x.creado_por === quien && deHoy(x.created_at))),
+      misAbonosHoy: structuredClone(estado.fiado.abonos.filter((x) => x.creado_por === quien && deHoy(x.created_at))),
+    };
+  },
+
+  async cambiarTopeFiado(clienteId, tope) {
+    exigir("editar_dinero");
+    estado.cartera.clientes = estado.cartera.clientes.map((c) => (c.id === clienteId ? { ...c, tope_fiado: tope } : c));
+  },
 };
+
+const movimientoDeAbono = new Map<string, string>();
+
+function exigirVender() {
+  if (!puedeVender(yo())) throw new ErrorNegocio("Sin permiso para registrar ventas en este negocio");
+}
+
+function saldoFiadoDemo(fiadoId: string): number {
+  const fi = estado.fiado.fiados.find((x) => x.id === fiadoId);
+  if (!fi) return 0;
+  return fi.total - estado.fiado.abonos.filter((a) => a.fiado_id === fiadoId && !a.anulado_en).reduce((t, a) => t + a.monto, 0);
+}
 
 const movimientoDePago = new Map<string, string>();
 

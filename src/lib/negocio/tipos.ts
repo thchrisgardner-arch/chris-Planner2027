@@ -111,6 +111,8 @@ export interface DatosNegocio {
   cartera: Cartera | null;
   /** Caja, bolsillo de impuestos y fechas tributarias (mismos roles que la cartera) */
   finanzas: Finanzas | null;
+  /** Fiados y abonos (C3): solo para quienes ven dinero */
+  fiado: DatosFiado | null;
 }
 
 export interface OpcionesInvitacion {
@@ -141,6 +143,8 @@ export interface Cliente {
   tipo_documento: TipoDocumento | null;
   documento: string | null;
   notas: string | null;
+  /** Lo máximo que se le fía (centavos COP). null: sin tope. Solo lo ven y ponen dueño y admin. */
+  tope_fiado?: number | null;
   created_at: string;
 }
 
@@ -324,4 +328,69 @@ export interface TarifaNegocio {
   fuente: string;
   /** El negocio la corrigió (si no, es la de referencia) */
   propia: boolean;
+}
+
+/* ───────── C3 · Fiado y ventas a cuotas ───────── */
+
+export type FrecuenciaFiado = "semanal" | "quincenal" | "mensual" | "libre";
+
+/** Montos en centavos COP */
+export interface Fiado {
+  id: string;
+  negocio_id: string;
+  cliente_id: string;
+  concepto: string;
+  total: number;
+  /** null = «cuando pueda» */
+  num_cuotas: number | null;
+  frecuencia: FrecuenciaFiado;
+  /** Fecha de la primera cuota */
+  fecha_inicio: string;
+  estado: "abierto" | "pagado" | "anulado";
+  anulado_en: string | null;
+  motivo_anulacion: string | null;
+  creado_por: string;
+  created_at: string;
+}
+
+export interface AbonoFiado {
+  id: string;
+  negocio_id: string;
+  fiado_id: string;
+  monto: number;
+  fecha: string;
+  medio_pago: MedioPago;
+  anulado_en: string | null;
+  motivo_anulacion: string | null;
+  creado_por: string;
+  created_at: string;
+}
+
+export interface DatosFiado {
+  fiados: Fiado[];
+  abonos: AbonoFiado[];
+}
+
+export type NuevoFiado = Pick<Fiado, "cliente_id" | "concepto" | "total" | "num_cuotas" | "frecuencia" | "fecha_inicio">;
+export type NuevoAbono = Pick<AbonoFiado, "fiado_id" | "monto" | "medio_pago"> & { fecha?: string };
+
+/** Lo que ve el mostrador para elegir (sin montos) */
+export interface OpcionCliente {
+  id: string;
+  nombre: string;
+}
+
+export interface OpcionFiado {
+  id: string;
+  cliente_id: string;
+  cliente_nombre: string;
+  concepto: string;
+}
+
+/** Lo que el Miembro vendedor puede ver: nombres para elegir y SUS registros de HOY */
+export interface Mostrador {
+  clientes: OpcionCliente[];
+  fiadosAbiertos: OpcionFiado[];
+  misFiadosHoy: Fiado[];
+  misAbonosHoy: AbonoFiado[];
 }

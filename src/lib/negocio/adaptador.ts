@@ -18,6 +18,9 @@ import type {
   CalculoGuardado,
   NuevoCalculo,
   TarifaNegocio,
+  Mostrador,
+  NuevoAbono,
+  NuevoFiado,
   OpcionesInvitacion,
   ParametroLegal,
   ResumenNegocio,
@@ -92,6 +95,18 @@ export interface AdaptadorNegocio {
   calculosGuardados(negocioId: string): Promise<CalculoGuardado[]>;
   guardarCalculo(negocioId: string, datos: NuevoCalculo): Promise<string>;
   borrarCalculo(calculoId: string): Promise<void>;
+
+  /* ── C3 · Fiado (RLS patrón G: crean gestores y el Miembro vendedor; nadie edita, gestores anulan) ── */
+  crearFiado(negocioId: string, datos: NuevoFiado): Promise<string>;
+  registrarAbono(negocioId: string, datos: NuevoAbono): Promise<string>;
+  anularFiado(fiadoId: string, motivo: string): Promise<void>;
+  anularAbono(abonoId: string, motivo: string): Promise<void>;
+  /** Cliente rápido desde el mostrador (nombre y WhatsApp) */
+  crearClienteRapido(negocioId: string, nombre: string, whatsapp: string | null): Promise<string>;
+  /** Lo que ve el mostrador: nombres para elegir y lo suyo de hoy */
+  mostrador(negocioId: string): Promise<Mostrador>;
+  /** Tope de fiado del cliente, en centavos (null: sin tope). Solo dueño y admin. */
+  cambiarTopeFiado(clienteId: string, tope: number | null): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
@@ -102,6 +117,7 @@ export function mensajeDeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
   if (/schema must be one of/i.test(msg)) return "Falta exponer los esquemas «negocio» y «referencia» en Supabase (ver README).";
+  if (/pasa el tope|no se edita ni se borra|mayor a lo que falta|ya está pagado o anulado|Anula primero|por qué lo anulas|Sin permiso para registrar ventas/i.test(msg)) return msg;
   if (/se cruza con otra|Falta el valor vigente/i.test(msg)) return msg.replace(/^.*?(La vigencia|Falta el valor)/, "$1");
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return "Sin conexión. Inténtalo de nuevo en un momento.";
   return msg || "Algo salió mal. Inténtalo de nuevo.";
