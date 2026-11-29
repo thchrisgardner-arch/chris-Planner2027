@@ -135,6 +135,8 @@ export interface DatosNegocio {
   cobrar: DatosCobrar | null;
   /** Productos, existencias, proveedores y deudas (C5): quienes ven dinero, con el módulo encendido */
   inventario?: DatosInventario | null;
+  /** Cotizaciones, proyectos, tareas y horas (N4): dueño, admin y Miembro (sin plata), con el módulo encendido */
+  proyectos?: DatosProyectos | null;
 }
 
 export interface OpcionesInvitacion {
@@ -177,6 +179,9 @@ export interface Cobro {
   id: string;
   negocio_id: string;
   cliente_id: string | null;
+  /** N4: el proyecto y la cotización de donde salió (si salió de una) */
+  proyecto_id?: string | null;
+  cotizacion_id?: string | null;
   concepto: string;
   moneda: string;
   monto: number;
@@ -705,4 +710,116 @@ export interface VentaConProductos {
   tarifa_clave?: string | null;
   cliente_id?: string | null;
   nota?: string | null;
+}
+
+/* ───────── N4 · De la cotización al cobro ───────── */
+
+export type EstadoCotizacion = "borrador" | "enviada" | "aprobada" | "rechazada";
+
+/** Subtotal, IVA y total los pone el servidor a partir de los ítems */
+export interface Cotizacion {
+  id: string;
+  negocio_id: string;
+  cliente_id: string | null;
+  numero: number;
+  estado: EstadoCotizacion;
+  moneda: string;
+  /** Si se le suma IVA al subtotal */
+  incluye_iva: boolean;
+  iva_pct: number;
+  validez_hasta: string | null;
+  condiciones: string | null;
+  subtotal: number;
+  iva: number;
+  total: number;
+  proyecto_id: string | null;
+  created_at: string;
+}
+
+export interface CotizacionItem {
+  id: string;
+  cotizacion_id: string;
+  descripcion: string;
+  cantidad: number;
+  valor_unitario: number;
+  orden: number;
+}
+
+export type NuevaCotizacion = Pick<Cotizacion, "cliente_id" | "incluye_iva" | "iva_pct" | "validez_hasta" | "condiciones">;
+export type NuevoItemCotizacion = Pick<CotizacionItem, "descripcion" | "cantidad" | "valor_unitario">;
+
+export interface AprobarCotizacion {
+  nombre: string;
+  /** null: sin cobros · 100: un cobro por el total · 1–99: anticipo y saldo */
+  anticipo_pct: number | null;
+  vence_anticipo: string | null;
+  vence_saldo: string | null;
+}
+
+export type EstadoProyecto = "activo" | "pausado" | "terminado";
+
+/** Sin dinero: lo puede ver el Miembro que participa */
+export interface Proyecto {
+  id: string;
+  negocio_id: string;
+  cliente_id: string | null;
+  nombre: string;
+  estado: EstadoProyecto;
+  fecha_inicio: string | null;
+  fecha_fin: string | null;
+  cotizacion_id: string | null;
+  created_at: string;
+}
+
+export type NuevoProyecto = Pick<Proyecto, "cliente_id" | "nombre" | "estado" | "fecha_inicio" | "fecha_fin">;
+
+/** Solo dueño y admin */
+export interface FinanzasProyecto {
+  proyecto_id: string;
+  presupuesto: number | null;
+  moneda: string;
+  tarifa_hora: number | null;
+}
+
+export type EstadoTarea = "pendiente" | "en_curso" | "hecha";
+
+export interface Tarea {
+  id: string;
+  negocio_id: string;
+  proyecto_id: string | null;
+  titulo: string;
+  responsable_id: string | null;
+  vence_en: string | null;
+  estado: EstadoTarea;
+  orden: number;
+}
+
+export type NuevaTarea = Pick<Tarea, "proyecto_id" | "titulo" | "responsable_id" | "vence_en">;
+
+export interface RegistroHoras {
+  id: string;
+  negocio_id: string;
+  miembro_id: string;
+  proyecto_id: string | null;
+  inicio: string | null;
+  fin: string | null;
+  minutos: number;
+  nota: string | null;
+  origen: "cronometro" | "manual";
+  created_at: string;
+}
+
+export type NuevoRegistroHoras = Pick<RegistroHoras, "miembro_id" | "proyecto_id" | "inicio" | "fin" | "minutos" | "nota" | "origen">;
+
+/** Con el módulo «Cotizaciones y proyectos». Lo de plata (cotizaciones, finanzas, costos) solo llega a dueño y admin. */
+export interface DatosProyectos {
+  cotizaciones: Cotizacion[];
+  items: CotizacionItem[];
+  proyectos: Proyecto[];
+  finanzas: FinanzasProyecto[];
+  tareas: Tarea[];
+  /** Los últimos 90 días (el Miembro: solo las suyas) */
+  horas: RegistroHoras[];
+  /** Costo por hora de cada persona (centavos COP) */
+  costos: { miembro_id: string; costo_hora: number }[];
 }

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, Cotizacion, CotizacionItem, DatosProyectos, FinanzasProyecto, Proyecto, RegistroHoras, Tarea, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -17,7 +17,7 @@ async function cargarCartera(negocio: Negocio): Promise<Cartera> {
   const id = negocio.id;
   const [clientes, cobros, pagos, recordatorios] = await Promise.all([
     s.from("clientes").select("id, negocio_id, nombre, whatsapp, correo, tipo_documento, documento, notas, tope_fiado, created_at").eq("negocio_id", id).is("deleted_at", null).order("nombre"),
-    s.from("cobros").select("id, negocio_id, cliente_id, concepto, moneda, monto, vence_en, estado, created_at").eq("negocio_id", id).is("deleted_at", null).order("vence_en"),
+    s.from("cobros").select("id, negocio_id, cliente_id, proyecto_id, cotizacion_id, concepto, moneda, monto, vence_en, estado, created_at").eq("negocio_id", id).is("deleted_at", null).order("vence_en"),
     s.from("pagos_cobro").select("id, cobro_id, monto, moneda, fecha, created_at").eq("negocio_id", id).is("deleted_at", null).order("fecha"),
     s.from("recordatorios_cobro").select("id, cobro_id, tono, programado_para, mensaje, estado, enviado_en").eq("negocio_id", id).is("deleted_at", null),
   ]);
@@ -119,6 +119,32 @@ async function cargarInventario(negocioId: string): Promise<DatosInventario> {
   };
 }
 
+/** N4 · Proyectos, tareas y horas para todos los que participan; cotizaciones, finanzas y costos solo para gestores (la RLS filtra igual) */
+async function cargarProyectos(negocioId: string, gestor: boolean): Promise<DatosProyectos> {
+  const s = await db();
+  const desde = new Date(Date.now() - 90 * 864e5).toISOString();
+  const [proyectos, tareas, horas] = await Promise.all([
+    s.from("proyectos_negocio").select("id, negocio_id, cliente_id, nombre, estado, fecha_inicio, fecha_fin, cotizacion_id, created_at").eq("negocio_id", negocioId).is("deleted_at", null).order("created_at", { ascending: false }),
+    s.from("tareas_negocio").select("id, negocio_id, proyecto_id, titulo, responsable_id, vence_en, estado, orden").eq("negocio_id", negocioId).is("deleted_at", null).order("orden"),
+    s.from("registros_horas").select("id, negocio_id, miembro_id, proyecto_id, inicio, fin, minutos, nota, origen, created_at").eq("negocio_id", negocioId).is("deleted_at", null).gte("created_at", desde).order("created_at", { ascending: false }),
+  ]);
+  const base = { proyectos: exigir<Proyecto[]>(proyectos), tareas: exigir<Tarea[]>(tareas), horas: exigir<RegistroHoras[]>(horas) };
+  if (!gestor) return { ...base, cotizaciones: [], items: [], finanzas: [], costos: [] };
+  const [cotizaciones, items, finanzas, costos] = await Promise.all([
+    s.from("cotizaciones").select("id, negocio_id, cliente_id, numero, estado, moneda, incluye_iva, iva_pct, validez_hasta, condiciones, subtotal, iva, total, proyecto_id, created_at").eq("negocio_id", negocioId).is("deleted_at", null).order("numero", { ascending: false }),
+    s.from("cotizacion_items").select("id, cotizacion_id, descripcion, cantidad, valor_unitario, orden").eq("negocio_id", negocioId).is("deleted_at", null).order("orden"),
+    s.from("proyectos_finanzas").select("proyecto_id, presupuesto, moneda, tarifa_hora").eq("negocio_id", negocioId),
+    s.from("costos_miembro").select("miembro_id, costo_hora").eq("negocio_id", negocioId),
+  ]);
+  return {
+    ...base,
+    cotizaciones: exigir<Cotizacion[]>(cotizaciones).map((c) => ({ ...c, iva_pct: Number(c.iva_pct), subtotal: Number(c.subtotal), iva: Number(c.iva), total: Number(c.total) })),
+    items: exigir<CotizacionItem[]>(items).map((i) => ({ ...i, cantidad: Number(i.cantidad), valor_unitario: Number(i.valor_unitario) })),
+    finanzas: exigir<FinanzasProyecto[]>(finanzas).map((f) => ({ ...f, presupuesto: numOpc(f.presupuesto), tarifa_hora: numOpc(f.tarifa_hora) })),
+    costos: exigir<{ miembro_id: string; costo_hora: number }[]>(costos).map((c) => ({ ...c, costo_hora: Number(c.costo_hora) })),
+  };
+}
+
 /** Cómo te pagan y links de cobro (los últimos 200) */
 async function cargarCobrar(negocioId: string): Promise<DatosCobrar> {
   const s = await db();
@@ -199,7 +225,8 @@ export const adaptadorNube: AdaptadorNegocio = {
       ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id), cargarVentas(negocio.id), cargarCobrar(negocio.id)])
       : [null, null, null, null, null];
     const inventario = dinero && negocio.modulos_activos.inventario ? await cargarInventario(negocio.id) : null;
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar, inventario };
+    const proyectos = negocio.modulos_activos.servicios && yo.rol !== "contador" ? await cargarProyectos(negocio.id, puede(yo.rol, "editar_dinero")) : null;
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar, inventario, proyectos };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -635,5 +662,70 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async deshacerPagoProveedor(deudaId) {
     exigir(await (await db()).rpc("deshacer_pago_proveedor", { p_deuda: deudaId }));
+  },
+
+  /* ── N4 ── */
+  async guardarCotizacion(negocioId, cotizacionId, datos, items) {
+    const s = await db();
+    let id = cotizacionId;
+    if (id) exigir(await s.from("cotizaciones").update(datos).eq("id", id));
+    else id = exigir<{ id: string }>(await s.from("cotizaciones").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+    exigir(await s.from("cotizacion_items").delete().eq("cotizacion_id", id));
+    if (items.length) exigir(await s.from("cotizacion_items").insert(items.map((it, orden) => ({ ...it, orden, cotizacion_id: id, negocio_id: negocioId }))));
+    return id;
+  },
+
+  async cambiarEstadoCotizacion(cotizacionId, estado) {
+    exigir(await (await db()).from("cotizaciones").update({ estado }).eq("id", cotizacionId));
+  },
+
+  async aprobarCotizacion(cotizacionId, d) {
+    return exigir<string>(
+      await (await db()).rpc("aprobar_cotizacion", { p_cot: cotizacionId, p_nombre: d.nombre, p_anticipo_pct: d.anticipo_pct, p_vence_anticipo: d.vence_anticipo, p_vence_saldo: d.vence_saldo }),
+    );
+  },
+
+  async borrarCotizacion(cotizacionId) {
+    exigir(await (await db()).from("cotizaciones").update({ deleted_at: new Date().toISOString() }).eq("id", cotizacionId));
+  },
+
+  async guardarProyecto(negocioId, proyectoId, datos, finanzas) {
+    const s = await db();
+    let id = proyectoId;
+    if (id) exigir(await s.from("proyectos_negocio").update(datos).eq("id", id));
+    else id = exigir<{ id: string }>(await s.from("proyectos_negocio").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+    if (finanzas) exigir(await s.from("proyectos_finanzas").upsert({ proyecto_id: id, negocio_id: negocioId, ...finanzas }));
+    return id;
+  },
+
+  async guardarTarea(negocioId, tareaId, datos) {
+    const s = await db();
+    if (tareaId) {
+      exigir(await s.from("tareas_negocio").update(datos).eq("id", tareaId));
+      return tareaId;
+    }
+    return exigir<{ id: string }>(await s.from("tareas_negocio").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async cambiarEstadoTarea(tareaId, estado) {
+    exigir(await (await db()).from("tareas_negocio").update({ estado }).eq("id", tareaId));
+  },
+
+  async borrarTarea(tareaId) {
+    exigir(await (await db()).from("tareas_negocio").delete().eq("id", tareaId));
+  },
+
+  async registrarHoras(negocioId, d) {
+    return exigir<{ id: string }>(await (await db()).from("registros_horas").insert({ ...d, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async borrarHoras(registroId) {
+    exigir(await (await db()).from("registros_horas").delete().eq("id", registroId));
+  },
+
+  async guardarCostoMiembro(negocioId, miembroId, costoHora) {
+    const s = await db();
+    if (costoHora === null) exigir(await s.from("costos_miembro").delete().eq("miembro_id", miembroId));
+    else exigir(await s.from("costos_miembro").upsert({ miembro_id: miembroId, negocio_id: negocioId, costo_hora: costoHora }));
   },
 };

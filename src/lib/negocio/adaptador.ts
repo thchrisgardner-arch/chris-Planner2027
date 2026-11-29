@@ -31,6 +31,15 @@ import type {
   NuevaDeudaProveedor,
   ProductoParaVender,
   VentaConProductos,
+  AprobarCotizacion,
+  EstadoCotizacion,
+  EstadoTarea,
+  FinanzasProyecto,
+  NuevaCotizacion,
+  NuevoItemCotizacion,
+  NuevoProyecto,
+  NuevaTarea,
+  NuevoRegistroHoras,
   SimulacionPago,
   NuevoMedioCobro,
   NuevaVenta,
@@ -176,6 +185,22 @@ export interface AdaptadorNegocio {
   /** Crea el gasto «Pago a proveedor» */
   pagarDeudaProveedor(deudaId: string, fecha?: string): Promise<void>;
   deshacerPagoProveedor(deudaId: string): Promise<void>;
+
+  /* ── N4 · De la cotización al cobro (1014). Totales, número y aprobación los pone el servidor ── */
+  /** Crea o reemplaza (en borrador) la cotización con sus ítems. Devuelve el id */
+  guardarCotizacion(negocioId: string, cotizacionId: string | null, datos: NuevaCotizacion, items: NuevoItemCotizacion[]): Promise<string>;
+  cambiarEstadoCotizacion(cotizacionId: string, estado: Exclude<EstadoCotizacion, "aprobada">): Promise<void>;
+  /** Crea el proyecto con su presupuesto y, si se pide, los cobros. Devuelve el id del proyecto */
+  aprobarCotizacion(cotizacionId: string, datos: AprobarCotizacion): Promise<string>;
+  borrarCotizacion(cotizacionId: string): Promise<void>;
+  guardarProyecto(negocioId: string, proyectoId: string | null, datos: NuevoProyecto, finanzas?: Pick<FinanzasProyecto, "presupuesto" | "tarifa_hora"> | null): Promise<string>;
+  guardarTarea(negocioId: string, tareaId: string | null, datos: NuevaTarea): Promise<string>;
+  cambiarEstadoTarea(tareaId: string, estado: EstadoTarea): Promise<void>;
+  borrarTarea(tareaId: string): Promise<void>;
+  registrarHoras(negocioId: string, datos: NuevoRegistroHoras): Promise<string>;
+  borrarHoras(registroId: string): Promise<void>;
+  /** Costo por hora de una persona (null: quitarlo). Solo dueño y admin */
+  guardarCostoMiembro(negocioId: string, miembroId: string, costoHora: number | null): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

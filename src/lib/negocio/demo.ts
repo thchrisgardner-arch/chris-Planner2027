@@ -12,7 +12,8 @@ import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
 import { cajaPermitida } from "./ventas";
-import type { DatosInventario, Producto, SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import { numeroCotizacion, totalesCotizacion } from "./proyectos";
+import type { DatosProyectos, Cotizacion, DatosInventario, Producto, SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -432,7 +433,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), inventario: inventarioTienda(id, hoy), borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), inventario: inventarioTienda(id, hoy), proyectos: { cotizaciones: [], items: [], proyectos: [], finanzas: [], tareas: [], horas: [], costos: [] } as DatosProyectos, borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -446,7 +447,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, proyectos: proyectosEstudio(id, hoy), borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -561,6 +562,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
       ventas: puede(r, "ver_dinero") ? structuredClone(estado.ventas) : null,
       cobrar: puede(r, "ver_dinero") ? structuredClone(estado.cobrar) : null,
       inventario: puede(r, "ver_dinero") && estado.negocio.modulos_activos.inventario ? structuredClone(estado.inventario) : null,
+      proyectos: estado.negocio.modulos_activos.servicios && r !== "contador" ? vistaProyectos() : null,
     };
   },
 
@@ -1255,6 +1257,140 @@ export const adaptadorDemo: AdaptadorNegocio = {
     dd.movimiento_id = null;
   },
 
+  /* ── N4 (como 1014 y la RLS de 1001: cotizaciones y plata solo gestores; el Miembro, sus tareas y sus horas) ── */
+  async guardarCotizacion(_id, cotizacionId, datos, items) {
+    exigir("editar_dinero");
+    const p = estado.proyectos;
+    let c = cotizacionId ? p.cotizaciones.find((x) => x.id === cotizacionId) : undefined;
+    if (cotizacionId && !c) throw new ErrorNegocio("Esa cotización no existe.");
+    if (c && c.estado !== "borrador") throw new ErrorNegocio("Una cotización enviada no se edita: vuélvela a borrador para corregirla.");
+    if (!c) {
+      c = { ...datos, id: `cot-${++secuencia}`, negocio_id: estado.negocio.id, numero: Math.max(0, ...p.cotizaciones.map((x) => x.numero)) + 1, estado: "borrador", moneda: "COP", subtotal: 0, iva: 0, total: 0, proyecto_id: null, created_at: new Date().toISOString() };
+      p.cotizaciones.unshift(c);
+    } else Object.assign(c, datos);
+    p.items = p.items.filter((i) => i.cotizacion_id !== c!.id).concat(items.map((it, orden) => ({ ...it, id: `ci-${++secuencia}`, cotizacion_id: c!.id, orden })));
+    Object.assign(c, totalesCotizacion(items, c.incluye_iva, c.iva_pct));
+    return c.id;
+  },
+
+  async cambiarEstadoCotizacion(cotizacionId, nuevo) {
+    exigir("editar_dinero");
+    const c = estado.proyectos.cotizaciones.find((x) => x.id === cotizacionId);
+    if (!c) throw new ErrorNegocio("Esa cotización no existe.");
+    const permitido = (c.estado === "borrador" && nuevo === "enviada") || (c.estado === "enviada" && (nuevo === "borrador" || nuevo === "rechazada")) || (c.estado === "rechazada" && nuevo === "borrador");
+    if (!permitido) throw new ErrorNegocio(c.estado === "aprobada" ? "Una cotización aprobada ya es un proyecto y no cambia de estado." : "Ese cambio de estado no se puede hacer.");
+    c.estado = nuevo;
+  },
+
+  async aprobarCotizacion(cotizacionId, a) {
+    exigir("editar_dinero");
+    const p = estado.proyectos;
+    const c = p.cotizaciones.find((x) => x.id === cotizacionId);
+    if (!c) throw new ErrorNegocio("Esa cotización no existe.");
+    if (c.estado !== "borrador" && c.estado !== "enviada") throw new ErrorNegocio("Solo se aprueba una cotización en borrador o enviada.");
+    if (c.total <= 0) throw new ErrorNegocio("La cotización no tiene valor: agrega al menos un ítem.");
+    if (!a.nombre.trim()) throw new ErrorNegocio("Ponle nombre al proyecto.");
+    if (a.anticipo_pct !== null && (a.anticipo_pct <= 0 || a.anticipo_pct > 100)) throw new ErrorNegocio("El anticipo va de 1 % a 100 %.");
+    const proyectoId = `pj-${++secuencia}`;
+    p.proyectos.unshift({ id: proyectoId, negocio_id: estado.negocio.id, cliente_id: c.cliente_id, nombre: a.nombre.trim(), estado: "activo", fecha_inicio: todayISO(), fecha_fin: null, cotizacion_id: c.id, created_at: new Date().toISOString() });
+    p.finanzas.push({ proyecto_id: proyectoId, presupuesto: c.total, moneda: c.moneda, tarifa_hora: null });
+    if (a.anticipo_pct !== null) {
+      const num = numeroCotizacion(c.numero);
+      const anticipo = Math.round((c.total * a.anticipo_pct) / 100);
+      const cobro = (concepto: string, monto: number, vence_en: string | null) =>
+        estado.cartera.cobros.push({ id: `k-${++secuencia}`, negocio_id: estado.negocio.id, cliente_id: c.cliente_id, proyecto_id: proyectoId, cotizacion_id: c.id, concepto, moneda: c.moneda, monto, vence_en, estado: "pendiente", created_at: new Date().toISOString() });
+      cobro(a.anticipo_pct === 100 ? `${a.nombre.trim()} · ${num}` : `Anticipo ${a.anticipo_pct} % · ${a.nombre.trim()} · ${num}`, anticipo, a.vence_anticipo);
+      if (anticipo < c.total) cobro(`Saldo · ${a.nombre.trim()} · ${num}`, c.total - anticipo, a.vence_saldo);
+    }
+    c.estado = "aprobada";
+    c.proyecto_id = proyectoId;
+    return proyectoId;
+  },
+
+  async borrarCotizacion(cotizacionId) {
+    exigir("editar_dinero");
+    const p = estado.proyectos;
+    const c = p.cotizaciones.find((x) => x.id === cotizacionId);
+    if (c?.estado === "aprobada") throw new ErrorNegocio("Una cotización aprobada ya es un proyecto: no se borra.");
+    p.cotizaciones = p.cotizaciones.filter((x) => x.id !== cotizacionId);
+    p.items = p.items.filter((i) => i.cotizacion_id !== cotizacionId);
+  },
+
+  async guardarProyecto(_id, proyectoId, datos, finanzas) {
+    exigir("editar_dinero");
+    if (!datos.nombre.trim()) throw new ErrorNegocio("Ponle nombre al proyecto.");
+    const p = estado.proyectos;
+    let id = proyectoId;
+    if (id) Object.assign(p.proyectos.find((x) => x.id === id) ?? {}, datos);
+    else {
+      id = `pj-${++secuencia}`;
+      p.proyectos.unshift({ ...datos, id, negocio_id: estado.negocio.id, cotizacion_id: null, created_at: new Date().toISOString() });
+    }
+    if (finanzas) {
+      const f = p.finanzas.find((x) => x.proyecto_id === id);
+      if (f) Object.assign(f, finanzas);
+      else p.finanzas.push({ proyecto_id: id, moneda: "COP", ...finanzas });
+    }
+    return id;
+  },
+
+  async guardarTarea(_id, tareaId, datos) {
+    const p = estado.proyectos;
+    const gestor = puede(yo().rol, "editar_dinero");
+    if (!gestor && (yo().rol !== "miembro" || datos.responsable_id !== yo().id)) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    if (!datos.titulo.trim()) throw new ErrorNegocio("Escribe la tarea.");
+    if (tareaId) {
+      Object.assign(p.tareas.find((x) => x.id === tareaId) ?? {}, datos);
+      return tareaId;
+    }
+    const id = `ta-${++secuencia}`;
+    p.tareas.push({ ...datos, id, negocio_id: estado.negocio.id, estado: "pendiente", orden: p.tareas.length });
+    return id;
+  },
+
+  async cambiarEstadoTarea(tareaId, nuevo) {
+    const t = estado.proyectos.tareas.find((x) => x.id === tareaId);
+    if (!t) throw new ErrorNegocio("Esa tarea no existe.");
+    if (!puede(yo().rol, "editar_dinero") && t.responsable_id !== yo().id) throw new ErrorNegocio("Solo puedes cambiar el estado de tus tareas");
+    t.estado = nuevo;
+  },
+
+  async borrarTarea(tareaId) {
+    exigir("editar_dinero");
+    estado.proyectos.tareas = estado.proyectos.tareas.filter((x) => x.id !== tareaId);
+  },
+
+  async registrarHoras(_id, h) {
+    const gestor = puede(yo().rol, "editar_dinero");
+    if (!gestor) {
+      if (yo().rol !== "miembro" || h.miembro_id !== yo().id) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+      if (h.proyecto_id && !estado.proyectos.tareas.some((t) => t.proyecto_id === h.proyecto_id && t.responsable_id === yo().id)) throw new ErrorNegocio("Solo registras horas en proyectos donde tienes una tarea.");
+    }
+    let minutos = h.minutos;
+    if (h.inicio && h.fin) {
+      if (h.fin <= h.inicio) throw new ErrorNegocio("La hora de fin debe ser después del inicio.");
+      minutos = Math.max(1, Math.round((Date.parse(h.fin) - Date.parse(h.inicio)) / 60000));
+    }
+    if (!(minutos > 0 && minutos <= 1440)) throw new ErrorNegocio("Revisa el tiempo: entre 1 minuto y 24 horas.");
+    const id = `rh-${++secuencia}`;
+    estado.proyectos.horas.unshift({ ...h, minutos, id, negocio_id: estado.negocio.id, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async borrarHoras(registroId) {
+    const h = estado.proyectos.horas.find((x) => x.id === registroId);
+    if (!h) return;
+    if (!puede(yo().rol, "editar_dinero") && h.miembro_id !== yo().id) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    estado.proyectos.horas = estado.proyectos.horas.filter((x) => x.id !== registroId);
+  },
+
+  async guardarCostoMiembro(_id, miembroId, costoHora) {
+    exigir("gestionar_equipo");
+    const p = estado.proyectos;
+    p.costos = p.costos.filter((c) => c.miembro_id !== miembroId);
+    if (costoHora !== null) p.costos.push({ miembro_id: miembroId, costo_hora: costoHora });
+  },
+
   async guardarAsignaciones(_id, miembroId, lista) {
     exigir("gestionar_equipo");
     if (!estado.miembros.some((m) => m.id === miembroId)) throw new ErrorNegocio("Esa persona no está en el equipo.");
@@ -1331,6 +1467,60 @@ function moverInventario(productoId: string, tipo: "entrada" | "venta" | "ajuste
   if (!p) throw new ErrorNegocio("Ese producto no existe.");
   p.existencias = Math.round((p.existencias + cantidad) * 100) / 100;
   estado.inventario.movimientos.unshift({ id: `mi-${++secuencia}`, negocio_id: estado.negocio.id, producto_id: productoId, tipo, cantidad, venta_id: extra.venta_id ?? null, proveedor_id: extra.proveedor_id ?? null, nota: extra.nota ?? null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+}
+
+/** Como la RLS de 1001: el Miembro ve los proyectos donde participa, sus tareas y sus horas, sin plata */
+function vistaProyectos(): DatosProyectos {
+  const p = structuredClone(estado.proyectos);
+  if (puede(yo().rol, "editar_dinero")) return p;
+  const mio = yo().id;
+  const tareas = p.tareas.filter((t) => t.responsable_id === mio);
+  const horas = p.horas.filter((h) => h.miembro_id === mio);
+  const participa = new Set([...tareas.map((t) => t.proyecto_id), ...horas.map((h) => h.proyecto_id)]);
+  return { cotizaciones: [], items: [], finanzas: [], costos: [], tareas, horas, proyectos: p.proyectos.filter((x) => participa.has(x.id)) };
+}
+
+/** Estudio Ejemplo: una cotización en cada estado, dos proyectos activos con tareas y horas, y el costo por hora del equipo */
+function proyectosEstudio(id: string, hoy: string): DatosProyectos {
+  const m = (u: string) => `m-${id}-${u}`;
+  const cot = (n: number, p: Partial<Cotizacion>): Cotizacion => ({ id: `cot${n}`, negocio_id: id, cliente_id: null, numero: n, estado: "borrador", moneda: "COP", incluye_iva: true, iva_pct: 19, validez_hasta: addDays(hoy, 15), condiciones: "50 % para empezar y 50 % al entregar. Incluye dos rondas de cambios.", subtotal: 0, iva: 0, total: 0, proyecto_id: null, created_at: `${addDays(hoy, -30 + n * 4)}T15:00:00.000Z`, ...p });
+  const it = (cid: string, i: number, descripcion: string, cantidad: number, valor_unitario: number) => ({ id: `${cid}-i${i}`, cotizacion_id: cid, descripcion, cantidad, valor_unitario, orden: i });
+  const items = [
+    it("cot1", 0, "Diseño de logo y manual de marca", 1, 180_000_000), it("cot1", 1, "Piezas para redes (paquete de 12)", 1, 60_000_000),
+    it("cot2", 0, "Rediseño de la página web", 1, 320_000_000), it("cot2", 1, "Fotografía de producto (horas)", 6, 12_000_000),
+    it("cot3", 0, "Campaña de Navidad: concepto y piezas", 1, 150_000_000),
+    it("cot4", 0, "Video institucional de 60 segundos", 1, 240_000_000),
+    it("cot5", 0, "Señalética de la clínica", 1, 95_000_000), it("cot5", 1, "Instalación", 1, 20_000_000),
+  ];
+  const conTotales = (c: Cotizacion) => ({ ...c, ...totalesCotizacion(items.filter((i) => i.cotizacion_id === c.id), c.incluye_iva, c.iva_pct) });
+  const cotizaciones = [
+    cot(5, { cliente_id: "c3", estado: "borrador" }),
+    cot(4, { cliente_id: "c2", estado: "enviada", validez_hasta: addDays(hoy, 6) }),
+    cot(3, { cliente_id: "c4", estado: "rechazada" }),
+    cot(2, { cliente_id: "c3", estado: "aprobada", proyecto_id: "pj2" }),
+    cot(1, { cliente_id: "c1", estado: "aprobada", proyecto_id: "pj1" }),
+  ].map(conTotales);
+  const proyectos = [
+    { id: "pj1", negocio_id: id, cliente_id: "c1", nombre: "Marca Café La Loma", estado: "activo" as const, fecha_inicio: addDays(hoy, -24), fecha_fin: addDays(hoy, 10), cotizacion_id: "cot1", created_at: `${addDays(hoy, -24)}T15:00:00.000Z` },
+    { id: "pj2", negocio_id: id, cliente_id: "c3", nombre: "Web Clínica Sonrisa", estado: "activo" as const, fecha_inicio: addDays(hoy, -12), fecha_fin: addDays(hoy, 25), cotizacion_id: "cot2", created_at: `${addDays(hoy, -12)}T15:00:00.000Z` },
+  ];
+  const finanzas = cotizaciones.filter((c) => c.proyecto_id).map((c) => ({ proyecto_id: c.proyecto_id!, presupuesto: c.total, moneda: "COP", tarifa_hora: null }));
+  const tarea = (i: number, proyecto_id: string, titulo: string, responsable: string, estadoT: "pendiente" | "en_curso" | "hecha", vence: number) => ({ id: `ta${i}`, negocio_id: id, proyecto_id, titulo, responsable_id: m(responsable), vence_en: addDays(hoy, vence), estado: estadoT, orden: i });
+  const tareas = [
+    tarea(1, "pj1", "Bocetos del logo", "demo-sofi", "hecha", -10), tarea(2, "pj1", "Manual de marca", "demo-sofi", "en_curso", 4), tarea(3, "pj1", "Presentación al cliente", "demo-ana", "pendiente", 8),
+    tarea(4, "pj2", "Mapa del sitio y textos", "demo-leo", "hecha", -5), tarea(5, "pj2", "Diseño de la página de inicio", "demo-sofi", "pendiente", 9), tarea(6, "pj2", "Sesión de fotos", "demo-leo", "pendiente", 3),
+  ];
+  const hora = (i: number, miembro: string, proyecto_id: string, dias: number, minutos: number, nota: string) => ({ id: `rh${i}`, negocio_id: id, miembro_id: m(miembro), proyecto_id, inicio: null, fin: null, minutos, nota, origen: "manual" as const, created_at: `${addDays(hoy, -dias)}T17:00:00.000Z` });
+  const horas = [
+    hora(1, "demo-sofi", "pj1", 20, 240, "Bocetos"), hora(2, "demo-sofi", "pj1", 18, 180, "Bocetos, segunda ronda"), hora(3, "demo-ana", "pj1", 17, 90, "Revisión con el cliente"),
+    hora(4, "demo-sofi", "pj1", 6, 300, "Manual de marca"), hora(5, "demo-leo", "pj2", 9, 360, "Mapa del sitio"), hora(6, "demo-leo", "pj2", 4, 150, "Textos"), hora(7, "demo-ana", "pj2", 2, 60, "Llamada de arranque"),
+  ];
+  const costos = [
+    { miembro_id: m("demo-ana"), costo_hora: 9_000_000 },
+    { miembro_id: m("demo-leo"), costo_hora: 5_500_000 },
+    { miembro_id: m("demo-sofi"), costo_hora: 3_200_000 },
+  ];
+  return { cotizaciones, items, proyectos, finanzas, tareas, horas, costos };
 }
 
 /** Como negocio.caja_permitida (1012) */
