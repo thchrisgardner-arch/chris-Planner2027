@@ -5,7 +5,7 @@
 >
 > **Estado (28 nov 2026):** N1, N2 y N3 hechas (ramas `negocio/n1-base`, `negocio/n2-cobros`, `negocio/n3-caja`). Migraciones a ejecutar: 1001, 1002 y 1003.
 >
-> **Ampliación C (productos + servicios), aprobada el 28 nov 2026:** ver `PLAN-AMPLIACION-C.md`. Orden: C1 → C2 → C3 → ⛔ parada para probar con negocios de Barranquilla → C4 → C5 → N4 → C6 → N5 → N6 → N7.
+> **Ampliación C (productos + servicios), aprobada el 28 nov 2026:** ver `PLAN-AMPLIACION-C.md`. C1, C2 y C3 hechas (migraciones 1004–1007); **en pausa** para probar con negocios reales. Orden: C1 → C2 → C3 → ⛔ parada para probar con negocios de Barranquilla → C4 → C5 → N4 → C6 → N5 → N6 → N7.
 
 ---
 
