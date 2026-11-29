@@ -22,6 +22,7 @@ const PERMITIDOS = [
   "app/globals.css",
   "components/asistentes/asistentes.css",
   "components/espacio/DondeTrabajas.tsx", // la tarjeta «Mi negocio», dentro de su propio data-espacio
+  "components/graficas/graficas.css", // tokens de las gráficas por espacio (data-graf="negocio" toma el cobalto)
 ];
 const esNegocio = (rel: string) => /^(modules|lib|app)\/negocio\//.test(rel);
 

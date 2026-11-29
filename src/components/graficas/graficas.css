@@ -1,0 +1,98 @@
+/* ═══════════════════════════════════════════════════════════════
+   Tokens de las gráficas de Poku Poku (Parte 3).
+   EXCEPCIÓN APROBADA: degradados y texturas, pero SOLO con tokens que ya existen
+   (--char-*, --color-*, --status-*) y mezclas entre ellos. Ningún color nuevo.
+   Personal: lima, tinta y amarillo. Negocio: cobalto y tinta (data-graf="negocio").
+   Los estados (al día, por vencer, vencido) usan --status-* (y en Personal, sus equivalentes
+   ya existentes), siempre con texto o ícono además del color.
+   ═══════════════════════════════════════════════════════════════ */
+
+.graf {
+  --g-acento: var(--char-lime);
+  --g-acento-suave: var(--char-lime-soft);
+  /* Texto sobre el acento: siempre tinta (lima y cobalto pasan 4,5:1 con tinta) */
+  --g-texto-acento: var(--char-ink);
+  --g-destacar: var(--char-yellow);
+  --g-tinta: var(--color-fg);
+  --g-gris: var(--color-line-strong);
+  --g-pista: var(--color-elev);
+  --g-fondo: var(--color-card);
+  --g-texto: var(--color-fg);
+  --g-texto-suave: var(--color-muted);
+  --g-degradado-fin: color-mix(in srgb, var(--g-acento) 70%, var(--g-acento-suave));
+
+  --g-ok: var(--status-ok, var(--color-brand-soft));
+  --g-ok-suave: var(--status-ok-soft, color-mix(in srgb, var(--char-lime) 24%, var(--color-card)));
+  --g-ok-texto: var(--status-ok-ink, var(--color-brand-soft));
+  --g-warn: var(--status-warn, var(--char-yellow));
+  --g-warn-suave: var(--status-warn-soft, var(--char-yellow-soft));
+  --g-warn-texto: var(--status-warn-ink, var(--color-warn));
+  --g-late: var(--status-late, var(--color-danger));
+  --g-late-suave: var(--status-late-soft, color-mix(in srgb, var(--color-danger) 14%, var(--color-card)));
+  --g-late-texto: var(--status-late-ink, var(--color-danger));
+}
+
+.graf[data-graf="negocio"] {
+  --g-acento: var(--char-cobalt);
+  --g-acento-suave: var(--char-cobalt-soft);
+  --g-destacar: var(--char-cobalt-ink);
+}
+
+/* Oscuro: los suaves se oscurecen; el final del degradado se aclara (la tinta encima sigue legible) */
+:root[data-theme="dark"] .graf {
+  --g-acento-suave: color-mix(in srgb, var(--char-lime) 22%, var(--color-card));
+  --g-warn-suave: var(--status-warn-soft, color-mix(in srgb, var(--char-yellow) 18%, var(--color-card)));
+  --g-degradado-fin: color-mix(in srgb, var(--g-acento) 72%, var(--char-white));
+}
+:root[data-theme="dark"] .graf[data-graf="negocio"] {
+  --g-acento-suave: var(--char-cobalt-soft);
+}
+
+/* Tarjeta protagonista: el único degradado lineal permitido (máximo uno por pantalla) */
+.graf-protagonista {
+  background: linear-gradient(135deg, var(--g-acento), var(--g-degradado-fin));
+  color: var(--g-texto-acento);
+}
+
+/* Brillo radial suave detrás del personaje en la tarjeta del asistente */
+.graf-brillo {
+  background: radial-gradient(circle at 50% 55%, color-mix(in srgb, var(--g-acento) 32%, transparent), transparent 68%);
+}
+
+/* Entradas suaves */
+.graf-barra {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  animation: graf-crecer 0.7s var(--ease-os, ease-out) both;
+}
+.graf-barra-h {
+  transform-box: fill-box;
+  transform-origin: 0 50%;
+  animation: graf-crecer-h 0.7s var(--ease-os, ease-out) both;
+}
+.graf-aparece {
+  animation: graf-aparecer 0.5s var(--ease-os, ease-out) both;
+}
+@keyframes graf-crecer {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes graf-crecer-h {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes graf-aparecer {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .graf *,
+  .graf {
+    animation: none !important;
+    transition: none !important;
+  }
+}
