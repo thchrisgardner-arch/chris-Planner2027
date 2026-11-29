@@ -240,6 +240,8 @@ function ModalProveedor({ proveedor, onClose }: { proveedor: Proveedor | null; o
   const [nombre, setNombre] = useState(proveedor?.nombre ?? "");
   const [whatsapp, setWhatsapp] = useState(proveedor?.whatsapp ?? "");
   const [notas, setNotas] = useState(proveedor?.notas ?? "");
+  const [llave, setLlave] = useState(proveedor?.llave_breb ?? "");
+  const [cuenta, setCuenta] = useState(proveedor?.cuenta_banco ?? "");
   const [error, setError] = useState<string | null>(null);
   const guardar = async () => {
     if (!datos) return;
@@ -247,7 +249,7 @@ function ModalProveedor({ proveedor, onClose }: { proveedor: Proveedor | null; o
     const wa = whatsapp.trim() ? normalizarWhatsApp(whatsapp) : null;
     if (whatsapp.trim() && !wa) return setError("Revisa el WhatsApp: un celular de 10 dígitos o con indicativo (+57…).");
     try {
-      await adaptador.guardarProveedor(datos.negocio.id, proveedor?.id ?? null, { nombre: nombre.trim(), whatsapp: wa, notas: notas.trim() || null });
+      await adaptador.guardarProveedor(datos.negocio.id, proveedor?.id ?? null, { nombre: nombre.trim(), whatsapp: wa, notas: notas.trim() || null, llave_breb: llave.trim() || null, cuenta_banco: cuenta.trim() || null });
       await recargar();
       toast("Proveedor guardado.");
       onClose();
@@ -292,6 +294,12 @@ function ModalProveedor({ proveedor, onClose }: { proveedor: Proveedor | null; o
         <Field label="WhatsApp (opcional)" hint="Para pedirle lo que se acaba con un toque.">
           {(id) => <Input id={id} value={whatsapp} onChange={(e) => setWhatsapp(e.target.value)} inputMode="tel" placeholder="300 123 4567" />}
         </Field>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <Field label="Llave Bre-B (opcional)" hint="Solo como referencia para pagarle desde tu banco.">
+            {(id) => <Input id={id} value={llave} onChange={(e) => setLlave(e.target.value)} maxLength={80} placeholder="@elprado" />}
+          </Field>
+          <Field label="Cuenta (opcional)">{(id) => <Input id={id} value={cuenta} onChange={(e) => setCuenta(e.target.value)} maxLength={120} placeholder="Banco, tipo y número" />}</Field>
+        </div>
         <Field label="Notas (opcional)">{(id) => <Textarea id={id} value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={300} rows={2} placeholder="Ej.: Pasa los martes y viernes" />}</Field>
         {error ? (
           <p className="text-[13px] text-danger" role="alert">

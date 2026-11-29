@@ -52,6 +52,7 @@ Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase,
    | `1013_negocio_inventario.sql` | Productos, existencias, proveedores, deudas y ventas con productos |
    | `1014_negocio_cotizaciones.sql` | Número consecutivo, totales del servidor, estados y «aprobar» (crea el proyecto y sus cobros) |
    | `1015_negocio_simplificacion.sql` | Quita Recargar y Transferir y agrega el módulo «Varios locales» (apagado por defecto) |
+   | `1016_negocio_pagos.sql` | Pagos: nómina (salarios privados), pagos marcados que crean el gasto «Nómina» y la llave o cuenta de los proveedores como referencia. Poku Poku no mueve dinero |
 2. **Exponer el esquema a la API** (sin esto la app no ve el negocio):
    **Project Settings → API → Data API → Exposed schemas** → agregar `negocio` y `referencia` → **Save**.
 3. En **Authentication → Providers**, dejar activo **Email** (enlace mágico) y, si se quiere, **Google**.
