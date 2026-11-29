@@ -5,7 +5,7 @@
  * Lo de plata solo lo ven dueño, admin y contador; los accesos dependen del rol y de los módulos.
  */
 import { useMemo } from "react";
-import { ArrowUpRight, ArrowLeftRight, FileText, HandCoins, Link2, NotebookPen, ReceiptText, Smartphone, Lock, Banknote, Wallet, MinusCircle } from "lucide-react";
+import { ArrowUpRight, FileText, HandCoins, Link2, NotebookPen, ReceiptText, Lock, Banknote, Wallet, MinusCircle } from "lucide-react";
 import Link from "@/components/Enlace";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { Asistente } from "@/components/asistentes/Asistente";
@@ -87,8 +87,6 @@ export function AccesosRapidos() {
     ...(gestor ? [{ href: "/negocio/cobrar?nuevo=1", texto: "Cobrar por link", icono: <Link2 size={20} /> }] : []),
     ...(m.fiado && vende ? [{ href: "/negocio/fiado?nuevo=1", texto: "Nuevo fiado", icono: <NotebookPen size={20} /> }] : []),
     ...(gestor && !m.caja_dia ? [{ href: "/negocio/cobros", texto: "Cobros", icono: <HandCoins size={20} /> }] : []),
-    ...(gestor && m.pagos_demo ? [{ href: "/negocio/transferir", texto: "Transferir", icono: <ArrowLeftRight size={20} />, demo: true }] : []),
-    ...(gestor && m.pagos_demo ? [{ href: "/negocio/recargar", texto: "Recargar", icono: <Smartphone size={20} />, demo: true }] : []),
   ];
   if (!accesos.length) return null;
   return (

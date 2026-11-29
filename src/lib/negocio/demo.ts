@@ -13,7 +13,7 @@ import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
 import { cajaPermitida } from "./ventas";
 import { numeroCotizacion, totalesCotizacion } from "./proyectos";
-import type { DatosProyectos, Cotizacion, DatosInventario, Producto, SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { DatosProyectos, Cotizacion, DatosInventario, Producto, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -399,7 +399,8 @@ function crearEstado(id: string) {
     dueno_id: personas[0].userId,
     ocultar_sueldo_admins: true,
     tipo_venta: tienda ? "productos" : "servicios",
-    modulos_activos: modulosPorTipo(tienda ? "productos" : "servicios"),
+    // La tienda vende en dos puntos (local y puesto del Carnaval): «Varios locales» encendido
+    modulos_activos: tienda ? { ...modulosPorTipo("productos"), varios_locales: true } : modulosPorTipo("servicios"),
     tratamiento_aceptado_en: ahora,
     tratamiento_version: "demo",
     created_at: ahora,
@@ -433,7 +434,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), inventario: inventarioTienda(id, hoy), proyectos: { cotizaciones: [], items: [], proyectos: [], finanzas: [], tareas: [], horas: [], costos: [] } as DatosProyectos, borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), inventario: inventarioTienda(id, hoy), proyectos: { cotizaciones: [], items: [], proyectos: [], finanzas: [], tareas: [], horas: [], costos: [] } as DatosProyectos, borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -447,7 +448,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, proyectos: proyectosEstudio(id, hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, proyectos: proyectosEstudio(id, hoy), borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -1115,36 +1116,6 @@ export const adaptadorDemo: AdaptadorNegocio = {
     m.foto_path = null;
   },
 
-  /* ── D4 · DEMO (como la RLS de 1011: solo dueño y admin; no toca la caja) ── */
-  async simulacionesPago() {
-    return puede(yo().rol, "editar_dinero") ? structuredClone(estado.simulaciones) : [];
-  },
-
-  async registrarSimulacion(_id, datos) {
-    exigir("editar_dinero");
-    if (!(datos.monto > 0)) throw new ErrorNegocio("El valor debe ser mayor a cero.");
-    const s: SimulacionPago = {
-      ...structuredClone(datos),
-      id: `sim-${++secuencia}`,
-      negocio_id: estado.negocio.id,
-      referencia: `DEMO-${Math.random().toString(36).slice(2, 12).toUpperCase().padEnd(10, "0")}`,
-      movimiento_id: null,
-      created_at: new Date().toISOString(),
-    };
-    estado.simulaciones.unshift(s);
-    return structuredClone(s);
-  },
-
-  async anotarSimulacionComoGasto(negocioId, simulacionId, gasto) {
-    const s = estado.simulaciones.find((x) => x.id === simulacionId);
-    if (!s) throw new ErrorNegocio("No encontramos esa simulación.");
-    if (s.movimiento_id) throw new ErrorNegocio("Ya la anotaste en tu caja.");
-    const id = await adaptadorDemo.crearMovimiento(negocioId, gasto);
-    s.movimiento_id = id;
-    return id;
-  },
-
-  /* ── D5 (como la RLS de 1012: asignan dueño y admin) ── */
   /* ── C5 (como la RLS de 1013: escriben dueño y admin; las existencias solo cambian con movimientos) ── */
   async guardarProducto(_id, productoId, datos, existenciasIniciales) {
     exigir("editar_dinero");
@@ -1429,22 +1400,6 @@ function inventarioTienda(negocioId: string, hoy: string): DatosInventario {
       { id: "dp2", negocio_id: negocioId, proveedor_id: "pv2", concepto: "Huevos de la semana", monto: 18_000_000, vence_en: addDays(hoy, -2), pagado_en: null, movimiento_id: null, created_at: `${addDays(hoy, -4)}T14:00:00.000Z` },
     ],
   };
-}
-
-/** Tienda Doña Rosa: una transferencia de demo de hace dos días, para que el historial no arranque vacío */
-function simulacionesTienda(negocioId: string, hoy: string): SimulacionPago[] {
-  return [
-    {
-      id: "sim-tienda-1",
-      negocio_id: negocioId,
-      tipo: "transferencia",
-      referencia: "DEMO-7Q2KX9M4TB",
-      monto: 35_000_000,
-      datos: { destino: "llave", llave: "@elprado", tipo_llave: "alfanumerica", titular: "Distribuidora El Prado", concepto: "Pedido de gaseosas" },
-      movimiento_id: null,
-      created_at: `${addDays(hoy, -2)}T15:20:00-05:00`,
-    },
-  ];
 }
 
 const movimientoDeVenta = new Map<string, string>();

@@ -36,7 +36,7 @@ export const TIPO_NEGOCIO: { id: TipoNegocio; nombre: string }[] = [
 export type TipoVenta = "productos" | "servicios" | "ambos";
 
 /** Módulos que se pueden encender o apagar (lo demás está siempre encendido) */
-export type Modulo = "herramientas" | "fiado" | "caja_dia" | "inventario" | "servicios" | "temporada" | "pagos_demo";
+export type Modulo = "herramientas" | "fiado" | "caja_dia" | "inventario" | "servicios" | "temporada" | "varios_locales";
 export type ModulosActivos = Record<Modulo, boolean>;
 
 export interface Negocio {
@@ -591,35 +591,6 @@ export interface VistaLinkCobro {
   estado: EstadoLink | "vencido";
   medios: { tipo: TipoMedioCobro; valor: string; etiqueta: string | null }[];
 }
-
-/* ───────── D4 · Recargar y Transferir (DEMO: no es dinero) ───────── */
-
-/** Lo que se guarda del destino. Los números van enmascarados (•••• 4567). */
-export interface DatosSimulacion {
-  recarga?: "celular" | "datos" | "transporte";
-  operador?: string;
-  numero?: string;
-  destino?: "llave" | "cuenta" | "contacto";
-  llave?: string;
-  tipo_llave?: string;
-  banco?: string;
-  tipo_cuenta?: "ahorros" | "corriente";
-  titular?: string;
-  concepto?: string;
-}
-
-export interface SimulacionPago {
-  id: string;
-  negocio_id: string;
-  tipo: "recarga" | "transferencia";
-  referencia: string;
-  monto: number;
-  datos: DatosSimulacion;
-  movimiento_id: string | null;
-  created_at: string;
-}
-
-export type NuevaSimulacion = Pick<SimulacionPago, "tipo" | "monto" | "datos">;
 
 /* ───────── C5 · Inventario y proveedores ───────── */
 

@@ -17,7 +17,7 @@ export const MODULOS: { id: Modulo; nombre: string; ayuda: string }[] = [
   { id: "inventario", nombre: "Inventario y proveedores", ayuda: "Lo que tienes, lo que se acaba y lo que les debes a tus proveedores." },
   { id: "servicios", nombre: "Cotizaciones y proyectos", ayuda: "Cotizaciones, horas y cuánto te deja cada proyecto." },
   { id: "temporada", nombre: "Modo temporada", ayuda: "Prepárate para el precarnaval, el Carnaval, el regreso a clases y la Navidad." },
-  { id: "pagos_demo", nombre: "Recargar y Transferir (demo)", ayuda: "Prueba cómo sería recargar y transferir desde el negocio. Es una simulación: no se mueve dinero." },
+  { id: "varios_locales", nombre: "Varios locales y cajas", ayuda: "Para quien vende en más de un punto: locales, cajas, quién vende dónde y filtros por vendedor." },
 ];
 
 /** Módulos que se encienden según lo que vende el negocio */
@@ -29,7 +29,7 @@ export function modulosPorTipo(tipo: TipoVenta): ModulosActivos {
     inventario: tipo === "productos" || tipo === "ambos",
     servicios: tipo === "servicios" || tipo === "ambos",
     temporada: true,
-    pagos_demo: true,
+    varios_locales: false,
   };
 }
 

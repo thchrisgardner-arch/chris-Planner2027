@@ -15,8 +15,11 @@ describe("módulos según lo que vende el negocio (espejo de negocio.modulos_por
     expect(m.servicios).toBe(true);
     expect(m.caja_dia || m.inventario).toBe(false);
   });
-  it("las dos: todo encendido", () => {
-    expect(Object.values(modulosPorTipo("ambos")).every(Boolean)).toBe(true);
+  it("las dos: todo encendido menos «Varios locales», que arranca apagado en todos", () => {
+    const { varios_locales, ...resto } = modulosPorTipo("ambos");
+    expect(Object.values(resto).every(Boolean)).toBe(true);
+    for (const t of ["productos", "servicios", "ambos"] as const) expect(modulosPorTipo(t).varios_locales).toBe(varios_locales);
+    expect(varios_locales).toBe(false);
   });
   it("herramientas, fiado y temporada van en todos los tipos", () => {
     for (const t of ["productos", "servicios", "ambos"] as const) {

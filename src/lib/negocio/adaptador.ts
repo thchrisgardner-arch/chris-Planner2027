@@ -23,7 +23,6 @@ import type {
   MostradorVentas,
   NuevoLinkCobro,
   CambiosPerfil,
-  NuevaSimulacion,
   NuevaAsignacion,
   NuevoProducto,
   NuevoMovimientoInventario,
@@ -40,7 +39,6 @@ import type {
   NuevoProyecto,
   NuevaTarea,
   NuevoRegistroHoras,
-  SimulacionPago,
   NuevoMedioCobro,
   NuevaVenta,
   NuevoLocal,
@@ -160,12 +158,6 @@ export interface AdaptadorNegocio {
   actualizarPerfil(negocioId: string, miembroId: string, cambios: CambiosPerfil): Promise<void>;
   subirFotoMiembro(negocioId: string, miembroId: string, foto: Blob): Promise<void>;
   quitarFotoMiembro(negocioId: string, miembroId: string): Promise<void>;
-
-  /* ── D4 · Recargar y Transferir (1011): DEMO, nunca mueve dinero. Solo dueño y admin ── */
-  simulacionesPago(negocioId: string): Promise<SimulacionPago[]>;
-  registrarSimulacion(negocioId: string, datos: NuevaSimulacion): Promise<SimulacionPago>;
-  /** «Anotar como gasto en mi caja»: crea el gasto y lo enlaza a la simulación (contabilidad, no un pago) */
-  anotarSimulacionComoGasto(negocioId: string, simulacionId: string, gasto: NuevoMovimiento): Promise<string>;
 
   /* ── D5 · Colaboradores por local (1012): reemplaza las asignaciones de una persona. Lista vacía = todas las cajas ── */
   guardarAsignaciones(negocioId: string, miembroId: string, lista: NuevaAsignacion[]): Promise<void>;

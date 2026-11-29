@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, Cotizacion, CotizacionItem, DatosProyectos, FinanzasProyecto, Proyecto, RegistroHoras, Tarea, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, Asignacion, Cotizacion, CotizacionItem, DatosProyectos, FinanzasProyecto, Proyecto, RegistroHoras, Tarea, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -576,21 +576,6 @@ export const adaptadorNube: AdaptadorNegocio = {
   async quitarFotoMiembro(negocioId, miembroId) {
     await (await getSupabase()).storage.from(BUCKET).remove([rutaFoto(negocioId, miembroId)]);
     exigir(await (await db()).from("miembros").update({ foto_path: null }).eq("id", miembroId));
-  },
-
-  /* ── D4 · DEMO ── */
-  async simulacionesPago(negocioId) {
-    return exigir<SimulacionPago[]>(await (await db()).from("simulaciones_pago").select("id, negocio_id, tipo, referencia, monto, datos, movimiento_id, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(20));
-  },
-
-  async registrarSimulacion(negocioId, datos) {
-    return exigir<SimulacionPago>(await (await db()).from("simulaciones_pago").insert({ ...datos, negocio_id: negocioId }).select("id, negocio_id, tipo, referencia, monto, datos, movimiento_id, created_at").single());
-  },
-
-  async anotarSimulacionComoGasto(negocioId, simulacionId, gasto) {
-    const id = await adaptadorNube.crearMovimiento(negocioId, gasto);
-    exigir(await (await db()).from("simulaciones_pago").update({ movimiento_id: id }).eq("id", simulacionId));
-    return id;
   },
 
   /* ── D5 ── */
