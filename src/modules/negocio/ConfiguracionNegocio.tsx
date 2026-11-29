@@ -20,9 +20,11 @@ import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
 import { QueVendes } from "./QueVendes";
 
 export function ConfiguracionNegocio() {
+  const { datos } = useNegocio();
+  // La clave reinicia el formulario al cambiar de negocio (si no, quedaba el nombre del anterior)
   return (
     <SoloPara permiso="ver_configuracion">
-      <Contenido />
+      <Contenido key={datos?.negocio.id} />
     </SoloPara>
   );
 }
@@ -173,7 +175,7 @@ function Contenido() {
               <Scale size={22} aria-hidden />
               <span className="min-w-0 flex-1">
                 <span className="block text-[16px] font-bold">Parámetros legales</span>
-                <span className="mt-0.5 block text-[13.5px] text-muted">Salario mínimo, UVT, recargos, usura… con su fuente. Solo para el equipo de Poku Poku.</span>
+                <span className="mt-0.5 block text-[13.5px] text-muted">Salario mínimo, UVT, recargos y usura, con su fuente. Solo para el equipo de Poku Poku.</span>
               </span>
               <ChevronRight size={18} aria-hidden />
             </Link>

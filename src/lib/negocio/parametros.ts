@@ -102,7 +102,7 @@ export function avisosParametros(lista: ParametroLegal[], hoy: string, dias = 15
     const hasta = g.vigente.vigente_hasta;
     if (hasta && hasta <= addDays(hoy, dias)) {
       const siguiente = valorVigente(lista, g.clave, addDays(hasta, 1));
-      if (!siguiente) avisos.push({ clave: g.clave, tipo: "por_vencer", texto: `«${g.clave}» vence el ${hasta} y no tiene el valor siguiente.` });
+      if (!siguiente) avisos.push({ clave: g.clave, tipo: "por_vencer", texto: `«${g.clave}» vence el ${hasta.split("-").reverse().join("/")} y no tiene el valor siguiente.` });
     }
   }
   return avisos;

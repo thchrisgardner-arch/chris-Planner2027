@@ -39,7 +39,7 @@ Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase,
 3. En **Authentication → Providers**, dejar activo **Email** (enlace mágico) y, si se quiere, **Google**.
 4. En **Authentication → URL Configuration**, agregar a *Redirect URLs* `http://localhost:5229/negocio/entrar` y la URL de producción `…/negocio/entrar`.
 5. Probar las reglas sin nube: `npm run test:db` (incluye las pruebas de roles del negocio).
-6. **Parámetros legales** (salario mínimo, UVT, recargos, usura…): la fuente única es `supabase/datos/parametros-legales.json`. Si cambias un valor, corre `npm run datos:parametros` para regenerar la migración 1005. Para editarlos desde la app (`/negocio/admin/parametros`) hace falta ser admin de plataforma; el primero se agrega a mano en el SQL Editor:
+6. **Parámetros legales** (salario mínimo, UVT, recargos y usura): la fuente única es `supabase/datos/parametros-legales.json`. Si cambias un valor, corre `npm run datos:parametros` para regenerar la migración 1005. Para editarlos desde la app (`/negocio/admin/parametros`) hace falta ser admin de plataforma; el primero se agrega a mano en el SQL Editor:
    `insert into referencia.admins_plataforma (user_id) values ('<id del usuario en Authentication>');`
    Cada diciembre hay que cargar los valores del año siguiente, y la tasa de usura cada mes.
 

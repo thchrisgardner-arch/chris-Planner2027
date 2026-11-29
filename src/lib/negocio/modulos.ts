@@ -5,8 +5,8 @@
 import type { Modulo, ModulosActivos, TipoVenta } from "./tipos";
 
 export const TIPOS_VENTA: { id: TipoVenta; nombre: string; ayuda: string }[] = [
-  { id: "productos", nombre: "Productos", ayuda: "Tienda, miscelánea, comidas, catálogo, accesorios de Carnaval…" },
-  { id: "servicios", nombre: "Servicios", ayuda: "Diseño, asesorías, arreglos, clases, belleza…" },
+  { id: "productos", nombre: "Productos", ayuda: "Tienda, miscelánea, comidas, catálogo o accesorios de Carnaval." },
+  { id: "servicios", nombre: "Servicios", ayuda: "Diseño, asesorías, arreglos, clases o belleza." },
   { id: "ambos", nombre: "Las dos", ayuda: "Vendes cosas y también cobras por tu trabajo." },
 ];
 

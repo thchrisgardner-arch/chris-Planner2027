@@ -101,14 +101,14 @@ export function ParametrosLegales() {
     <>
       <PageHeader
         title="Parámetros legales"
-        subtitle="Salario mínimo, UVT, recargos, aportes, usura… Cada valor con su vigencia y su fuente oficial. Las calculadoras toman de aquí el valor vigente en la fecha que calculan."
+        subtitle="Salario mínimo, UVT, recargos, aportes y usura. Cada valor con su vigencia y su fuente oficial. Las calculadoras toman de aquí el valor vigente en la fecha que calculan."
       />
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <label className="relative min-w-[220px] flex-1 sm:max-w-[360px]">
           <span className="sr-only">Buscar parámetro</span>
           <Search size={16} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
-          <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar: smlmv, usura, recargo…" className="pl-10" />
+          <Input value={busqueda} onChange={(e) => setBusqueda(e.target.value)} placeholder="Buscar: smlmv, usura o recargo" className="pl-10" />
         </label>
         {admin ? (
           <button
