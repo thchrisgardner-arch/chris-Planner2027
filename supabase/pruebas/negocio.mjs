@@ -88,6 +88,9 @@ check("1011 se ejecuta dos veces sin errores", true);
 await correr("1012_negocio_asignaciones.sql");
 await correr("1012_negocio_asignaciones.sql");
 check("1012 se ejecuta dos veces sin errores", true);
+await correr("1013_negocio_inventario.sql");
+await correr("1013_negocio_inventario.sql");
+check("1013 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -692,6 +695,70 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await db.query(`delete from negocio.asignaciones where miembro_id = $1`, [SOFI]);
   await como("authenticated", U.miembro, "sofi@estudio.co");
   check("sin asignaciones de nuevo, vuelve a ver todas las cajas", (await db.query(`select * from negocio.cajas_para_vender($1)`, [N])).rows.length === 2);
+}
+
+// ── C5: inventario y proveedores ──
+{
+  const u = async (sql, params) => (await db.query(sql, params)).rows[0];
+  const exist = async (id) => Number((await u(`select existencias from negocio.productos where id = $1`, [id])).existencias);
+  const items = (id, cantidad) => JSON.stringify([{ producto_id: id, cantidad }]);
+  await como("authenticated", U.duena, "ana@estudio.co");
+  const ARROZ = await u(`insert into negocio.productos (negocio_id, nombre, precio, unidad, minimo, existencias) values ($1, 'Arroz', 300000, 'libra', 10, 99) returning id, existencias`, [N]);
+  check("un producto nuevo arranca en 0 aunque se mande otra cosa", Number(ARROZ.existencias) === 0);
+  await db.query(`insert into negocio.productos_costo (producto_id, negocio_id, costo) values ($1, $2, 220000)`, [ARROZ.id, N]);
+  const PROV = (await u(`insert into negocio.proveedores (negocio_id, nombre, whatsapp) values ($1, 'Distribuidora El Prado', '+573001112233') returning id`, [N])).id;
+  await db.query(`insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad, proveedor_id) values ($1, $2, 'entrada', 20, $3)`, [N, ARROZ.id, PROV]);
+  check("una entrada suma a las existencias", (await exist(ARROZ.id)) === 20);
+  await falla("las existencias no se cambian a mano", `update negocio.productos set existencias = 500 where id = '${ARROZ.id}'`);
+  await falla("una venta no se registra a mano en el inventario", `insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad) values ('${N}', '${ARROZ.id}', 'venta', -1)`);
+  await falla("una entrada no puede restar", `insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad) values ('${N}', '${ARROZ.id}', 'entrada', -5)`);
+  const MI = (await u(`select id from negocio.movimientos_inventario where producto_id = $1 limit 1`, [ARROZ.id])).id;
+  await falla("un movimiento de inventario no se edita", `update negocio.movimientos_inventario set cantidad = 1 where id = '${MI}'`);
+  await falla("el WhatsApp del proveedor va con indicativo", `insert into negocio.proveedores (negocio_id, nombre, whatsapp) values ('${N}', 'X', '3001112233')`);
+
+  const DEUDA = (await u(`insert into negocio.deudas_proveedor (negocio_id, proveedor_id, concepto, monto, vence_en) values ($1, $2, 'Pedido de arroz', 4400000, negocio.hoy() + 8) returning id`, [N, PROV])).id;
+  await falla("una deuda no se marca pagada a mano", `update negocio.deudas_proveedor set pagado_en = negocio.hoy() where id = '${DEUDA}'`);
+  await db.query(`select negocio.pagar_deuda_proveedor($1)`, [DEUDA]);
+  const pagada = await u(`select d.pagado_en, m.categoria, m.monto from negocio.deudas_proveedor d join negocio.movimientos_negocio m on m.id = d.movimiento_id where d.id = $1`, [DEUDA]);
+  check("al pagar la deuda se crea el gasto «Pago a proveedor»", !!pagada && pagada.categoria === "Pago a proveedor" && Number(pagada.monto) === 4400000);
+  await falla("una deuda pagada no se edita", `update negocio.deudas_proveedor set monto = 1 where id = '${DEUDA}'`);
+  await db.query(`select negocio.deshacer_pago_proveedor($1)`, [DEUDA]);
+  check("deshacer el pago quita el gasto", (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Pago a proveedor'`)) === 0);
+
+  const CAJA5 = (await u(`select c.id from negocio.cajas c join negocio.locales l on l.id = c.local_id where c.negocio_id = $1 and l.nombre = 'Local principal'`, [N])).id;
+  const T5 = (await u(`select negocio.abrir_caja($1, 0) as id`, [CAJA5])).id;
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la vendedora ve los productos pero no sus costos", (await n(`select count(*)::int n from negocio.productos`)) === 1 && (await n(`select count(*)::int n from negocio.productos_costo`)) === 0);
+  check("la vendedora no ve proveedores ni movimientos de inventario", (await n(`select count(*)::int n from negocio.proveedores`)) === 0 && (await n(`select count(*)::int n from negocio.movimientos_inventario`)) === 0);
+  const V5 = (await u(`select negocio.vender_con_productos($1, $2, $3::jsonb) as id`, [N, CAJA5, items(ARROZ.id, 3)])).id;
+  check("vende 3 libras: el total sale del precio del producto", Number((await u(`select monto from negocio.ventas where id = $1`, [V5])).monto) === 900000);
+  check("la venta descuenta las existencias", (await exist(ARROZ.id)) === 17);
+  check("la vendedora ve los productos de su venta pero no el costo", (await n(`select count(*)::int n from negocio.venta_items where venta_id = '${V5}'`)) === 1 && (await n(`select count(*)::int n from negocio.venta_items_costo`)) === 0);
+  await falla("no agrega productos a una venta a mano", `insert into negocio.venta_items (negocio_id, venta_id, producto_id, nombre, cantidad, precio_unitario) values ('${N}', '${V5}', '${ARROZ.id}', 'Arroz', 1, 1)`);
+  await falla("no vende cantidades en cero", `select negocio.vender_con_productos('${N}', '${CAJA5}', '${items(ARROZ.id, 0)}'::jsonb)`);
+  await falla("no hace entradas de inventario", `insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad) values ('${N}', '${ARROZ.id}', 'entrada', 5)`);
+
+  await como("authenticated", U.duena, "ana@estudio.co");
+  check("queda la foto del costo al vender", Number((await u(`select c.costo_unitario from negocio.venta_items_costo c join negocio.venta_items i on i.id = c.venta_item_id where i.venta_id = $1`, [V5])).costo_unitario) === 220000);
+  await db.query(`select negocio.anular_venta($1, 'Se equivocó de producto')`, [V5]);
+  check("anular la venta devuelve el inventario", (await exist(ARROZ.id)) === 20 && (await n(`select count(*)::int n from negocio.movimientos_inventario where tipo = 'anulacion'`)) === 1);
+  await db.query(`insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad, nota) values ($1, $2, 'ajuste', -2, 'Conteo')`, [N, ARROZ.id]);
+  check("un ajuste corrige las existencias", (await exist(ARROZ.id)) === 18);
+  await db.query(`update negocio.productos set activo = false where id = $1`, [ARROZ.id]);
+  await falla("un producto desactivado no se vende", `select negocio.vender_con_productos('${N}', '${CAJA5}', '${items(ARROZ.id, 1)}'::jsonb)`);
+  await db.query(`update negocio.productos set activo = true where id = $1`, [ARROZ.id]);
+  await db.query(`select negocio.cerrar_caja($1, 0)`, [T5]);
+  await falla("con la caja cerrada no se vende con productos", `select negocio.vender_con_productos('${N}', '${CAJA5}', '${items(ARROZ.id, 1)}'::jsonb)`);
+
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador ve productos, costos, proveedores y deudas", (await n(`select count(*)::int n from negocio.productos_costo`)) === 1 && (await n(`select count(*)::int n from negocio.proveedores`)) === 1 && (await n(`select count(*)::int n from negocio.deudas_proveedor`)) === 1);
+  await falla("el contador no hace entradas", `insert into negocio.movimientos_inventario (negocio_id, producto_id, tipo, cantidad) values ('${N}', '${ARROZ.id}', 'entrada', 1)`);
+  await falla("el contador no paga deudas", `select negocio.pagar_deuda_proveedor('${DEUDA}')`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve inventario ni proveedores", (await n(`select count(*)::int n from negocio.productos`)) === 0 && (await n(`select count(*)::int n from negocio.proveedores`)) === 0 && (await n(`select count(*)::int n from negocio.deudas_proveedor`)) === 0);
+  await falla("otro negocio no vende productos ajenos", `select negocio.vender_con_productos('${N}', '${CAJA5}', '${items(ARROZ.id, 1)}'::jsonb)`);
 }
 
 // ── Otro negocio: aislamiento total ──
