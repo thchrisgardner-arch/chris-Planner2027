@@ -18,8 +18,11 @@ import type {
   CalculoGuardado,
   NuevoCalculo,
   TarifaNegocio,
+  MedioPago,
   Local,
   MostradorVentas,
+  NuevoLinkCobro,
+  NuevoMedioCobro,
   NuevaVenta,
   NuevoLocal,
   Mostrador,
@@ -125,6 +128,14 @@ export interface AdaptadorNegocio {
   anularVenta(ventaId: string, motivo: string): Promise<void>;
   /** Para vender: cajas (abiertas o no, sin el esperado) y mis ventas de hoy */
   mostradorVentas(negocioId: string): Promise<MostradorVentas>;
+
+  /* ── D2 · Cómo te pagan y Cobrar por link (escriben dueño y admin) ── */
+  guardarMedioCobro(negocioId: string, medioId: string | null, datos: NuevoMedioCobro): Promise<void>;
+  borrarMedioCobro(medioId: string): Promise<void>;
+  /** Devuelve el token del link (la URL es /pagar/<token>) */
+  crearLinkCobro(negocioId: string, datos: NuevoLinkCobro): Promise<string>;
+  marcarLinkPagado(linkId: string, medio: MedioPago): Promise<void>;
+  anularLinkCobro(linkId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
@@ -135,6 +146,7 @@ export function mensajeDeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
   if (/schema must be one of/i.test(msg)) return "Falta exponer los esquemas «negocio» y «referencia» en Supabase (ver README).";
+  if (/link de cobro|valor mayor a cero|vencimiento no puede|ya está pagado o anulado|link no existe/i.test(msg)) return msg;
   if (/caja está cerrada|ya está abierta|ya está cerrada|caja no existe|desactivada|ya está anulada|por qué la anulas|efectivo contaste|turno de caja no está abierto|base no puede/i.test(msg)) return msg;
   if (/pasa el tope|no se edita ni se borra|mayor a lo que falta|ya está pagado o anulado|Anula primero|por qué lo anulas|Sin permiso para registrar ventas/i.test(msg)) return msg;
   if (/se cruza con otra|Falta el valor vigente/i.test(msg)) return msg.replace(/^.*?(La vigencia|Falta el valor)/, "$1");

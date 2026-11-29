@@ -118,7 +118,7 @@ export function CalcMedioPago({ P, pie }: { P: Parametros; pie?: React.ReactNode
   );
 }
 
-function EditarTarifa({ tarifa, onCerrar, onGuardar }: { tarifa: TarifaNegocio; onCerrar: () => void; onGuardar: (t: Omit<TarifaNegocio, "propia" | "fecha_referencia" | "fuente">) => Promise<void> }) {
+export function EditarTarifa({ tarifa, onCerrar, onGuardar }: { tarifa: TarifaNegocio; onCerrar: () => void; onGuardar: (t: Omit<TarifaNegocio, "propia" | "fecha_referencia" | "fuente">) => Promise<void> }) {
   const [pct, setPct] = useState(tarifa.pct);
   const [fijo, setFijo] = useState(tarifa.fijo);
   const [iva, setIva] = useState(tarifa.iva_sobre_comision);

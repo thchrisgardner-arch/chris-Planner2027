@@ -7,7 +7,8 @@ import nextTs from "eslint-config-next/typescript";
    módulos de Personal, y Personal no puede importar nada de Negocio. Lo compartido es solo
    presentación y utilidades puras: @/components/ui, @/components/asistentes, @/components/layout
    (Logo, RielItem, PageHeader, nav), @/utils, @/lib/supabase, @/lib/espacio. */
-const ARCHIVOS_NEGOCIO = ["src/modules/negocio/**", "src/lib/negocio/**", "src/app/negocio/**"];
+// /pagar/<token> es la página pública de un link de cobro del negocio (D2): cuenta como Negocio
+const ARCHIVOS_NEGOCIO = ["src/modules/negocio/**", "src/lib/negocio/**", "src/app/negocio/**", "src/app/pagar/**"];
 
 const PERSONAL_PROHIBIDO_EN_NEGOCIO = [
   {

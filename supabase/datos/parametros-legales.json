@@ -733,6 +733,28 @@
       "retencion_pct": 0,
       "fecha_referencia": "2026-11-28",
       "fuente": "mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026). A 7 días: 2,99 %; a 14 días: 2,79 %."
+    },
+    {
+      "clave": "link_mercadopago_7",
+      "medio": "link_pago",
+      "nombre": "Mercado Pago (dinero a 7 días)",
+      "pct": 2.99,
+      "fijo": 800,
+      "iva_sobre_comision": true,
+      "retencion_pct": 0,
+      "fecha_referencia": "2026-11-28",
+      "fuente": "mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026): 2,99 % + $800 + IVA si recibes el dinero a los 7 días."
+    },
+    {
+      "clave": "link_mercadopago_14",
+      "medio": "link_pago",
+      "nombre": "Mercado Pago (dinero a 14 días)",
+      "pct": 2.79,
+      "fijo": 800,
+      "iva_sobre_comision": true,
+      "retencion_pct": 0,
+      "fecha_referencia": "2026-11-28",
+      "fuente": "mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026): 2,79 % + $800 + IVA si recibes el dinero a los 14 días."
     }
   ]
 }

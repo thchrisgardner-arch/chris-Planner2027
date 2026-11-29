@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -96,6 +96,16 @@ async function cargarVentas(negocioId: string): Promise<DatosVentas> {
   };
 }
 
+/** Cómo te pagan y links de cobro (los últimos 200) */
+async function cargarCobrar(negocioId: string): Promise<DatosCobrar> {
+  const s = await db();
+  const [medios, links] = await Promise.all([
+    s.from("medios_cobro").select("id, negocio_id, tipo, valor, etiqueta, orden, activo").eq("negocio_id", negocioId).is("deleted_at", null).order("orden"),
+    s.from("links_cobro").select("id, negocio_id, token, concepto, monto, cliente_id, vence_en, estado, pagado_en, medio_pago, anulado_en, creado_por, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(200),
+  ]);
+  return { medios: exigir<MedioCobro[]>(medios), links: exigir<LinkCobro[]>(links).map((l) => ({ ...l, monto: Number(l.monto) })) };
+}
+
 async function db() {
   return (await getSupabase()).schema("negocio");
 }
@@ -142,10 +152,10 @@ export const adaptadorNube: AdaptadorNegocio = {
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
     );
     const dinero = puede(yo.rol, "ver_dinero");
-    const [cartera, finanzas, fiado, ventas] = dinero
-      ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id), cargarVentas(negocio.id)])
-      : [null, null, null, null];
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas };
+    const [cartera, finanzas, fiado, ventas, cobrar] = dinero
+      ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id), cargarVentas(negocio.id), cargarCobrar(negocio.id)])
+      : [null, null, null, null, null];
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -447,5 +457,31 @@ export const adaptadorNube: AdaptadorNegocio = {
       cajas: (exigir<CajaParaVender[]>(cajas) ?? []).map((c) => ({ ...c, base_efectivo: numOpc(c.base_efectivo) })),
       misVentasHoy: exigir<Venta[]>(ventas).map(numVenta).filter((v) => deHoy(v.created_at)),
     };
+  },
+
+  /* ── D2 ── */
+  async guardarMedioCobro(negocioId, medioId, d) {
+    const t = (await db()).from("medios_cobro");
+    if (medioId) exigir(await t.update(d).eq("id", medioId));
+    else {
+      const orden = exigir<{ orden: number }[]>(await (await db()).from("medios_cobro").select("orden").eq("negocio_id", negocioId).is("deleted_at", null)).reduce((m, x) => Math.max(m, x.orden + 1), 0);
+      exigir(await t.insert({ ...d, negocio_id: negocioId, orden }));
+    }
+  },
+
+  async borrarMedioCobro(medioId) {
+    exigir(await (await db()).from("medios_cobro").delete().eq("id", medioId));
+  },
+
+  async crearLinkCobro(negocioId, d) {
+    return exigir<string>(await (await db()).rpc("crear_link_cobro", { p_negocio: negocioId, p_concepto: d.concepto, p_monto: d.monto, p_cliente: d.cliente_id, p_vence: d.vence_en }));
+  },
+
+  async marcarLinkPagado(linkId, medio) {
+    exigir(await (await db()).rpc("marcar_link_pagado", { p_link: linkId, p_medio: medio }));
+  },
+
+  async anularLinkCobro(linkId) {
+    exigir(await (await db()).rpc("anular_link_cobro", { p_link: linkId }));
   },
 };

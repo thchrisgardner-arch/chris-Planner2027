@@ -18,6 +18,7 @@ import { SoloPara, fechaCorta } from "./comun";
 import { QrCobro } from "./cobros/QrCobro";
 import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
 import { QueVendes } from "./QueVendes";
+import { ComoTePagan } from "./cobrar/ComoTePagan";
 
 export function ConfiguracionNegocio() {
   const { datos } = useNegocio();
@@ -169,6 +170,8 @@ function Contenido() {
               </div>
             </section>
           ) : null}
+
+          <ComoTePagan />
 
           {adminPlataforma ? (
             <Link href="/negocio/admin/parametros" className="card animate-in focus-ring flex items-center gap-4 p-5 transition-colors hover:bg-elev sm:p-6">

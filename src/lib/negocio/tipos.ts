@@ -115,6 +115,8 @@ export interface DatosNegocio {
   fiado: DatosFiado | null;
   /** Locales, cajas, turnos y ventas (D1): solo para quienes ven dinero */
   ventas: DatosVentas | null;
+  /** Cómo te pagan y links de cobro (D2): solo para quienes ven dinero */
+  cobrar: DatosCobrar | null;
 }
 
 export interface OpcionesInvitacion {
@@ -497,4 +499,57 @@ export interface CajaParaVender {
 export interface MostradorVentas {
   cajas: CajaParaVender[];
   misVentasHoy: Venta[];
+}
+
+/* ───────── D2 · Cómo te pagan y Cobrar por link ───────── */
+
+export type TipoMedioCobro = "breb" | "nequi" | "daviplata" | "mercadopago" | "wompi" | "bold" | "otro";
+
+export interface MedioCobro {
+  id: string;
+  negocio_id: string;
+  tipo: TipoMedioCobro;
+  /** Llave, número o link (https) */
+  valor: string;
+  etiqueta: string | null;
+  orden: number;
+  activo: boolean;
+}
+
+export type NuevoMedioCobro = Pick<MedioCobro, "tipo" | "valor" | "etiqueta" | "activo">;
+
+export type EstadoLink = "activo" | "pagado" | "anulado";
+
+/** Montos en centavos COP */
+export interface LinkCobro {
+  id: string;
+  negocio_id: string;
+  token: string;
+  concepto: string;
+  monto: number;
+  cliente_id: string | null;
+  vence_en: string | null;
+  estado: EstadoLink;
+  pagado_en: string | null;
+  medio_pago: MedioPago | null;
+  anulado_en: string | null;
+  creado_por: string;
+  created_at: string;
+}
+
+export type NuevoLinkCobro = Pick<LinkCobro, "concepto" | "monto" | "cliente_id" | "vence_en">;
+
+export interface DatosCobrar {
+  medios: MedioCobro[];
+  links: LinkCobro[];
+}
+
+/** Lo que ve quien abre el link (sin sesión) */
+export interface VistaLinkCobro {
+  negocio_nombre: string;
+  concepto: string;
+  monto: number;
+  vence_en: string | null;
+  estado: EstadoLink | "vencido";
+  medios: { tipo: TipoMedioCobro; valor: string; etiqueta: string | null }[];
 }

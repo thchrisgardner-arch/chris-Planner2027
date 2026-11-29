@@ -84,5 +84,7 @@ values
   ('qr_wompi', 'qr', 'QR de Wompi', 1, 0, true, 0, '2026-10-03', 'Enter.co y Cambio Colombia (sep–oct 2026).'),
   ('link_wompi', 'link_pago', 'Link de pago Wompi', 2.65, 70000, true, 0, '2026-10-03', 'Enter.co (3 oct 2026). Si te pagan con tarjeta pueden descontarte retefuente.'),
   ('link_bold', 'link_pago', 'Link de pago Bold', 2.99, 90000, true, 0, '2026-09-11', 'Referencia de blogs 2026 para ventas hasta $10 M al mes. Si te pagan con tarjeta pueden descontarte retefuente.'),
-  ('link_mercadopago', 'link_pago', 'Link de Mercado Pago', 3.29, 80000, true, 0, '2026-11-28', 'mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026). A 7 días: 2,99 %; a 14 días: 2,79 %.')
+  ('link_mercadopago', 'link_pago', 'Link de Mercado Pago', 3.29, 80000, true, 0, '2026-11-28', 'mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026). A 7 días: 2,99 %; a 14 días: 2,79 %.'),
+  ('link_mercadopago_7', 'link_pago', 'Mercado Pago (dinero a 7 días)', 2.99, 80000, true, 0, '2026-11-28', 'mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026): 2,99 % + $800 + IVA si recibes el dinero a los 7 días.'),
+  ('link_mercadopago_14', 'link_pago', 'Mercado Pago (dinero a 14 días)', 2.79, 80000, true, 0, '2026-11-28', 'mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026): 2,79 % + $800 + IVA si recibes el dinero a los 14 días.')
 on conflict (clave) do nothing;

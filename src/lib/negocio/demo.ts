@@ -10,7 +10,8 @@ import { puede, puedeVender } from "./permisos";
 import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
-import type { CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import { codificarLinkDemo } from "./cobrar";
+import type { DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -297,6 +298,32 @@ function ventasTienda(hoy: string): DatosVentas {
   };
 }
 
+/** Cómo te pagan y links de cobro del demo. Los tokens llevan sus datos (el link se abre en otra pestaña). */
+function cobrarDemo(id: string, nombre: string, hoy: string): DatosCobrar {
+  const tienda = id === DEMO_TIENDA_ID;
+  const medios: MedioCobro[] = tienda
+    ? [
+        { id: `${id}-mc1`, negocio_id: id, tipo: "breb", valor: "3011234567", etiqueta: "Llave de Rosa", orden: 0, activo: true },
+        { id: `${id}-mc2`, negocio_id: id, tipo: "nequi", valor: "3011234567", etiqueta: null, orden: 1, activo: true },
+        { id: `${id}-mc3`, negocio_id: id, tipo: "mercadopago", valor: "https://link.mercadopago.com.co/tiendadonarosa", etiqueta: "Tarjeta o PSE", orden: 2, activo: true },
+      ]
+    : [{ id: `${id}-mc1`, negocio_id: id, tipo: "breb", valor: "@estudioejemplo", etiqueta: null, orden: 0, activo: true }];
+  const vistaMedios = medios.filter((m) => m.activo).map((m) => ({ tipo: m.tipo, valor: m.valor, etiqueta: m.etiqueta }));
+  const link = (lid: string, p: Partial<LinkCobro>): LinkCobro => {
+    const base: LinkCobro = { id: lid, negocio_id: id, token: "", concepto: "", monto: 0, cliente_id: null, vence_en: null, estado: "activo", pagado_en: null, medio_pago: null, anulado_en: null, creado_por: tienda ? "demo-rosa" : "demo-ana", created_at: `${addDays(hoy, -3)}T15:00:00.000Z`, ...p };
+    return { ...base, token: codificarLinkDemo({ negocio_nombre: nombre, concepto: base.concepto, monto: base.monto, vence_en: base.vence_en, estado: base.estado, medios: base.estado === "activo" ? vistaMedios : [] }) };
+  };
+  return {
+    medios,
+    links: tienda
+      ? [
+          link(`${id}-li1`, { concepto: "el pedido de útiles", monto: 68_000_000, cliente_id: "tc3", vence_en: addDays(hoy, 6) }),
+          link(`${id}-li2`, { concepto: "las anchetas de Navidad", monto: 24_000_000, cliente_id: "tc4", estado: "pagado", pagado_en: `${addDays(hoy, -1)}T18:00:00.000Z`, medio_pago: "nequi", created_at: `${addDays(hoy, -5)}T15:00:00.000Z` }),
+        ]
+      : [link(`${id}-li1`, { concepto: "el anticipo del rediseño", monto: 120_000_000, cliente_id: "c3", vence_en: addDays(hoy, 10) })],
+  };
+}
+
 function ventasEstudio(id: string): DatosVentas {
   return {
     locales: [{ id: `${id}-lo`, negocio_id: id, nombre: "Local principal", direccion: null, horario: null, activo: true, orden: 0 }],
@@ -384,7 +411,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -398,7 +425,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -507,6 +534,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
         : null,
       fiado: puede(r, "ver_dinero") ? structuredClone(estado.fiado) : null,
       ventas: puede(r, "ver_dinero") ? structuredClone(estado.ventas) : null,
+      cobrar: puede(r, "ver_dinero") ? structuredClone(estado.cobrar) : null,
     };
   },
 
@@ -972,6 +1000,47 @@ export const adaptadorDemo: AdaptadorNegocio = {
         }),
       misVentasHoy: structuredClone(ventas.filter((v) => v.creado_por === quien && deHoy(v.created_at))),
     };
+  },
+
+  /* ── D2 ── */
+  async guardarMedioCobro(_id, medioId, datos) {
+    exigir("editar_dinero");
+    if (medioId) estado.cobrar.medios = estado.cobrar.medios.map((m) => (m.id === medioId ? { ...m, ...datos } : m));
+    else estado.cobrar.medios.push({ ...datos, id: `mc-${++secuencia}`, negocio_id: estado.negocio.id, orden: estado.cobrar.medios.length });
+  },
+
+  async borrarMedioCobro(medioId) {
+    exigir("editar_dinero");
+    estado.cobrar.medios = estado.cobrar.medios.filter((m) => m.id !== medioId);
+  },
+
+  async crearLinkCobro(_id, datos) {
+    exigir("editar_dinero");
+    if (!(datos.monto > 0)) throw new ErrorNegocio("El link debe ser por un valor mayor a cero.");
+    if (datos.vence_en && datos.vence_en < todayISO()) throw new ErrorNegocio("El vencimiento no puede ser antes de hoy.");
+    const medios = estado.cobrar.medios.filter((m) => m.activo).map((m) => ({ tipo: m.tipo, valor: m.valor, etiqueta: m.etiqueta }));
+    if (estado.negocio.llave_breb && !medios.some((m) => m.tipo === "breb")) medios.unshift({ tipo: "breb", valor: estado.negocio.llave_breb, etiqueta: null });
+    const token = codificarLinkDemo({ negocio_nombre: estado.negocio.nombre, concepto: datos.concepto, monto: datos.monto, vence_en: datos.vence_en, estado: "activo", medios });
+    estado.cobrar.links.unshift({ ...datos, id: `li-${++secuencia}`, negocio_id: estado.negocio.id, token, estado: "activo", pagado_en: null, medio_pago: null, anulado_en: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+    return token;
+  },
+
+  async marcarLinkPagado(linkId, medio) {
+    exigir("editar_dinero");
+    const l = estado.cobrar.links.find((x) => x.id === linkId);
+    if (!l) throw new ErrorNegocio("El link no existe.");
+    if (l.estado !== "activo") throw new ErrorNegocio("Este link ya está pagado o anulado.");
+    Object.assign(l, { estado: "pagado", pagado_en: new Date().toISOString(), medio_pago: medio });
+    // Como el servidor: el pago crea su ingreso «Cobros por link»
+    agregarMovimiento({ id: `m-${l.id}`, tipo: "ingreso", categoria: "Cobros por link", descripcion: l.concepto, moneda: "COP", monto: l.monto, fecha: todayISO(), cobro_id: null, es_fijo: false, recurrencia: null });
+  },
+
+  async anularLinkCobro(linkId) {
+    exigir("editar_dinero");
+    const l = estado.cobrar.links.find((x) => x.id === linkId);
+    if (!l) throw new ErrorNegocio("El link no existe.");
+    if (l.estado !== "activo") throw new ErrorNegocio("Este link ya está pagado o anulado.");
+    Object.assign(l, { estado: "anulado", anulado_en: new Date().toISOString() });
   },
 };
 
