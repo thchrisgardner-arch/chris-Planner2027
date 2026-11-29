@@ -32,6 +32,12 @@ export function cierreDelDia(ventas: Venta[], fiados: FilaFiado[], eventos: Even
 
 const fechaLarga = (iso: string) => new Intl.DateTimeFormat("es-CO", { weekday: "long", day: "numeric", month: "long", timeZone: "America/Bogota" }).format(new Date(`${iso}T12:00:00-05:00`));
 
+/** «Proveedor: El Prado» → «pagarle a El Prado» · «Arriendo» → «pagar arriendo» */
+function queToca(texto: string): string {
+  const prov = /^Proveedor:\s*(.+)$/.exec(texto);
+  return prov ? `pagarle a ${prov[1]}` : `pagar ${texto.charAt(0).toLowerCase()}${texto.slice(1)}`;
+}
+
 /** Lo que dice Centavo, en frases */
 export function frasesCierre(c: CierreDia): string[] {
   const f: string[] = [];
@@ -41,8 +47,8 @@ export function frasesCierre(c: CierreDia): string[] {
   if (c.proximoPago) {
     f.push(
       c.proximoPago.falta > 0
-        ? `El ${fechaLarga(c.proximoPago.fecha)} toca ${c.proximoPago.texto.toLowerCase()} (${formatoMonto(c.proximoPago.monto)}): te faltan ${formatoMonto(c.proximoPago.falta)}.`
-        : `El ${fechaLarga(c.proximoPago.fecha)} toca ${c.proximoPago.texto.toLowerCase()} (${formatoMonto(c.proximoPago.monto)}): con lo que tienes, te alcanza.`,
+        ? `El ${fechaLarga(c.proximoPago.fecha)} toca ${queToca(c.proximoPago.texto)} (${formatoMonto(c.proximoPago.monto)}): te faltan ${formatoMonto(c.proximoPago.falta)}.`
+        : `El ${fechaLarga(c.proximoPago.fecha)} toca ${queToca(c.proximoPago.texto)} (${formatoMonto(c.proximoPago.monto)}): con lo que tienes, te alcanza.`,
     );
   }
   return f;

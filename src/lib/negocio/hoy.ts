@@ -29,6 +29,9 @@ export interface ItemHoy {
 
 const PESO: Record<UrgenciaHoy, number> = { late: 0, warn: 1, ok: 2 };
 
+/** «Arriendo de la oficina» → «arriendo de la oficina» (sin tocar siglas como «DIAN») */
+const minuscula = (s: string) => (/^[A-ZÁÉÍÓÚÑ][a-záéíóúñ]/.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s);
+
 const dias = (n: number) => `${n} ${n === 1 ? "día" : "días"}`;
 const cuando = (fecha: string, hoy: string) => {
   const d = diffDays(fecha, hoy);
@@ -100,7 +103,7 @@ export function hoyTeToca(datos: DatosNegocio, hoy: string, alertasCaja: AlertaC
         items.push({
           id: `pago-${mov.id}-${fecha}`,
           tipo: "pago",
-          titulo: `Pagar ${mov.descripcion?.trim() || mov.categoria.toLowerCase()}: ${formatoMonto(mov.monto, mov.moneda)}`,
+          titulo: `Pagar ${minuscula(mov.descripcion?.trim() || mov.categoria)}: ${formatoMonto(mov.monto, mov.moneda)}`,
           detalle: cuando(fecha, hoy) === "es hoy" ? "Es hoy" : `Toca ${cuando(fecha, hoy)}`,
           urgencia: diffDays(fecha, hoy) <= 1 ? "warn" : "ok",
           fecha,

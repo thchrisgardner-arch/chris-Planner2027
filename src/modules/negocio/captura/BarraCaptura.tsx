@@ -93,12 +93,17 @@ export function BarraCaptura({ className }: { className?: string }) {
         </span>
         <label className="min-w-0 flex-1">
           <span className="sr-only">Escribe como hablas: una venta, un fiado, un abono o un gasto</span>
-          <Input ref={ref} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder={`Escribe como hablas: «${EJEMPLOS[ejemplo]}»`} className="h-12 bg-bg-2 text-[15px]" autoComplete="off" enterKeyHint="send" />
+          <Input ref={ref} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe como hablas" className="h-12 bg-bg-2 text-[15px]" autoComplete="off" enterKeyHint="send" />
         </label>
         <button type="submit" className={cn(claseBotonCobalto, "h-12 w-12 px-0 sm:w-auto sm:px-5")} style={estiloBotonCobalto} aria-label="Entender la frase">
           <CornerDownLeft size={18} /> <span className="hidden sm:inline">Listo</span>
         </button>
       </form>
+      {!propuesta ? (
+        <p className="mt-2 pl-[52px] text-[12.5px] text-muted" aria-live="off">
+          Por ejemplo: «{EJEMPLOS[ejemplo]}»
+        </p>
+      ) : null}
 
       {propuesta && !formulario && propuesta.tipo ? (
         <VistaPrevia propuesta={propuesta} onCorregir={() => setFormulario(true)} onCancelar={terminar} onListo={terminar} />
@@ -340,7 +345,7 @@ export async function guardarPropuesta(p: PropuestaNegocio, datos: DatosNegocio,
     case "fiado": {
       const libre = p.frecuencia === "libre";
       const dias = p.frecuencia === "quincenal" ? 15 : p.frecuencia === "mensual" ? 30 : 7;
-      await adaptador.crearFiado(negocioId, {
+      const crear = adaptador.crearFiado(negocioId, {
         cliente_id: await clienteId(),
         concepto: p.concepto ?? "Fiado",
         total: centavos,
@@ -348,6 +353,15 @@ export async function guardarPropuesta(p: PropuestaNegocio, datos: DatosNegocio,
         frecuencia: libre ? "libre" : (p.frecuencia ?? "semanal"),
         fecha_inicio: libre ? hoy : addDays(hoy, dias),
       });
+      try {
+        await crear;
+      } catch (e) {
+        // Al dueño y al admin no se les dice «pídele al dueño»: ellos mismos ponen el tope
+        if (puede(datos.yo.rol, "editar_dinero") && /pasa el tope/i.test(e instanceof Error ? e.message : "")) {
+          throw new Error(`Este fiado pasa el tope de fiado de ${p.cliente?.nombre ?? "este cliente"}. Súbele el tope en Me deben → Fiado, o fíale menos.`);
+        }
+        throw e;
+      }
       return `Guardado: ${resumen}`;
     }
     case "abono": {

@@ -158,7 +158,7 @@ function Contenido() {
                         {f.concepto} · {f.detalle}
                       </span>
                     </span>
-                    <span className="flex items-center gap-2">
+                    <span className="ml-auto flex items-center gap-2">
                       <PildoraCobalto>{f.tipo === "fiado" ? "Fiado" : "Cobro"}</PildoraCobalto>
                       {f.semaforo && f.semaforo !== "ok" ? <EtiquetaEstado estado={f.semaforo}>{ESTADO[f.semaforo]}</EtiquetaEstado> : null}
                       <span className={cn("num min-w-[104px] text-right text-[15px] font-bold")}>{formatoMonto(f.saldo, f.moneda)}</span>

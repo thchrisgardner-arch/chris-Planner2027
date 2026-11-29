@@ -37,3 +37,10 @@ describe("cerrar el día", () => {
     expect(c.proximoPago).toBeNull();
   });
 });
+
+describe("cerrar el día · el próximo pago en palabras", () => {
+  it("a un proveedor: «pagarle a …» con su nombre tal cual", () => {
+    const c = cierreDelDia([], [], [{ fecha: "2026-11-30", monto: -18_000_000, texto: "Proveedor: Huevos La Granja", tipo: "gasto" }], 100_000_000, "2026-11-29");
+    expect(frasesCierre(c).join(" ")).toContain("toca pagarle a Huevos La Granja ($180.000)");
+  });
+});

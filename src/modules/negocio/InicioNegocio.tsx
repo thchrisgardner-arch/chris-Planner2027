@@ -90,8 +90,16 @@ function Protagonista() {
         ? { etiqueta: "Disponible", valor: caja.disponible, ayuda: caja.bolsillo > 0 ? `Sin los ${formatoMonto(caja.bolsillo)} del bolsillo de impuestos` : "Lo que tienes hoy" }
         : null;
   const accionVender = conCaja && vende ? "/negocio/ventas?vender=1" : null;
-  const accionFiado = datos.negocio.modulos_activos.fiado && (vende || puede(datos.yo.rol, "editar_dinero")) ? (veDinero ? "/negocio/me-deben?ver=fiado&nuevo=1" : "/negocio/fiado?nuevo=1") : null;
-  if (!principal && !meDeben && !accionVender) return null;
+  const gestor = puede(datos.yo.rol, "editar_dinero");
+  const accionFiado = datos.negocio.modulos_activos.fiado && conCaja && (vende || gestor) ? (veDinero ? "/negocio/me-deben?ver=fiado&nuevo=1" : "/negocio/fiado?nuevo=1") : null;
+  // Servicios: lo del día a día es cotizar y cobrar
+  const acciones = [
+    accionVender ? { href: accionVender, texto: "Vender", icono: <ReceiptText size={19} />, principal: true } : null,
+    accionFiado ? { href: accionFiado, texto: "Fiado", icono: <NotebookPen size={19} />, principal: false } : null,
+    !conCaja && gestor && datos.negocio.modulos_activos.servicios ? { href: "/negocio/cotizaciones?nueva=1", texto: "Cotizar", icono: <FileText size={19} />, principal: true } : null,
+    !conCaja && gestor ? { href: "/negocio/cobrar?nuevo=1", texto: "Cobrar", icono: <HandCoins size={19} />, principal: false } : null,
+  ].filter((a): a is NonNullable<typeof a> => !!a);
+  if (!principal && !meDeben && !acciones.length) return null;
 
   return (
     <section className="card animate-in mb-3 grid grid-cols-1 gap-5 p-5 sm:p-6 md:grid-cols-[1fr_auto]" aria-label="Cómo vas hoy">
@@ -117,18 +125,19 @@ function Protagonista() {
           </Link>
         ) : null}
       </div>
-      {accionVender || accionFiado ? (
-        <div className="flex flex-row gap-2 md:flex-col md:justify-center">
-          {accionVender ? (
-            <Link href={accionVender} className={cn(claseBotonCobalto, "h-12 flex-1 px-6 text-[15px]")} style={estiloBotonCobalto}>
-              <ReceiptText size={19} /> Vender
-            </Link>
-          ) : null}
-          {accionFiado ? (
-            <Link href={accionFiado} className="focus-ring inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-elev px-6 text-[15px] font-medium hover:bg-line-strong">
-              <NotebookPen size={19} /> Fiado
-            </Link>
-          ) : null}
+      {acciones.length ? (
+        <div className="flex flex-row gap-2 md:min-w-[168px] md:flex-col md:justify-center">
+          {acciones.map((a) =>
+            a.principal ? (
+              <Link key={a.href} href={a.href} className={cn(claseBotonCobalto, "h-12 flex-1 px-6 text-[15px] md:flex-none")} style={estiloBotonCobalto}>
+                {a.icono} {a.texto}
+              </Link>
+            ) : (
+              <Link key={a.href} href={a.href} className="focus-ring inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-elev px-6 text-[15px] font-medium hover:bg-line-strong md:flex-none">
+                {a.icono} {a.texto}
+              </Link>
+            ),
+          )}
         </div>
       ) : null}
     </section>
