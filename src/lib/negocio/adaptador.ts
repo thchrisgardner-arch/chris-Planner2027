@@ -25,6 +25,12 @@ import type {
   CambiosPerfil,
   NuevaSimulacion,
   NuevaAsignacion,
+  NuevoProducto,
+  NuevoMovimientoInventario,
+  NuevoProveedor,
+  NuevaDeudaProveedor,
+  ProductoParaVender,
+  VentaConProductos,
   SimulacionPago,
   NuevoMedioCobro,
   NuevaVenta,
@@ -154,6 +160,22 @@ export interface AdaptadorNegocio {
 
   /* ── D5 · Colaboradores por local (1012): reemplaza las asignaciones de una persona. Lista vacía = todas las cajas ── */
   guardarAsignaciones(negocioId: string, miembroId: string, lista: NuevaAsignacion[]): Promise<void>;
+
+  /* ── C5 · Inventario y proveedores (1013). Las existencias las pone el servidor ── */
+  /** Crea o edita un producto (y su costo). Con existencias iniciales, registra una entrada. Devuelve el id */
+  guardarProducto(negocioId: string, productoId: string | null, datos: NuevoProducto, existenciasIniciales?: number): Promise<string>;
+  registrarMovimientoInventario(negocioId: string, datos: NuevoMovimientoInventario): Promise<void>;
+  /** Productos activos para vender (sin costo): gestores y Miembro vendedor */
+  productosParaVender(negocioId: string): Promise<ProductoParaVender[]>;
+  /** Venta con productos: el precio y el total los pone el servidor; descuenta el inventario */
+  venderConProductos(negocioId: string, datos: VentaConProductos): Promise<string>;
+  guardarProveedor(negocioId: string, proveedorId: string | null, datos: NuevoProveedor): Promise<string>;
+  borrarProveedor(proveedorId: string): Promise<void>;
+  guardarDeudaProveedor(negocioId: string, deudaId: string | null, datos: NuevaDeudaProveedor): Promise<string>;
+  borrarDeudaProveedor(deudaId: string): Promise<void>;
+  /** Crea el gasto «Pago a proveedor» */
+  pagarDeudaProveedor(deudaId: string, fecha?: string): Promise<void>;
+  deshacerPagoProveedor(deudaId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -82,12 +82,13 @@ const numOpc = (v: unknown) => (v === null || v === undefined ? null : Number(v)
 async function cargarVentas(negocioId: string): Promise<DatosVentas> {
   const s = await db();
   const desde = new Date(Date.now() - 90 * 864e5).toISOString();
-  const [locales, cajas, turnos, ventas, asignaciones] = await Promise.all([
+  const [locales, cajas, turnos, ventas, asignaciones, items] = await Promise.all([
     s.from("locales").select("id, negocio_id, nombre, direccion, horario, activo, orden").eq("negocio_id", negocioId).is("deleted_at", null),
     s.from("cajas").select("id, negocio_id, local_id, nombre, activa, orden").eq("negocio_id", negocioId).is("deleted_at", null),
     s.from("turnos_caja").select("id, negocio_id, caja_id, abierto_por, abierto_en, base_efectivo, cerrado_por, cerrado_en, contado_efectivo, esperado_efectivo, diferencia, nota").eq("negocio_id", negocioId).gte("abierto_en", desde).order("abierto_en", { ascending: false }),
     s.from("ventas").select(COLS_VENTA).eq("negocio_id", negocioId).gte("vendida_en", desde).order("vendida_en", { ascending: false }),
     s.from("asignaciones").select("id, negocio_id, miembro_id, local_id, caja_id").eq("negocio_id", negocioId),
+    s.from("venta_items").select("id, venta_id, producto_id, nombre, cantidad, precio_unitario").eq("negocio_id", negocioId).gte("created_at", desde),
   ]);
   return {
     locales: exigir<Local[]>(locales),
@@ -95,6 +96,26 @@ async function cargarVentas(negocioId: string): Promise<DatosVentas> {
     turnos: exigir<TurnoCaja[]>(turnos).map((t) => ({ ...t, base_efectivo: Number(t.base_efectivo), contado_efectivo: numOpc(t.contado_efectivo), esperado_efectivo: numOpc(t.esperado_efectivo), diferencia: numOpc(t.diferencia) })),
     ventas: exigir<Venta[]>(ventas).map(numVenta),
     asignaciones: exigir<Asignacion[]>(asignaciones),
+    items: exigir<VentaItem[]>(items).map((i) => ({ ...i, cantidad: Number(i.cantidad), precio_unitario: Number(i.precio_unitario) })),
+  };
+}
+
+/** C5 · Productos (con su costo), movimientos, proveedores y deudas */
+async function cargarInventario(negocioId: string): Promise<DatosInventario> {
+  const s = await db();
+  const [productos, costos, movimientos, proveedores, deudas] = await Promise.all([
+    s.from("productos").select("id, negocio_id, nombre, precio, unidad, existencias, minimo, activo").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
+    s.from("productos_costo").select("producto_id, costo").eq("negocio_id", negocioId),
+    s.from("movimientos_inventario").select("id, negocio_id, producto_id, tipo, cantidad, venta_id, proveedor_id, nota, creado_por, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(200),
+    s.from("proveedores").select("id, negocio_id, nombre, whatsapp, notas").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
+    s.from("deudas_proveedor").select("id, negocio_id, proveedor_id, concepto, monto, vence_en, pagado_en, movimiento_id, created_at").eq("negocio_id", negocioId).order("vence_en", { ascending: true, nullsFirst: false }),
+  ]);
+  const costoDe = new Map(exigir<{ producto_id: string; costo: number }[]>(costos).map((c) => [c.producto_id, Number(c.costo)]));
+  return {
+    productos: exigir<Omit<Producto, "costo">[]>(productos).map((p) => ({ ...p, precio: Number(p.precio), existencias: Number(p.existencias), minimo: numOpc(p.minimo), costo: costoDe.get(p.id) ?? null })),
+    movimientos: exigir<MovimientoInventario[]>(movimientos).map((m) => ({ ...m, cantidad: Number(m.cantidad) })),
+    proveedores: exigir<Proveedor[]>(proveedores),
+    deudas: exigir<DeudaProveedor[]>(deudas).map((d) => ({ ...d, monto: Number(d.monto) })),
   };
 }
 
@@ -177,7 +198,8 @@ export const adaptadorNube: AdaptadorNegocio = {
     const [cartera, finanzas, fiado, ventas, cobrar] = dinero
       ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id), cargarVentas(negocio.id), cargarCobrar(negocio.id)])
       : [null, null, null, null, null];
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar };
+    const inventario = dinero && negocio.modulos_activos.inventario ? await cargarInventario(negocio.id) : null;
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar, inventario };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -549,5 +571,69 @@ export const adaptadorNube: AdaptadorNegocio = {
     const s = await db();
     exigir(await s.from("asignaciones").delete().eq("negocio_id", negocioId).eq("miembro_id", miembroId));
     if (lista.length) exigir(await s.from("asignaciones").insert(lista.map((x) => ({ ...x, negocio_id: negocioId, miembro_id: miembroId }))));
+  },
+
+  /* ── C5 ── */
+  async guardarProducto(negocioId, productoId, datos, existenciasIniciales) {
+    const s = await db();
+    const { costo, ...prod } = datos;
+    let id = productoId;
+    if (id) exigir(await s.from("productos").update(prod).eq("id", id));
+    else id = exigir<{ id: string }>(await s.from("productos").insert({ ...prod, negocio_id: negocioId }).select("id").single()).id;
+    if (costo === null) exigir(await s.from("productos_costo").delete().eq("producto_id", id));
+    else exigir(await s.from("productos_costo").upsert({ producto_id: id, negocio_id: negocioId, costo }));
+    if (!productoId && existenciasIniciales && existenciasIniciales > 0) {
+      await adaptadorNube.registrarMovimientoInventario(negocioId, { producto_id: id, tipo: "entrada", cantidad: existenciasIniciales, proveedor_id: null, nota: "Existencias iniciales" });
+    }
+    return id;
+  },
+
+  async registrarMovimientoInventario(negocioId, d) {
+    exigir(await (await db()).from("movimientos_inventario").insert({ ...d, negocio_id: negocioId }));
+  },
+
+  async productosParaVender(negocioId) {
+    const r = exigir<ProductoParaVender[]>(await (await db()).from("productos").select("id, nombre, precio, unidad, existencias").eq("negocio_id", negocioId).eq("activo", true).is("deleted_at", null).order("nombre"));
+    return r.map((p) => ({ ...p, precio: Number(p.precio), existencias: Number(p.existencias) }));
+  },
+
+  async venderConProductos(negocioId, d) {
+    return exigir<string>(
+      await (await db()).rpc("vender_con_productos", { p_negocio: negocioId, p_caja: d.caja_id, p_items: d.items, p_medio: d.medio_pago, p_tarifa: d.tarifa_clave ?? null, p_cliente: d.cliente_id ?? null, p_nota: d.nota ?? null }),
+    );
+  },
+
+  async guardarProveedor(negocioId, proveedorId, datos) {
+    const s = await db();
+    if (proveedorId) {
+      exigir(await s.from("proveedores").update(datos).eq("id", proveedorId));
+      return proveedorId;
+    }
+    return exigir<{ id: string }>(await s.from("proveedores").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async borrarProveedor(proveedorId) {
+    exigir(await (await db()).from("proveedores").update({ deleted_at: new Date().toISOString() }).eq("id", proveedorId));
+  },
+
+  async guardarDeudaProveedor(negocioId, deudaId, datos) {
+    const s = await db();
+    if (deudaId) {
+      exigir(await s.from("deudas_proveedor").update(datos).eq("id", deudaId));
+      return deudaId;
+    }
+    return exigir<{ id: string }>(await s.from("deudas_proveedor").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async borrarDeudaProveedor(deudaId) {
+    exigir(await (await db()).from("deudas_proveedor").delete().eq("id", deudaId));
+  },
+
+  async pagarDeudaProveedor(deudaId, fecha) {
+    exigir(await (await db()).rpc("pagar_deuda_proveedor", { p_deuda: deudaId, p_fecha: fecha ?? null }));
+  },
+
+  async deshacerPagoProveedor(deudaId) {
+    exigir(await (await db()).rpc("deshacer_pago_proveedor", { p_deuda: deudaId }));
   },
 };

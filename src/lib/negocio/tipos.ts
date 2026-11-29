@@ -133,6 +133,8 @@ export interface DatosNegocio {
   ventas: DatosVentas | null;
   /** Cómo te pagan y links de cobro (D2): solo para quienes ven dinero */
   cobrar: DatosCobrar | null;
+  /** Productos, existencias, proveedores y deudas (C5): quienes ven dinero, con el módulo encendido */
+  inventario?: DatosInventario | null;
 }
 
 export interface OpcionesInvitacion {
@@ -489,6 +491,8 @@ export interface DatosVentas {
   ventas: Venta[];
   /** D5: a qué local o caja va cada vendedor (sin asignaciones, vende en cualquiera) */
   asignaciones: Asignacion[];
+  /** C5: productos de cada venta (si se vendió con productos) */
+  items?: VentaItem[];
 }
 
 /** D5 · Con caja_id vacío, sirve cualquier caja del local */
@@ -611,3 +615,94 @@ export interface SimulacionPago {
 }
 
 export type NuevaSimulacion = Pick<SimulacionPago, "tipo" | "monto" | "datos">;
+
+/* ───────── C5 · Inventario y proveedores ───────── */
+
+export type UnidadProducto = "unidad" | "kg" | "libra" | "litro" | "metro" | "paquete" | "caja";
+
+export interface Producto {
+  id: string;
+  negocio_id: string;
+  nombre: string;
+  /** Centavos COP por unidad */
+  precio: number;
+  unidad: UnidadProducto;
+  /** Las pone el servidor (entradas, ventas, ajustes) */
+  existencias: number;
+  minimo: number | null;
+  activo: boolean;
+  /** Solo dueño, admin y contador (tabla aparte); null si no se ha puesto */
+  costo: number | null;
+}
+
+export type NuevoProducto = Pick<Producto, "nombre" | "precio" | "unidad" | "minimo" | "activo" | "costo">;
+
+/** Lo que ve quien vende: sin costo */
+export type ProductoParaVender = Pick<Producto, "id" | "nombre" | "precio" | "unidad" | "existencias">;
+
+export interface MovimientoInventario {
+  id: string;
+  negocio_id: string;
+  producto_id: string;
+  tipo: "entrada" | "venta" | "ajuste" | "anulacion";
+  cantidad: number;
+  venta_id: string | null;
+  proveedor_id: string | null;
+  nota: string | null;
+  creado_por: string;
+  created_at: string;
+}
+
+export type NuevoMovimientoInventario = Pick<MovimientoInventario, "producto_id" | "cantidad" | "proveedor_id" | "nota"> & { tipo: "entrada" | "ajuste" };
+
+export interface Proveedor {
+  id: string;
+  negocio_id: string;
+  nombre: string;
+  /** E.164 (+57…) */
+  whatsapp: string | null;
+  notas: string | null;
+}
+
+export type NuevoProveedor = Pick<Proveedor, "nombre" | "whatsapp" | "notas">;
+
+export interface DeudaProveedor {
+  id: string;
+  negocio_id: string;
+  proveedor_id: string;
+  concepto: string;
+  monto: number;
+  vence_en: string | null;
+  pagado_en: string | null;
+  movimiento_id: string | null;
+  created_at: string;
+}
+
+export type NuevaDeudaProveedor = Pick<DeudaProveedor, "proveedor_id" | "concepto" | "monto" | "vence_en">;
+
+export interface VentaItem {
+  id: string;
+  venta_id: string;
+  producto_id: string;
+  nombre: string;
+  cantidad: number;
+  precio_unitario: number;
+}
+
+/** Solo para quienes ven dinero y con el módulo de inventario encendido */
+export interface DatosInventario {
+  productos: Producto[];
+  /** Los últimos 200 */
+  movimientos: MovimientoInventario[];
+  proveedores: Proveedor[];
+  deudas: DeudaProveedor[];
+}
+
+export interface VentaConProductos {
+  caja_id: string;
+  items: { producto_id: string; cantidad: number }[];
+  medio_pago: MedioPago;
+  tarifa_clave?: string | null;
+  cliente_id?: string | null;
+  nota?: string | null;
+}

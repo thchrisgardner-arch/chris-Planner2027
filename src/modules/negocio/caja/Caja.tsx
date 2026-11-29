@@ -52,7 +52,8 @@ export function useCaja(datos: DatosNegocio | null) {
     const bolsillo = saldoBolsillo(f, hoy);
     const disponible = saldo - bolsillo;
     const fiados = datos?.fiado ? filasFiado(datos.fiado, datos.cartera?.clientes ?? [], hoy) : [];
-    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90, fiados);
+    const inv = datos?.negocio.modulos_activos.inventario ? datos.inventario : null;
+    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90, fiados, inv?.deudas ?? [], inv?.proveedores ?? []);
     const puntos = proyectar(disponible, eventos, hoy, 90);
     const colchon = fijosMensuales(f);
     return {

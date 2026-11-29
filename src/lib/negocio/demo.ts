@@ -12,7 +12,7 @@ import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
 import { cajaPermitida } from "./ventas";
-import type { SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { DatosInventario, Producto, SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -432,7 +432,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), inventario: inventarioTienda(id, hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -446,7 +446,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -560,6 +560,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
       fiado: puede(r, "ver_dinero") ? structuredClone(estado.fiado) : null,
       ventas: puede(r, "ver_dinero") ? structuredClone(estado.ventas) : null,
       cobrar: puede(r, "ver_dinero") ? structuredClone(estado.cobrar) : null,
+      inventario: puede(r, "ver_dinero") && estado.negocio.modulos_activos.inventario ? structuredClone(estado.inventario) : null,
     };
   },
 
@@ -1012,6 +1013,8 @@ export const adaptadorDemo: AdaptadorNegocio = {
     v.motivo_anulacion = motivo.trim();
     const movId = movimientoDeVenta.get(ventaId);
     if (movId) quitarMovimiento(movId);
+    // Como 1013: si se vendió con productos, vuelven al inventario
+    for (const it of (estado.ventas.items ?? []).filter((i) => i.venta_id === ventaId)) moverInventario(it.producto_id, "anulacion", it.cantidad, { venta_id: ventaId, nota: "Venta anulada" });
   },
 
   async mostradorVentas() {
@@ -1140,6 +1143,118 @@ export const adaptadorDemo: AdaptadorNegocio = {
   },
 
   /* ── D5 (como la RLS de 1012: asignan dueño y admin) ── */
+  /* ── C5 (como la RLS de 1013: escriben dueño y admin; las existencias solo cambian con movimientos) ── */
+  async guardarProducto(_id, productoId, datos, existenciasIniciales) {
+    exigir("editar_dinero");
+    if (!datos.nombre.trim()) throw new ErrorNegocio("Escribe el nombre del producto.");
+    if (datos.precio < 0 || (datos.costo !== null && datos.costo < 0)) throw new ErrorNegocio("Los valores no pueden ser negativos.");
+    const inv = estado.inventario;
+    if (productoId) {
+      const p = inv.productos.find((x) => x.id === productoId);
+      if (!p) throw new ErrorNegocio("Ese producto no existe.");
+      Object.assign(p, { ...datos, nombre: datos.nombre.trim() });
+      return productoId;
+    }
+    const id = `pr-${++secuencia}`;
+    inv.productos.push({ ...datos, nombre: datos.nombre.trim(), id, negocio_id: estado.negocio.id, existencias: 0 });
+    inv.productos.sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+    if (existenciasIniciales && existenciasIniciales > 0) moverInventario(id, "entrada", existenciasIniciales, { nota: "Existencias iniciales" });
+    return id;
+  },
+
+  async registrarMovimientoInventario(_id, d) {
+    exigir("editar_dinero");
+    if (!d.cantidad || (d.tipo === "entrada" && d.cantidad < 0)) throw new ErrorNegocio("Revisa la cantidad.");
+    moverInventario(d.producto_id, d.tipo, d.cantidad, { proveedor_id: d.proveedor_id, nota: d.nota });
+  },
+
+  async productosParaVender() {
+    exigirVender();
+    return estado.inventario.productos.filter((p) => p.activo).map(({ id, nombre, precio, unidad, existencias }) => ({ id, nombre, precio, unidad, existencias }));
+  },
+
+  async venderConProductos(negocioId, d) {
+    exigirVender();
+    if (!d.items.length || d.items.length > 50) throw new ErrorNegocio("Agrega entre 1 y 50 productos.");
+    const lineas = d.items.map((it) => {
+      const p = estado.inventario.productos.find((x) => x.id === it.producto_id && x.activo);
+      if (!p) throw new ErrorNegocio("Uno de los productos ya no está disponible.");
+      if (!(it.cantidad > 0)) throw new ErrorNegocio("Revisa las cantidades.");
+      return { p, cantidad: it.cantidad };
+    });
+    const monto = lineas.reduce((s, l) => s + Math.round(l.p.precio * l.cantidad), 0);
+    const ventaId = await adaptadorDemo.registrarVenta(negocioId, { caja_id: d.caja_id, monto, medio_pago: d.medio_pago, tarifa_clave: d.tarifa_clave, cliente_id: d.cliente_id, nota: d.nota });
+    estado.ventas.items = estado.ventas.items ?? [];
+    for (const l of lineas) {
+      estado.ventas.items.push({ id: `vi-${++secuencia}`, venta_id: ventaId, producto_id: l.p.id, nombre: l.p.nombre, cantidad: l.cantidad, precio_unitario: l.p.precio });
+      moverInventario(l.p.id, "venta", -l.cantidad, { venta_id: ventaId });
+    }
+    return ventaId;
+  },
+
+  async guardarProveedor(_id, proveedorId, datos) {
+    exigir("editar_dinero");
+    if (!datos.nombre.trim()) throw new ErrorNegocio("Escribe el nombre del proveedor.");
+    if (datos.whatsapp && !/^\+[1-9]\d{7,14}$/.test(datos.whatsapp)) throw new ErrorNegocio("Revisa el WhatsApp: con indicativo, como +57 300 123 4567.");
+    const inv = estado.inventario;
+    if (proveedorId) {
+      Object.assign(inv.proveedores.find((x) => x.id === proveedorId) ?? {}, datos);
+      return proveedorId;
+    }
+    const id = `pv-${++secuencia}`;
+    inv.proveedores.push({ ...datos, id, negocio_id: estado.negocio.id });
+    return id;
+  },
+
+  async borrarProveedor(proveedorId) {
+    exigir("editar_dinero");
+    estado.inventario.proveedores = estado.inventario.proveedores.filter((p) => p.id !== proveedorId);
+  },
+
+  async guardarDeudaProveedor(_id, deudaId, datos) {
+    exigir("editar_dinero");
+    if (!(datos.monto > 0)) throw new ErrorNegocio("La deuda debe ser por un valor mayor a cero.");
+    const inv = estado.inventario;
+    if (deudaId) {
+      const dd = inv.deudas.find((x) => x.id === deudaId);
+      if (dd?.pagado_en) throw new ErrorNegocio("Para pagar o deshacer el pago usa los botones de la deuda.");
+      Object.assign(dd ?? {}, datos);
+      return deudaId;
+    }
+    const id = `dp-${++secuencia}`;
+    inv.deudas.push({ ...datos, id, negocio_id: estado.negocio.id, pagado_en: null, movimiento_id: null, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async borrarDeudaProveedor(deudaId) {
+    exigir("editar_dinero");
+    const dd = estado.inventario.deudas.find((x) => x.id === deudaId);
+    if (dd?.pagado_en) throw new ErrorNegocio("Una deuda pagada no se borra: deshaz el pago primero.");
+    estado.inventario.deudas = estado.inventario.deudas.filter((x) => x.id !== deudaId);
+  },
+
+  async pagarDeudaProveedor(deudaId, fecha) {
+    exigir("editar_dinero");
+    const dd = estado.inventario.deudas.find((x) => x.id === deudaId);
+    if (!dd) throw new ErrorNegocio("Esa deuda no existe.");
+    if (dd.pagado_en) throw new ErrorNegocio("Esa deuda ya está pagada.");
+    const prov = estado.inventario.proveedores.find((p) => p.id === dd.proveedor_id);
+    const f = fecha ?? todayISO();
+    const id = `m-${++secuencia}`;
+    agregarMovimiento({ id, tipo: "gasto", categoria: "Pago a proveedor", descripcion: `${prov?.nombre ?? "Proveedor"} · ${dd.concepto}`, moneda: "COP", monto: dd.monto, fecha: f, cobro_id: null, es_fijo: false, recurrencia: null });
+    dd.pagado_en = f;
+    dd.movimiento_id = id;
+  },
+
+  async deshacerPagoProveedor(deudaId) {
+    exigir("editar_dinero");
+    const dd = estado.inventario.deudas.find((x) => x.id === deudaId);
+    if (!dd?.pagado_en) return;
+    if (dd.movimiento_id) quitarMovimiento(dd.movimiento_id);
+    dd.pagado_en = null;
+    dd.movimiento_id = null;
+  },
+
   async guardarAsignaciones(_id, miembroId, lista) {
     exigir("gestionar_equipo");
     if (!estado.miembros.some((m) => m.id === miembroId)) throw new ErrorNegocio("Esa persona no está en el equipo.");
@@ -1153,6 +1268,32 @@ export const adaptadorDemo: AdaptadorNegocio = {
     ];
   },
 };
+
+/** Tienda Doña Rosa: miscelánea con el arroz y la panela por acabarse, dos proveedores y sus deudas */
+function inventarioTienda(negocioId: string, hoy: string): DatosInventario {
+  const prod = (id: string, nombre: string, precio: number, costo: number, unidad: Producto["unidad"], existencias: number, minimo: number | null): Producto => ({ id, negocio_id: negocioId, nombre, precio, costo, unidad, existencias, minimo, activo: true });
+  const productos = [
+    prod("pr1", "Aceite 1 litro", 1_250_000, 980_000, "unidad", 14, 5),
+    prod("pr2", "Arroz", 280_000, 210_000, "libra", 4, 10),
+    prod("pr3", "Gaseosa 1,5 litros", 550_000, 390_000, "unidad", 9, 6),
+    prod("pr4", "Huevos", 60_000, 45_000, "unidad", 90, 30),
+    prod("pr5", "Pan tajado", 620_000, 470_000, "paquete", 12, 4),
+    prod("pr6", "Panela", 300_000, 220_000, "libra", 0, 5),
+  ];
+  const ent = (id: string, producto_id: string, cantidad: number, dias: number, proveedor_id: string | null) => ({ id, negocio_id: negocioId, producto_id, tipo: "entrada" as const, cantidad, venta_id: null, proveedor_id, nota: null, creado_por: "demo-rosa", created_at: `${addDays(hoy, -dias)}T14:00:00.000Z` });
+  return {
+    productos,
+    movimientos: [ent("mi1", "pr3", 24, 2, "pv1"), ent("mi2", "pr4", 120, 4, "pv2"), ent("mi3", "pr2", 40, 9, "pv1")],
+    proveedores: [
+      { id: "pv1", negocio_id: negocioId, nombre: "Distribuidora El Prado", whatsapp: "+573001112233", notas: "Pasa los martes y viernes." },
+      { id: "pv2", negocio_id: negocioId, nombre: "Huevos La Granja", whatsapp: "+573104445566", notas: null },
+    ],
+    deudas: [
+      { id: "dp1", negocio_id: negocioId, proveedor_id: "pv1", concepto: "Pedido de gaseosas", monto: 35_000_000, vence_en: addDays(hoy, 5), pagado_en: null, movimiento_id: null, created_at: `${addDays(hoy, -2)}T14:00:00.000Z` },
+      { id: "dp2", negocio_id: negocioId, proveedor_id: "pv2", concepto: "Huevos de la semana", monto: 18_000_000, vence_en: addDays(hoy, -2), pagado_en: null, movimiento_id: null, created_at: `${addDays(hoy, -4)}T14:00:00.000Z` },
+    ],
+  };
+}
 
 /** Tienda Doña Rosa: una transferencia de demo de hace dos días, para que el historial no arranque vacío */
 function simulacionesTienda(negocioId: string, hoy: string): SimulacionPago[] {
@@ -1183,6 +1324,14 @@ function comisionDemo(clave: string | null, monto: number): number {
 }
 
 const movimientoDeAbono = new Map<string, string>();
+
+/** Como 1013: cada movimiento de inventario cambia las existencias (lo hace el servidor) */
+function moverInventario(productoId: string, tipo: "entrada" | "venta" | "ajuste" | "anulacion", cantidad: number, extra: { venta_id?: string; proveedor_id?: string | null; nota?: string | null } = {}) {
+  const p = estado.inventario.productos.find((x) => x.id === productoId);
+  if (!p) throw new ErrorNegocio("Ese producto no existe.");
+  p.existencias = Math.round((p.existencias + cantidad) * 100) / 100;
+  estado.inventario.movimientos.unshift({ id: `mi-${++secuencia}`, negocio_id: estado.negocio.id, producto_id: productoId, tipo, cantidad, venta_id: extra.venta_id ?? null, proveedor_id: extra.proveedor_id ?? null, nota: extra.nota ?? null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+}
 
 /** Como negocio.caja_permitida (1012) */
 function exigirCaja(cajaId: string) {
