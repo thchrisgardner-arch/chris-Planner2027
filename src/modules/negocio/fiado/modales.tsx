@@ -99,6 +99,7 @@ export function ModalNuevoFiado({ mostrador, onClose, onListo }: { mostrador?: M
     <Modal
       open
       onClose={onClose}
+      confirmarDescarte={clienteId || nuevoCliente || monto.trim() || concepto.trim() ? "¿Descartar este fiado?" : undefined}
       title="Nuevo fiado"
       description={paso === 1 ? "Paso 1 de 3 · ¿A quién le fías?" : paso === 2 ? `Paso 2 de 3 · ¿Cuánto le fías a ${nombreCliente}?` : "Paso 3 de 3 · ¿Cómo te va a pagar?"}
       footer={

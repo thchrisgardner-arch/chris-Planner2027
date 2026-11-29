@@ -304,7 +304,7 @@ export function ModalCobro({ cobro, clienteInicial, onClose }: { cobro?: Cobro; 
   };
 
   return (
-    <Modal open onClose={onClose} title={cobro ? "Editar cobro" : "Nuevo cobro"}>
+    <Modal open onClose={onClose} title={cobro ? "Editar cobro" : "Nuevo cobro"} confirmarDescarte={!cobro && (concepto.trim() || monto.trim()) ? "¿Descartar este cobro?" : undefined}>
       <form onSubmit={guardar} className="flex flex-col gap-4">
         <Field label="Cliente" hint={clientes.length ? undefined : "Primero agrega un cliente en Clientes."}>
           {(id) => (

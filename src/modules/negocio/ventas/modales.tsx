@@ -131,6 +131,7 @@ export function ModalVenta({ cajas, onClose, onVendida, onAbrirCaja }: { cajas: 
     <Modal
       open
       onClose={onClose}
+      confirmarDescarte={monto.trim() || lineas.length ? "¿Descartar esta venta?" : undefined}
       title="Nueva venta"
       description="Valor, cómo te pagaron y listo. Puedes registrar varias seguidas."
       footer={

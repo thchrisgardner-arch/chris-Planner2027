@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { cn } from "@/utils/cn";
@@ -16,6 +16,7 @@ export function Modal({
   children,
   footer,
   size = "md",
+  confirmarDescarte,
 }: {
   open: boolean;
   onClose: () => void;
@@ -24,7 +25,18 @@ export function Modal({
   children: React.ReactNode;
   footer?: React.ReactNode;
   size?: "sm" | "md" | "lg";
+  /** Si hay algo escrito: «¿Descartar este fiado?». Cerrar con la X, Escape o tocando afuera pregunta antes. */
+  confirmarDescarte?: string;
 }) {
+  const [preguntando, setPreguntando] = useState(false);
+  const confirmarRef = useRef(confirmarDescarte);
+  useEffect(() => {
+    confirmarRef.current = confirmarDescarte;
+  });
+  const preguntandoRef = useRef(false);
+  useEffect(() => {
+    preguntandoRef.current = preguntando;
+  }, [preguntando]);
   const panelRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
@@ -33,6 +45,12 @@ export function Modal({
   const onCloseRef = useRef(onClose);
   useEffect(() => {
     onCloseRef.current = onClose;
+  });
+  /** Cerrar «suave» (X, Escape, fondo): si hay datos escritos, pregunta primero */
+  const intentarCerrarRef = useRef(() => {
+    if (preguntandoRef.current) return setPreguntando(false);
+    if (confirmarRef.current) return setPreguntando(true);
+    onCloseRef.current();
   });
 
   useEffect(() => {
@@ -45,7 +63,7 @@ export function Modal({
       if (modales[modales.length - 1] !== panel) return;
       if (e.key === "Escape") {
         e.stopPropagation();
-        onCloseRef.current();
+        intentarCerrarRef.current();
         return;
       }
       if (e.key !== "Tab" || !panel) return;
@@ -84,7 +102,7 @@ export function Modal({
   return createPortal(
     <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
       {/* Fondo: se cierra con clic, pero no es un botón (no entra en el orden de tabulación) */}
-      <div aria-hidden="true" className="absolute inset-0 bg-black/40 backdrop-blur-[3px] animate-in" onClick={() => onCloseRef.current()} />
+      <div aria-hidden="true" className="absolute inset-0 bg-black/40 backdrop-blur-[3px] animate-in" onClick={() => intentarCerrarRef.current()} />
       <div
         ref={panelRef}
         data-modal
@@ -111,7 +129,7 @@ export function Modal({
           </div>
           <button
             type="button"
-            onClick={() => onCloseRef.current()}
+            onClick={() => intentarCerrarRef.current()}
             className="focus-ring -mr-2 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full bg-card text-fg transition-colors hover:bg-elev"
             aria-label="Cerrar"
           >
@@ -122,6 +140,29 @@ export function Modal({
         {footer ? (
           <div className="flex items-center justify-end gap-2 px-6 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {footer}
+          </div>
+        ) : null}
+        {preguntando ? (
+          <div className="absolute inset-0 z-10 flex items-center justify-center bg-bg/95 p-6 animate-in" role="alertdialog" aria-label={confirmarDescarte}>
+            <div className="max-w-[340px] text-center">
+              <p className="text-[18px] font-bold">{confirmarDescarte ?? "¿Descartar lo que escribiste?"}</p>
+              <p className="mt-1 text-[13.5px] text-muted">Lo que escribiste se pierde.</p>
+              <div className="mt-5 flex flex-wrap justify-center gap-2">
+                <button type="button" data-autofocus onClick={() => setPreguntando(false)} className="focus-ring inline-flex h-11 cursor-pointer items-center rounded-full bg-fg px-5 text-[14px] font-medium text-on-fg">
+                  Seguir editando
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPreguntando(false);
+                    onCloseRef.current();
+                  }}
+                  className="focus-ring inline-flex h-11 cursor-pointer items-center rounded-full bg-card px-5 text-[14px] font-medium text-fg hover:bg-elev"
+                >
+                  Descartar
+                </button>
+              </div>
+            </div>
           </div>
         ) : null}
       </div>

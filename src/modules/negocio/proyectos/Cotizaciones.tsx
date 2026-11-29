@@ -209,6 +209,7 @@ function ModalEditor({ cotizacion, onClose, onGuardada }: { cotizacion: Cotizaci
       open
       onClose={onClose}
       title={cotizacion ? `Editar ${numeroCotizacion(cotizacion.numero)}` : "Nueva cotización"}
+      confirmarDescarte={filas.some((f) => f.descripcion.trim() || f.valor.trim()) ? "¿Descartar esta cotización?" : undefined}
       size="lg"
       footer={
         <>
