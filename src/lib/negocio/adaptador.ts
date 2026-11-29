@@ -14,12 +14,15 @@ import type {
   NuevoCobro,
   TonoRecordatorio,
   Negocio,
+  NuevoParametro,
   OpcionesInvitacion,
+  ParametroLegal,
   ResumenNegocio,
   Rol,
   RolInvitable,
   Sesion,
   TipoNegocio,
+  TipoVenta,
   VistaInvitacion,
 } from "./tipos";
 
@@ -29,9 +32,9 @@ export interface AdaptadorNegocio {
   modo: ModoNegocio;
   sesion(): Promise<Sesion | null>;
   misNegocios(): Promise<ResumenNegocio[]>;
-  crearNegocio(nombre: string, tipo: TipoNegocio, tratamientoVersion: string): Promise<string>;
+  crearNegocio(nombre: string, tipo: TipoNegocio, tratamientoVersion: string, tipoVenta: TipoVenta): Promise<string>;
   cargar(negocioId: string): Promise<DatosNegocio>;
-  actualizarNegocio(negocioId: string, cambio: Partial<Pick<Negocio, "nombre" | "tipo" | "llave_breb" | "ocultar_sueldo_admins">>): Promise<void>;
+  actualizarNegocio(negocioId: string, cambio: Partial<Pick<Negocio, "nombre" | "tipo" | "llave_breb" | "ocultar_sueldo_admins" | "tipo_venta" | "modulos_activos">>): Promise<void>;
   borrarNegocio(negocioId: string): Promise<void>;
   /** Devuelve el token (solo esta vez: en la base queda su hash) */
   crearInvitacion(negocioId: string, rol: RolInvitable, opciones?: OpcionesInvitacion): Promise<string>;
@@ -41,6 +44,8 @@ export interface AdaptadorNegocio {
   cambiarRol(miembroId: string, rol: RolInvitable): Promise<void>;
   quitarMiembro(miembroId: string): Promise<void>;
   cambiarMiNombre(miembroId: string, nombre: string): Promise<void>;
+  /** «Puede registrar ventas» (solo dueño o admin; la base lo protege) */
+  cambiarPuedeVender(miembroId: string, valor: boolean): Promise<void>;
   cerrarSesion(): Promise<void>;
 
   /* ── N2 · Clientes y cobros (RLS: escriben dueño y administradores) ── */
@@ -67,6 +72,12 @@ export interface AdaptadorNegocio {
   crearFechas(negocioId: string, fechas: NuevaFecha[]): Promise<void>;
   actualizarFecha(fechaId: string, datos: Partial<NuevaFecha>): Promise<void>;
   borrarFecha(fechaId: string): Promise<void>;
+
+  /* ── C1 · Parámetros legales (esquema referencia: lo lee cualquiera; lo escribe solo un admin de plataforma) ── */
+  parametrosLegales(): Promise<ParametroLegal[]>;
+  soyAdminPlataforma(): Promise<boolean>;
+  guardarParametro(id: string | null, datos: NuevoParametro): Promise<void>;
+  borrarParametro(id: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
@@ -76,7 +87,8 @@ export class ErrorNegocio extends Error {}
 export function mensajeDeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
-  if (/schema must be one of/i.test(msg)) return "Falta exponer el esquema «negocio» en Supabase (ver README).";
+  if (/schema must be one of/i.test(msg)) return "Falta exponer los esquemas «negocio» y «referencia» en Supabase (ver README).";
+  if (/se cruza con otra|Falta el valor vigente/i.test(msg)) return msg.replace(/^.*?(La vigencia|Falta el valor)/, "$1");
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return "Sin conexión. Inténtalo de nuevo en un momento.";
   return msg || "Algo salió mal. Inténtalo de nuevo.";
 }

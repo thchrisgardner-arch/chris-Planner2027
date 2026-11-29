@@ -13,7 +13,7 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { leerEspacio, olvidarEleccion } from "@/lib/espacio";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { navegacionNegocio, type ItemNegocio } from "@/lib/negocio/navegacion";
-import { DEMO_PERSONAS, cambiarRolDemo } from "@/lib/negocio/demo";
+import { cambiarRolDemo, personasDemo } from "@/lib/negocio/demo";
 import { ROL_NOMBRE, type Rol } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
 import { EtiquetaNegocio, PildoraCobalto } from "./ui";
@@ -59,7 +59,7 @@ function Marco({ children }: { children: React.ReactNode }) {
   const { datos, modo } = useNegocio();
   const [expandido, setExpandido] = useState(false);
   const [cajon, setCajon] = useState(false);
-  const items = navegacionNegocio(datos?.yo.rol);
+  const items = navegacionNegocio(datos?.yo.rol, datos?.negocio.modulos_activos);
 
   useEffect(() => {
     // Preferencia de este navegador
@@ -299,7 +299,7 @@ function NavInferior({ items, onMas }: { items: ItemNegocio[]; onMas: () => void
 
 /** Demo: aviso y «Ver como» para probar cada rol */
 function BarraDemo() {
-  const { datos, recargar } = useNegocio();
+  const { datos, negocios, recargar, elegirNegocio } = useNegocio();
   const rol = datos?.yo.rol ?? "dueno";
   return (
     <div
@@ -307,8 +307,22 @@ function BarraDemo() {
       style={{ background: "var(--char-cobalt-soft)", color: "var(--char-cobalt-ink)" }}
     >
       <span className="font-medium">Modo demo</span>
-      <span className="hidden sm:inline">Estudio Ejemplo, en memoria. Nada se guarda.</span>
+      <span className="hidden sm:inline">En memoria. Nada se guarda.</span>
       <label className="flex items-center gap-2 sm:ml-auto">
+        <span>Negocio</span>
+        <select
+          value={datos?.negocio.id ?? ""}
+          onChange={(e) => elegirNegocio(e.target.value)}
+          className="focus-ring h-8 cursor-pointer rounded-full bg-bg px-3 text-[13px] font-medium text-fg"
+        >
+          {negocios.map((n) => (
+            <option key={n.id} value={n.id}>
+              {n.nombre}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className="flex items-center gap-2">
         <span>Ver como</span>
         <select
           value={rol}
@@ -318,7 +332,7 @@ function BarraDemo() {
           }}
           className="focus-ring h-8 cursor-pointer rounded-full bg-bg px-3 text-[13px] font-medium text-fg"
         >
-          {DEMO_PERSONAS.map((p) => (
+          {personasDemo().map((p) => (
             <option key={p.rol} value={p.rol}>
               {p.nombre} · {ROL_NOMBRE[p.rol]}
             </option>

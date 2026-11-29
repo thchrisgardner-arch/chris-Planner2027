@@ -15,6 +15,7 @@ import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup, Field, Input } from "@/components/ui/Field";
 import { Modal } from "@/components/ui/Modal";
+import { Switch } from "@/components/ui/Switch";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { puede, rolesAsignables } from "@/lib/negocio/permisos";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
@@ -165,6 +166,19 @@ function FilaMiembro({
       toast(mensajeDeError(e), "error");
     }
   };
+  const cambiarVender = async (v: boolean) => {
+    try {
+      await adaptador.cambiarPuedeVender(miembro.id, v);
+      await recargar();
+      toast(
+        v
+          ? `${nombreVisible(miembro.nombre_visible)} ya puede registrar ventas. Solo verá las suyas de hoy.`
+          : `${nombreVisible(miembro.nombre_visible)} ya no registra ventas.`,
+      );
+    } catch (e) {
+      toast(mensajeDeError(e), "error");
+    }
+  };
   const guardarNombre = async () => {
     try {
       await adaptador.cambiarMiNombre(miembro.id, nombre);
@@ -230,6 +244,23 @@ function FilaMiembro({
         <p className="text-[12.5px] text-muted">
           En el equipo desde el {fechaCorta(miembro.unido_en)}
         </p>
+        {miembro.rol === "miembro" && gestiona ? (
+          <div className="mt-2 flex items-center gap-2.5">
+            <Switch
+              checked={miembro.puede_vender}
+              onChange={(v) => void cambiarVender(v)}
+              label={`${nombreVisible(miembro.nombre_visible)} puede registrar ventas`}
+            />
+            <span className="text-[13px]">
+              Puede registrar ventas
+              <span className="block text-[12px] text-muted">
+                Crea ventas y abonos. Solo ve las suyas de hoy, sin totales ni costos.
+              </span>
+            </span>
+          </div>
+        ) : miembro.rol === "miembro" && miembro.puede_vender ? (
+          <p className="mt-1 text-[12.5px] font-medium">Registra ventas</p>
+        ) : null}
       </div>
       {/* En celular los controles bajan a su propia línea para no apretar el nombre */}
       <div className="flex w-full items-center justify-end gap-1 pl-[52px] sm:w-auto sm:pl-0">

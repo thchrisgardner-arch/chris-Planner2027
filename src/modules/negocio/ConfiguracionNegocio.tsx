@@ -1,6 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ChevronRight, Scale } from "lucide-react";
+import Link from "@/components/Enlace";
 import { useRouter } from "next/navigation";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -10,10 +12,12 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { puede } from "@/lib/negocio/permisos";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
-import { TIPO_NEGOCIO, type TipoNegocio } from "@/lib/negocio/tipos";
+import { MODULOS, modulosAlCambiarTipo } from "@/lib/negocio/modulos";
+import { TIPO_NEGOCIO, type Modulo, type TipoNegocio, type TipoVenta } from "@/lib/negocio/tipos";
 import { SoloPara, fechaCorta } from "./comun";
 import { QrCobro } from "./cobros/QrCobro";
 import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
+import { QueVendes } from "./QueVendes";
 
 export function ConfiguracionNegocio() {
   return (
@@ -32,6 +36,14 @@ function Contenido() {
   const [tipo, setTipo] = useState<TipoNegocio>(n?.tipo ?? "otro");
   const [llave, setLlave] = useState(n?.llave_breb ?? "");
   const [guardando, setGuardando] = useState(false);
+  const [adminPlataforma, setAdminPlataforma] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    adaptador.soyAdminPlataforma().then((v) => vivo && setAdminPlataforma(v), () => undefined);
+    return () => {
+      vivo = false;
+    };
+  }, [adaptador, datos?.yo.rol]);
   if (!datos || !n) return null;
   const rol = datos.yo.rol;
 
@@ -60,6 +72,26 @@ function Contenido() {
     }
   };
 
+  const cambiarTipoVenta = async (t: TipoVenta) => {
+    if (t === n.tipo_venta) return;
+    try {
+      await adaptador.actualizarNegocio(n.id, { tipo_venta: t, modulos_activos: modulosAlCambiarTipo(n.modulos_activos, n.tipo_venta, t) });
+      await recargar();
+      toast("Listo. Ajustamos los módulos a lo que vendes.");
+    } catch (err) {
+      toast(mensajeDeError(err), "error");
+    }
+  };
+
+  const cambiarModulo = async (m: Modulo, v: boolean) => {
+    try {
+      await adaptador.actualizarNegocio(n.id, { modulos_activos: { ...n.modulos_activos, [m]: v } });
+      await recargar();
+    } catch (err) {
+      toast(mensajeDeError(err), "error");
+    }
+  };
+
   const borrar = async () => {
     const ok = await confirm({
       title: `¿Borrar ${n.nombre}?`,
@@ -82,7 +114,8 @@ function Contenido() {
     <>
       <PageHeader title="Mi negocio" subtitle="Datos del negocio y opciones del dueño." />
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <form onSubmit={guardar} className="card animate-in flex flex-col gap-5 p-5 sm:p-6 xl:col-span-7">
+        <div className="flex flex-col gap-3 xl:col-span-7">
+        <form onSubmit={guardar} className="card animate-in flex flex-col gap-5 p-5 sm:p-6">
           <h2 className="text-[16px] font-bold">Datos</h2>
           <Field label="Nombre">{(id) => <Input id={id} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} />}</Field>
           <div className="flex flex-col gap-1.5">
@@ -101,6 +134,27 @@ function Contenido() {
           </button>
         </form>
 
+        <section className="card animate-in flex flex-col gap-5 p-5 sm:p-6" aria-labelledby="modulos">
+          <div>
+            <h2 id="modulos" className="text-[16px] font-bold">Lo que vendes y módulos</h2>
+            <p className="mt-1 text-[13.5px] text-muted">Enciende solo lo que usas. Apagar un módulo lo esconde, pero no borra nada: si lo vuelves a encender, todo sigue ahí.</p>
+          </div>
+          <QueVendes valor={n.tipo_venta} onCambio={cambiarTipoVenta} disabled={!puede(rol, "editar_negocio")} />
+          <ul className="flex flex-col divide-y divide-line">
+            {MODULOS.map((m) => (
+              <li key={m.id} className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                <div className="min-w-0">
+                  <p className="text-[14.5px] font-medium">{m.nombre}</p>
+                  <p className="mt-0.5 text-[13px] text-muted">{m.ayuda}</p>
+                </div>
+                <Switch checked={n.modulos_activos[m.id]} onChange={(v) => cambiarModulo(m.id, v)} label={m.nombre} disabled={!puede(rol, "editar_negocio")} />
+              </li>
+            ))}
+          </ul>
+          <p className="text-[12.5px] text-muted">Inicio, Clientes, Cobros, Caja, Impuestos, Equipo y Mi negocio siempre están encendidos.</p>
+        </section>
+        </div>
+
         <div className="flex flex-col gap-3 xl:col-span-5">
           {puede(rol, "ocultar_sueldo") ? (
             <section className="card animate-in p-5 sm:p-6">
@@ -112,6 +166,17 @@ function Contenido() {
                 <Switch checked={n.ocultar_sueldo_admins} onChange={ocultarSueldo} label="Ocultar mi sueldo a los administradores" />
               </div>
             </section>
+          ) : null}
+
+          {adminPlataforma ? (
+            <Link href="/negocio/admin/parametros" className="card animate-in focus-ring flex items-center gap-4 p-5 transition-colors hover:bg-elev sm:p-6">
+              <Scale size={22} aria-hidden />
+              <span className="min-w-0 flex-1">
+                <span className="block text-[16px] font-bold">Parámetros legales</span>
+                <span className="mt-0.5 block text-[13.5px] text-muted">Salario mínimo, UVT, recargos, usura… con su fuente. Solo para el equipo de Poku Poku.</span>
+              </span>
+              <ChevronRight size={18} aria-hidden />
+            </Link>
           ) : null}
 
           <section className="card animate-in p-5 sm:p-6">

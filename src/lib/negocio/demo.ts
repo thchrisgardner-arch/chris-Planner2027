@@ -1,5 +1,6 @@
 /**
- * Modo demo del negocio (?demo=1&espacio=negocio): «Estudio Ejemplo» en memoria.
+ * Modo demo del negocio (?demo=1&espacio=negocio): dos negocios en memoria, «Estudio Ejemplo»
+ * (servicios) y «Tienda Doña Rosa» (miscelánea en Barranquilla, productos), con selector de negocio.
  * No toca Supabase, ni localStorage de Personal, ni pide login. Se reinicia al recargar.
  * «Ver como» permite recorrer la app con cada rol para probar los permisos.
  */
@@ -7,18 +8,51 @@ import { addDays, todayISO } from "@/utils/dates";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { CATEGORIA_SUELDO } from "./caja";
-import type { Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, Rol, RolInvitable } from "./tipos";
+import { modulosPorTipo } from "./modulos";
+import datosReferencia from "../../../supabase/datos/parametros-legales.json";
+import type { Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
+export const DEMO_TIENDA_ID = "demo-tienda";
 
-/** Personas del demo: tres del equipo y un contador con acceso de solo lectura */
-export const DEMO_PERSONAS: { rol: Rol; userId: string; nombre: string }[] = [
-  { rol: "dueno", userId: "demo-ana", nombre: "Ana" },
-  { rol: "admin", userId: "demo-leo", nombre: "Leo" },
-  { rol: "miembro", userId: "demo-sofi", nombre: "Sofi" },
-  { rol: "contador", userId: "demo-camilo", nombre: "Camilo" },
-];
+export interface PersonaDemo {
+  rol: Rol;
+  userId: string;
+  nombre: string;
+  puede_vender?: boolean;
+}
+
+/** Personas de cada negocio del demo: una por rol, para recorrer la app con «Ver como» */
+export const DEMO_PERSONAS_POR_NEGOCIO: Record<string, PersonaDemo[]> = {
+  [DEMO_NEGOCIO_ID]: [
+    { rol: "dueno", userId: "demo-ana", nombre: "Ana" },
+    { rol: "admin", userId: "demo-leo", nombre: "Leo" },
+    { rol: "miembro", userId: "demo-sofi", nombre: "Sofi" },
+    { rol: "contador", userId: "demo-camilo", nombre: "Camilo" },
+  ],
+  [DEMO_TIENDA_ID]: [
+    { rol: "dueno", userId: "demo-rosa", nombre: "Rosa" },
+    { rol: "admin", userId: "demo-marta", nombre: "Marta" },
+    { rol: "miembro", userId: "demo-yeison", nombre: "Yeison", puede_vender: true },
+    { rol: "contador", userId: "demo-camilo", nombre: "Camilo" },
+  ],
+};
+
+/** Personas del Estudio Ejemplo (compatibilidad) */
+export const DEMO_PERSONAS = DEMO_PERSONAS_POR_NEGOCIO[DEMO_NEGOCIO_ID];
+
+/** Negocio del demo que está abierto (lo fija cargar()) */
+let actual: string | null = null;
+
+export function negocioDemo(): string {
+  return actual ?? DEMO_NEGOCIO_ID;
+}
+
+/** Personas del negocio abierto (para «Ver como») */
+export function personasDemo(): PersonaDemo[] {
+  return DEMO_PERSONAS_POR_NEGOCIO[negocioDemo()];
+}
 
 export function rolDemo(): Rol {
   if (typeof window === "undefined") return "dueno";
@@ -31,11 +65,11 @@ export function cambiarRolDemo(rol: Rol) {
 }
 
 /** Cartera del demo: cinco clientes y un cobro en cada estado del semáforo */
-function carteraEjemplo(hoy: string): Cartera {
+function carteraEjemplo(hoy: string, negocioId = DEMO_NEGOCIO_ID): Cartera {
   const creado = `${addDays(hoy, -60)}T15:00:00.000Z`;
   const cliente = (id: string, nombre: string, whatsapp: string, extra: Partial<Cliente> = {}): Cliente => ({
     id,
-    negocio_id: DEMO_NEGOCIO_ID,
+    negocio_id: negocioId,
     nombre,
     whatsapp,
     correo: null,
@@ -47,7 +81,7 @@ function carteraEjemplo(hoy: string): Cartera {
   });
   const cobro = (id: string, cliente_id: string, concepto: string, monto: number, dias: number, moneda = "COP"): Cobro => ({
     id,
-    negocio_id: DEMO_NEGOCIO_ID,
+    negocio_id: negocioId,
     cliente_id,
     concepto,
     moneda,
@@ -126,35 +160,104 @@ function finanzasEjemplo(hoy: string): Finanzas {
   };
 }
 
-function estadoInicial() {
+/** Tienda Doña Rosa: clientes de barrio y la caja de una miscelánea (el fiado y la caja del día llegan en C3 y C4) */
+function carteraTienda(hoy: string): Cartera {
+  const creado = `${addDays(hoy, -40)}T15:00:00.000Z`;
+  const cliente = (id: string, nombre: string, whatsapp: string | null, notas: string | null = null): Cliente => ({
+    id,
+    negocio_id: DEMO_TIENDA_ID,
+    nombre,
+    whatsapp,
+    correo: null,
+    tipo_documento: null,
+    documento: null,
+    notas,
+    created_at: creado,
+  });
+  return {
+    clientes: [
+      cliente("tc1", "Don Carlos", "+573011234567", "Vecino de la esquina. Paga los sábados."),
+      cliente("tc2", "Señora Luz", "+573021234567"),
+      cliente("tc3", "Colegio San Roque", "+573051234567", "Pedido de útiles para el regreso a clases."),
+    ],
+    cobros: [
+      { id: "tk1", negocio_id: DEMO_TIENDA_ID, cliente_id: "tc3", concepto: "el pedido de útiles", moneda: "COP", monto: 68_000_000, vence_en: addDays(hoy, 6), estado: "pendiente", created_at: creado },
+    ],
+    pagos: [],
+    recordatorios: [],
+    qrUrl: null,
+  };
+}
+
+function finanzasTienda(hoy: string): Finanzas {
+  const mov = (id: string, p: Partial<Movimiento>): Movimiento => ({
+    id,
+    negocio_id: DEMO_TIENDA_ID,
+    tipo: "gasto",
+    categoria: "Otros gastos",
+    descripcion: null,
+    moneda: "COP",
+    monto: 0,
+    monto_cop: null,
+    fecha: hoy,
+    cobro_id: null,
+    es_fijo: false,
+    recurrencia: null,
+    created_at: `${addDays(hoy, -20)}T15:00:00.000Z`,
+    ...p,
+  });
+  return {
+    caja: { saldo_base: 180_000_000, fecha_base: addDays(hoy, -1), updated_at: `${addDays(hoy, -1)}T15:00:00.000Z` },
+    config: { porcentaje_apartar: 5, regimen: "simple" },
+    movimientos: [
+      mov("tf1", { categoria: "Arriendo", descripcion: "Arriendo del local", monto: 90_000_000, fecha: addDays(hoy, 3), es_fijo: true, recurrencia: "mensual" }),
+      mov("tf2", { categoria: "Servicios públicos", descripcion: "Luz y agua", monto: 25_000_000, fecha: addDays(hoy, 12), es_fijo: true, recurrencia: "mensual" }),
+      mov("tf3", { categoria: "Nómina", descripcion: "Pago a Yeison", monto: 95_000_000, fecha: addDays(hoy, 8), es_fijo: true, recurrencia: "quincenal" }),
+      mov("tf4", { categoria: "Mercancía", descripcion: "Pedido al distribuidor", monto: 120_000_000, fecha: addDays(hoy, 5), es_fijo: true, recurrencia: "quincenal" }),
+      mov("tf5", { tipo: "ingreso", categoria: "Ventas", descripcion: "Ventas de mostrador (promedio)", monto: 160_000_000, fecha: addDays(hoy, 7), es_fijo: true, recurrencia: "semanal" }),
+    ],
+    bolsillo: [],
+    fechas: [],
+  };
+}
+
+type EstadoDemo = ReturnType<typeof crearEstado>;
+
+function crearEstado(id: string) {
   const hoy = todayISO();
   const ahora = new Date().toISOString();
+  const tienda = id === DEMO_TIENDA_ID;
+  const personas = DEMO_PERSONAS_POR_NEGOCIO[id];
   const negocio: Negocio = {
-    id: DEMO_NEGOCIO_ID,
-    nombre: "Estudio Ejemplo",
-    tipo: "estudio",
+    id,
+    nombre: tienda ? "Tienda Doña Rosa" : "Estudio Ejemplo",
+    tipo: tienda ? "tienda" : "estudio",
     moneda_base: "COP",
-    llave_breb: "@estudioejemplo",
+    llave_breb: tienda ? "3011234567" : "@estudioejemplo",
     qr_cobro_path: null,
-    dueno_id: "demo-ana",
+    dueno_id: personas[0].userId,
     ocultar_sueldo_admins: true,
+    tipo_venta: tienda ? "productos" : "servicios",
+    modulos_activos: modulosPorTipo(tienda ? "productos" : "servicios"),
     tratamiento_aceptado_en: ahora,
     tratamiento_version: "demo",
     created_at: ahora,
   };
-  const miembros: Miembro[] = DEMO_PERSONAS.map((p, i) => ({
-    id: `m-${p.userId}`,
-    negocio_id: DEMO_NEGOCIO_ID,
+  const miembros: Miembro[] = personas.map((p, i) => ({
+    id: `m-${id}-${p.userId}`,
+    negocio_id: id,
     user_id: p.userId,
     rol: p.rol,
     nombre_visible: p.nombre,
     activo: true,
+    puede_vender: !!p.puede_vender,
     unido_en: `${addDays(hoy, -120 + i * 20)}T15:00:00.000Z`,
   }));
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
-      negocio_id: DEMO_NEGOCIO_ID,
+      negocio_id: id,
       rol: "miembro",
       correo: null,
       vence_en: `${addDays(hoy, 5)}T23:59:00.000Z`,
@@ -164,15 +267,52 @@ function estadoInicial() {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy), finanzas: finanzasEjemplo(hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), borrado: false };
 }
 
-let estado = estadoInicial();
+function estadosIniciales(): Record<string, EstadoDemo> {
+  return { [DEMO_NEGOCIO_ID]: crearEstado(DEMO_NEGOCIO_ID), [DEMO_TIENDA_ID]: crearEstado(DEMO_TIENDA_ID) };
+}
+
+let estados = estadosIniciales();
+let estado: EstadoDemo = estados[DEMO_NEGOCIO_ID];
 let secuencia = 0;
 
+/** Abre un negocio del demo. Al cambiar de negocio se vuelve a ver como su dueña. */
+function usar(id: string) {
+  const destino = estados[id] ? id : DEMO_NEGOCIO_ID;
+  if (actual !== null && actual !== destino) cambiarRolDemo("dueno");
+  actual = destino;
+  estado = estados[destino];
+}
+
 function yo(): Miembro {
-  const p = DEMO_PERSONAS.find((x) => x.rol === rolDemo())!;
+  const p = personasDemo().find((x) => x.rol === rolDemo())!;
   return estado.miembros.find((m) => m.user_id === p.userId)!;
+}
+
+/* Parámetros legales del demo: copia de supabase/datos/parametros-legales.json (la misma fuente de la migración 1005) */
+export const FECHA_COPIA_PARAMETROS: string = datosReferencia.verificado_en;
+function parametrosIniciales(): ParametroLegal[] {
+  return datosReferencia.parametros.map((p, i) => ({
+    ...p,
+    id: `par-${i}`,
+    unidad: p.unidad as ParametroLegal["unidad"],
+    fuente_fecha: datosReferencia.verificado_en,
+    verificado_en: datosReferencia.verificado_en,
+  }));
+}
+let parametros = parametrosIniciales();
+
+/** Como el disparador de 1004: dos vigencias de la misma clave no se cruzan */
+function validarParametro(id: string | null, d: NuevoParametro) {
+  if (!d.clave.trim() || !d.descripcion.trim() || !d.fuente_nombre.trim()) throw new ErrorNegocio("Completa la clave, la descripción y la fuente.");
+  if (!/^[a-z0-9_]{2,60}$/.test(d.clave)) throw new ErrorNegocio("La clave va en minúsculas, sin espacios ni tildes (ej. smlmv).");
+  if (d.vigente_hasta && d.vigente_hasta < d.vigente_desde) throw new ErrorNegocio("«Vigente hasta» no puede ser antes de «vigente desde».");
+  const cruza = parametros.some(
+    (p) => p.id !== id && p.clave === d.clave && p.vigente_desde <= (d.vigente_hasta ?? "9999-12-31") && d.vigente_desde <= (p.vigente_hasta ?? "9999-12-31"),
+  );
+  if (cruza) throw new ErrorNegocio(`La vigencia de «${d.clave}» se cruza con otra. Cierra la anterior (vigente hasta) antes de agregar la nueva.`);
 }
 
 function exigir(accion: Parameters<typeof puede>[1]) {
@@ -183,23 +323,34 @@ export const adaptadorDemo: AdaptadorNegocio = {
   modo: "demo",
 
   async sesion() {
-    const p = DEMO_PERSONAS.find((x) => x.rol === rolDemo())!;
+    const p = personasDemo().find((x) => x.rol === rolDemo())!;
     return { userId: p.userId, email: `${p.nombre.toLowerCase()}@ejemplo.co` };
   },
 
   async misNegocios() {
-    return estado.borrado ? [] : [{ id: DEMO_NEGOCIO_ID, nombre: estado.negocio.nombre, rol: rolDemo() }];
+    return Object.values(estados)
+      .filter((e) => !e.borrado)
+      .map((e) => ({
+        id: e.negocio.id,
+        nombre: e.negocio.nombre,
+        rol: e.negocio.id === negocioDemo() ? rolDemo() : ("dueno" as Rol),
+        tipo_venta: e.negocio.tipo_venta,
+        modulos_activos: { ...e.negocio.modulos_activos },
+      }));
   },
 
-  async crearNegocio(nombre) {
-    // En el demo se «crea» reemplazando el ejemplo, para poder probar la pantalla
-    estado = estadoInicial();
-    estado.negocio.nombre = nombre.trim();
+  async crearNegocio(nombre, tipo, _version, tipoVenta) {
+    // En el demo se «crea» reemplazando el ejemplo del mismo tipo, para poder probar la pantalla
+    const id = tipoVenta === "productos" ? DEMO_TIENDA_ID : DEMO_NEGOCIO_ID;
+    estados[id] = crearEstado(id);
+    estados[id].negocio = { ...estados[id].negocio, nombre: nombre.trim(), tipo, tipo_venta: tipoVenta, modulos_activos: modulosPorTipo(tipoVenta) };
+    usar(id);
     cambiarRolDemo("dueno");
-    return DEMO_NEGOCIO_ID;
+    return id;
   },
 
-  async cargar(): Promise<DatosNegocio> {
+  async cargar(negocioId): Promise<DatosNegocio> {
+    usar(negocioId);
     if (estado.borrado) throw new ErrorNegocio("Este negocio ya no existe.");
     const r = yo().rol;
     return {
@@ -244,7 +395,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
     const token = `demo-${rol}-${(++secuencia).toString(36)}${Math.random().toString(36).slice(2, 10)}`;
     estado.invitaciones.unshift({
       id: `inv-${token}`,
-      negocio_id: DEMO_NEGOCIO_ID,
+      negocio_id: estado.negocio.id,
       rol,
       correo: opciones.correo || null,
       vence_en: new Date(Date.now() + 7 * 864e5).toISOString(),
@@ -279,7 +430,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
     // En el demo se entra viendo el rol de la invitación
     const rol = (inv?.rol ?? /^demo-(admin|miembro|contador)-/.exec(token)![1]) as RolInvitable;
     cambiarRolDemo(rol);
-    return DEMO_NEGOCIO_ID;
+    return estado.negocio.id;
   },
 
   async cambiarRol(miembroId, rol) {
@@ -297,6 +448,13 @@ export const adaptadorDemo: AdaptadorNegocio = {
     m.activo = false;
   },
 
+  async cambiarPuedeVender(miembroId, valor) {
+    exigir("gestionar_equipo");
+    const m = estado.miembros.find((x) => x.id === miembroId);
+    if (!m || m.rol !== "miembro") throw new ErrorNegocio("Solo los miembros necesitan este permiso: dueño y administradores ya pueden vender.");
+    m.puede_vender = valor;
+  },
+
   async cambiarMiNombre(miembroId, nombre) {
     const m = estado.miembros.find((x) => x.id === miembroId);
     if (m && m.id === yo().id) m.nombre_visible = nombre.trim() || null;
@@ -310,7 +468,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
   async crearCliente(_id, datos) {
     exigir("editar_dinero");
     const id = `c-${++secuencia}`;
-    estado.cartera.clientes.push({ ...datos, id, negocio_id: DEMO_NEGOCIO_ID, created_at: new Date().toISOString() });
+    estado.cartera.clientes.push({ ...datos, id, negocio_id: estado.negocio.id, created_at: new Date().toISOString() });
     return id;
   },
 
@@ -328,7 +486,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
   async crearCobro(_id, datos) {
     exigir("editar_dinero");
     const id = `k-${++secuencia}`;
-    estado.cartera.cobros.push({ ...datos, id, negocio_id: DEMO_NEGOCIO_ID, estado: "pendiente", created_at: new Date().toISOString() });
+    estado.cartera.cobros.push({ ...datos, id, negocio_id: estado.negocio.id, estado: "pendiente", created_at: new Date().toISOString() });
     return id;
   },
 
@@ -438,13 +596,34 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigir("editar_dinero");
     estado.finanzas.fechas = estado.finanzas.fechas.filter((f) => f.id !== fechaId);
   },
+
+  /* ── C1 ── En el demo, la dueña hace de admin de plataforma (los cambios no se guardan) */
+  async parametrosLegales() {
+    return parametros.map((p) => ({ ...p }));
+  },
+
+  async soyAdminPlataforma() {
+    return rolDemo() === "dueno";
+  },
+
+  async guardarParametro(id, datos) {
+    if (rolDemo() !== "dueno") throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    validarParametro(id, datos);
+    if (id) parametros = parametros.map((p) => (p.id === id ? { ...datos, id } : p));
+    else parametros.push({ ...datos, id: `par-n${++secuencia}` });
+  },
+
+  async borrarParametro(id) {
+    if (rolDemo() !== "dueno") throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    parametros = parametros.filter((p) => p.id !== id);
+  },
 };
 
 const movimientoDePago = new Map<string, string>();
 
 /** Como el disparador de 1003: cada ingreso en COP aparta el % del bolsillo */
 function agregarMovimiento(m: Omit<Movimiento, "negocio_id" | "created_at" | "monto_cop"> & Partial<Pick<Movimiento, "monto_cop" | "created_at">>) {
-  const completo: Movimiento = { negocio_id: DEMO_NEGOCIO_ID, monto_cop: null, created_at: new Date().toISOString(), ...m };
+  const completo: Movimiento = { negocio_id: estado.negocio.id, monto_cop: null, created_at: new Date().toISOString(), ...m };
   estado.finanzas.movimientos.unshift(completo);
   const pct = estado.finanzas.config.porcentaje_apartar;
   const base = completo.moneda === "COP" ? completo.monto : completo.monto_cop;
@@ -468,5 +647,8 @@ function recalcular(cobroId: string) {
 
 /** Solo para pruebas: vuelve al estado inicial */
 export function reiniciarDemo() {
-  estado = estadoInicial();
+  estados = estadosIniciales();
+  actual = null;
+  estado = estados[DEMO_NEGOCIO_ID];
+  parametros = parametrosIniciales();
 }

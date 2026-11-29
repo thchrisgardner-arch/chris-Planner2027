@@ -16,7 +16,7 @@ export const ROL_DESCRIPCION: Record<RolInvitable, string> = {
   contador: "Solo lectura de movimientos, cobros e impuestos, por un tiempo.",
 };
 
-export type TipoNegocio = "agencia" | "estudio" | "consultoria" | "tecnico" | "creador" | "otro";
+export type TipoNegocio = "agencia" | "estudio" | "consultoria" | "tecnico" | "creador" | "tienda" | "comidas" | "catalogo" | "artesanias" | "otro";
 
 export const TIPO_NEGOCIO: { id: TipoNegocio; nombre: string }[] = [
   { id: "agencia", nombre: "Agencia" },
@@ -24,8 +24,20 @@ export const TIPO_NEGOCIO: { id: TipoNegocio; nombre: string }[] = [
   { id: "consultoria", nombre: "Consultoría" },
   { id: "tecnico", nombre: "Servicio técnico" },
   { id: "creador", nombre: "Creador de contenido" },
+  { id: "tienda", nombre: "Tienda o miscelánea" },
+  { id: "comidas", nombre: "Comidas" },
+  { id: "catalogo", nombre: "Ventas por catálogo" },
+  { id: "artesanias", nombre: "Artesanías y accesorios" },
   { id: "otro", nombre: "Otro" },
 ];
+
+/* ───────── C1 · ¿Qué vendes? y módulos ───────── */
+
+export type TipoVenta = "productos" | "servicios" | "ambos";
+
+/** Módulos que se pueden encender o apagar (lo demás está siempre encendido) */
+export type Modulo = "herramientas" | "fiado" | "caja_dia" | "inventario" | "servicios" | "temporada";
+export type ModulosActivos = Record<Modulo, boolean>;
 
 export interface Negocio {
   id: string;
@@ -37,6 +49,8 @@ export interface Negocio {
   qr_cobro_path: string | null;
   dueno_id: string;
   ocultar_sueldo_admins: boolean;
+  tipo_venta: TipoVenta;
+  modulos_activos: ModulosActivos;
   tratamiento_aceptado_en: string;
   tratamiento_version: string;
   created_at: string;
@@ -49,6 +63,8 @@ export interface Miembro {
   rol: Rol;
   nombre_visible: string | null;
   activo: boolean;
+  /** Miembro de mostrador que puede registrar ventas (lo activan dueño o admin) */
+  puede_vender: boolean;
   unido_en: string;
 }
 
@@ -68,6 +84,8 @@ export interface ResumenNegocio {
   id: string;
   nombre: string;
   rol: Rol;
+  tipo_venta: TipoVenta;
+  modulos_activos: ModulosActivos;
 }
 
 export interface Sesion {
@@ -252,3 +270,25 @@ export interface Finanzas {
 
 export type NuevoMovimiento = Pick<Movimiento, "tipo" | "categoria" | "descripcion" | "moneda" | "monto" | "fecha" | "es_fijo" | "recurrencia">;
 export type NuevaFecha = Pick<FechaTributaria, "anio" | "nombre" | "fecha" | "descripcion" | "origen" | "recordar_dias_antes">;
+
+/* ───────── C1 · Parámetros legales (esquema referencia, global) ───────── */
+
+export type UnidadParametro = "cop" | "pct" | "uvt" | "smlmv" | "horas" | "dias" | "factor" | "hora";
+
+/** Valor legal con vigencia por fechas y su fuente. Los «cop» van en pesos (no centavos). */
+export interface ParametroLegal {
+  id: string;
+  clave: string;
+  vigente_desde: string;
+  vigente_hasta: string | null;
+  valor: number;
+  unidad: UnidadParametro;
+  descripcion: string;
+  fuente_nombre: string;
+  fuente_url: string | null;
+  fuente_fecha: string | null;
+  verificado_en: string | null;
+  notas: string | null;
+}
+
+export type NuevoParametro = Omit<ParametroLegal, "id">;

@@ -5,7 +5,8 @@
 import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import { normalizarModulos } from "./modulos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -62,6 +63,11 @@ async function db() {
   return (await getSupabase()).schema("negocio");
 }
 
+/** Esquema global de referencia (parámetros legales): solo lectura salvo para admins de plataforma */
+async function ref() {
+  return (await getSupabase()).schema("referencia");
+}
+
 function exigir<T>(r: { data: T | null; error: { message: string } | null }): T {
   if (r.error) throw new ErrorNegocio(r.error.message);
   return r.data as T;
@@ -77,18 +83,20 @@ export const adaptadorNube: AdaptadorNegocio = {
   },
 
   async misNegocios() {
-    return exigir<ResumenNegocio[]>(await (await db()).rpc("mis_negocios")) ?? [];
+    const lista = exigir<ResumenNegocio[]>(await (await db()).rpc("mis_negocios")) ?? [];
+    return lista.map((n) => ({ ...n, modulos_activos: normalizarModulos(n.modulos_activos, n.tipo_venta ?? "servicios") }));
   },
 
-  async crearNegocio(nombre, tipo, tratamientoVersion) {
-    return exigir<string>(await (await db()).rpc("crear_negocio", { p_nombre: nombre, p_tipo: tipo, p_tratamiento_version: tratamientoVersion }));
+  async crearNegocio(nombre, tipo, tratamientoVersion, tipoVenta) {
+    return exigir<string>(await (await db()).rpc("crear_negocio", { p_nombre: nombre, p_tipo: tipo, p_tratamiento_version: tratamientoVersion, p_tipo_venta: tipoVenta }));
   },
 
   async cargar(negocioId): Promise<DatosNegocio> {
     const s = await db();
     const sesion = await this.sesion();
     if (!sesion) throw new ErrorNegocio("AUTH_REQUIRED");
-    const negocio = exigir<Negocio>(await s.from("negocios").select("*").eq("id", negocioId).single());
+    const fila = exigir<Negocio>(await s.from("negocios").select("*").eq("id", negocioId).single());
+    const negocio: Negocio = { ...fila, tipo_venta: fila.tipo_venta ?? "servicios", modulos_activos: normalizarModulos(fila.modulos_activos, fila.tipo_venta ?? "servicios") };
     const miembros = exigir<Miembro[]>(await s.from("miembros").select("*").eq("negocio_id", negocioId).is("deleted_at", null).order("unido_en"));
     const yo = miembros.find((m) => m.user_id === sesion.userId);
     if (!yo) throw new ErrorNegocio("No eres parte de este negocio.");
@@ -143,6 +151,10 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async cambiarMiNombre(miembroId, nombre) {
     exigir(await (await db()).from("miembros").update({ nombre_visible: nombre.trim() || null }).eq("id", miembroId));
+  },
+
+  async cambiarPuedeVender(miembroId, valor) {
+    exigir(await (await db()).from("miembros").update({ puede_vender: valor }).eq("id", miembroId));
   },
 
   async cerrarSesion() {
@@ -244,5 +256,25 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async borrarFecha(fechaId) {
     exigir(await (await db()).from("fechas_tributarias").delete().eq("id", fechaId));
+  },
+
+  /* ── C1 ── */
+  async parametrosLegales() {
+    const filas = exigir<ParametroLegal[]>(await (await ref()).from("parametros_legales").select("id, clave, vigente_desde, vigente_hasta, valor, unidad, descripcion, fuente_nombre, fuente_url, fuente_fecha, verificado_en, notas").order("clave").order("vigente_desde"));
+    return filas.map((f) => ({ ...f, valor: Number(f.valor) }));
+  },
+
+  async soyAdminPlataforma() {
+    const r = await (await ref()).rpc("es_admin_plataforma");
+    return !r.error && r.data === true;
+  },
+
+  async guardarParametro(id, datos) {
+    const t = (await ref()).from("parametros_legales");
+    exigir(id ? await t.update(datos).eq("id", id) : await t.insert(datos));
+  },
+
+  async borrarParametro(id) {
+    exigir(await (await ref()).from("parametros_legales").delete().eq("id", id));
   },
 };

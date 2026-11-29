@@ -6,16 +6,18 @@ import { Field, Input, ChoiceGroup } from "@/components/ui/Field";
 import { guardarEspacio, elegirEspacio } from "@/lib/espacio";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
-import { TIPO_NEGOCIO, type TipoNegocio } from "@/lib/negocio/tipos";
+import { TIPO_NEGOCIO, type TipoNegocio, type TipoVenta } from "@/lib/negocio/tipos";
 import { TRATAMIENTO_ACEPTO, TRATAMIENTO_ES_BORRADOR, TRATAMIENTO_PARRAFOS, TRATAMIENTO_TITULO, TRATAMIENTO_VERSION } from "@/lib/negocio/tratamiento";
 import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
+import { QueVendes } from "./QueVendes";
 
-/** Crear negocio: nombre, tipo, moneda base COP y aceptación del tratamiento de datos. */
+/** Crear negocio: nombre, ¿qué vendes?, tipo, moneda base COP y aceptación del tratamiento de datos. */
 export function CrearNegocio() {
   const { estado, adaptador, recargar, elegirNegocio, modo } = useNegocio();
   const router = useRouter();
   const [nombre, setNombre] = useState("");
-  const [tipo, setTipo] = useState<TipoNegocio>("estudio");
+  const [tipoVenta, setTipoVenta] = useState<TipoVenta>("productos");
+  const [tipo, setTipo] = useState<TipoNegocio>("tienda");
   const [acepto, setAcepto] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export function CrearNegocio() {
     setGuardando(true);
     setError(null);
     try {
-      const id = await adaptador.crearNegocio(nombre.trim(), tipo, TRATAMIENTO_VERSION);
+      const id = await adaptador.crearNegocio(nombre.trim(), tipo, TRATAMIENTO_VERSION, tipoVenta);
       if (modo === "nube") guardarEspacio({ tieneNegocio: true });
       elegirEspacio("negocio", false);
       elegirNegocio(id);
@@ -58,8 +60,18 @@ export function CrearNegocio() {
         <p className="mt-2 text-[14px] text-muted">Es un espacio aparte de lo personal. Después invitas a tu equipo.</p>
       </div>
       <Field label="Nombre del negocio">
-        {(id) => <Input id={id} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} placeholder="Ej.: Estudio Norte" autoFocus />}
+        {(id) => <Input id={id} value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} placeholder="Ej.: Tienda Doña Rosa" autoFocus />}
       </Field>
+      <QueVendes
+        valor={tipoVenta}
+        onCambio={(t) => {
+          setTipoVenta(t);
+          // Sugiere un tipo que encaje (la persona lo puede cambiar abajo)
+          if (t === "productos" && !["tienda", "comidas", "catalogo", "artesanias", "otro"].includes(tipo)) setTipo("tienda");
+          if (t === "servicios" && ["tienda", "comidas", "catalogo"].includes(tipo)) setTipo("estudio");
+        }}
+      />
+      <p className="-mt-2 text-[12.5px] text-muted">Según lo que vendas te mostramos unas herramientas u otras. Lo puedes cambiar después en «Mi negocio».</p>
       <div className="flex flex-col gap-1.5">
         <span className="text-[13px] text-muted">Tipo de negocio</span>
         <ChoiceGroup value={tipo} onChange={setTipo} options={TIPO_NEGOCIO.map((t) => ({ value: t.id, label: t.nombre }))} />
