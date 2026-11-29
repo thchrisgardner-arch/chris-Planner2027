@@ -70,6 +70,9 @@ check("1006 se ejecuta dos veces sin errores", true);
 await correr("1007_negocio_fiado.sql");
 await correr("1007_negocio_fiado.sql");
 check("1007 se ejecuta dos veces sin errores", true);
+await correr("1008_negocio_ventas.sql");
+await correr("1008_negocio_ventas.sql");
+check("1008 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -451,6 +454,65 @@ await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now
 await como("authenticated", U.intruso, "x@otro.co");
 check("otro negocio no ve los fiados", (await n(`select count(*)::int n from negocio.fiados`)) === 0);
 await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el ajeno)", `insert into negocio.abonos_fiado (negocio_id, fiado_id, monto) values ('${N}', (select id from negocio.fiados where concepto = 'Tarde' limit 1), 1)`);
+
+// ── D1: ventas, locales y cajas ──
+{
+  const uno1 = async (sql, params) => (await db.query(sql, params)).rows[0];
+  await como("authenticated", U.duena, "ana@estudio.co");
+  check("el negocio arranca con «Local principal» y «Caja 1»", (await n(`select count(*)::int n from negocio.locales where negocio_id = '${N}'`)) === 1 && (await uno1(`select nombre from negocio.cajas where negocio_id = $1`, [N])).nombre === "Caja 1");
+  const CAJA = (await uno1(`select id from negocio.cajas where negocio_id = $1`, [N])).id;
+
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  const cajasSofi = (await db.query(`select * from negocio.cajas_para_vender($1)`, [N])).rows;
+  check("la vendedora ve su caja, cerrada", cajasSofi.length === 1 && cajasSofi[0].turno_id === null && !("esperado_efectivo" in cajasSofi[0]));
+  await falla("no se vende con la caja cerrada", `insert into negocio.ventas (negocio_id, caja_id, monto) values ('${N}', '${CAJA}', 100)`);
+  const TURNO = (await uno1(`select negocio.abrir_caja($1, 5000000) as id`, [CAJA])).id;
+  check("la vendedora abre la caja con base", !!TURNO);
+  await falla("una caja no se abre dos veces", `select negocio.abrir_caja('${CAJA}', 0)`);
+  const V1 = await uno1(`insert into negocio.ventas (negocio_id, caja_id, monto) values ($1, $2, 2000000) returning id, turno_id, neto, comision, creado_por`, [N, CAJA]);
+  check("vende en efectivo, en el turno abierto, a su nombre", V1.turno_id === TURNO && Number(V1.neto) === 2000000 && Number(V1.comision) === 0 && V1.creado_por === U.miembro);
+  const V2 = await uno1(`insert into negocio.ventas (negocio_id, caja_id, monto, medio_pago, tarifa_clave) values ($1, $2, 10000000, 'tarjeta', 'datafono_bold') returning id, comision, neto`, [N, CAJA]);
+  // Usa la tarifa que el negocio corrigió (C2): 2,5 % + $300 = $2.800 e IVA de la comisión $532 → $3.332
+  check("con datáfono descuenta la comisión de la tarifa del negocio y su IVA", Number(V2.comision) === 333200 && Number(V2.neto) === 9666800, `comision ${V2.comision} neto ${V2.neto}`);
+  await falla("no vende a nombre de otra persona", `insert into negocio.ventas (negocio_id, caja_id, monto, creado_por) values ('${N}', '${CAJA}', 100, '${U.duena}')`);
+  check("ve sus ventas de hoy", (await n(`select count(*)::int n from negocio.ventas`)) === 2);
+  check("no ve los turnos (ni el esperado)", (await n(`select count(*)::int n from negocio.turnos_caja`)) === 0);
+  await falla("no edita una venta", `update negocio.ventas set monto = 1 where id = '${V1.id}'`);
+  await falla("no anula una venta", `select negocio.anular_venta('${V1.id}', 'error')`);
+  await falla("no crea locales", `insert into negocio.locales (negocio_id, nombre) values ('${N}', 'Otro')`);
+  const FT = (await uno1(`select id from negocio.fiados_para_abono($1) limit 1`, [N])).id;
+  await db.query(`insert into negocio.abonos_fiado (negocio_id, fiado_id, monto, turno_id) values ($1, $2, 1000, $3)`, [N, FT, TURNO]);
+  const dif = (await uno1(`select negocio.cerrar_caja($1, 7001000, 'Todo bien') as d`, [TURNO])).d;
+  check("al cerrar, la vendedora no recibe la diferencia", dif === null);
+  await falla("con la caja cerrada ya no se vende", `insert into negocio.ventas (negocio_id, caja_id, monto) values ('${N}', '${CAJA}', 100)`);
+
+  await como("authenticated", U.duena, "ana@estudio.co");
+  const T = await uno1(`select esperado_efectivo, contado_efectivo, diferencia, cerrado_por from negocio.turnos_caja where id = $1`, [TURNO]);
+  check("el esperado = base + ventas en efectivo + abonos en efectivo del turno", Number(T.esperado_efectivo) === 7001000 && Number(T.diferencia) === 0 && T.cerrado_por === U.miembro);
+  check("cada venta crea su ingreso «Ventas» por el neto", (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Ventas'`)) === 2 && Number((await uno1(`select m.monto from negocio.movimientos_negocio m join negocio.ventas v on v.movimiento_id = m.id where v.id = $1`, [V2.id])).monto) === 9666800);
+  const T2 = (await uno1(`select negocio.abrir_caja($1, 0) as id`, [CAJA])).id;
+  await db.query(`insert into negocio.ventas (negocio_id, caja_id, monto) values ($1, $2, 300000)`, [N, CAJA]);
+  check("si falta plata, la dueña ve la diferencia al cerrar", Number((await uno1(`select negocio.cerrar_caja($1, 250000) as d`, [T2])).d) === -50000);
+  await falla("un turno no se edita directo", `update negocio.turnos_caja set contado_efectivo = 0 where id = '${TURNO}'`);
+
+  await como("authenticated", U.admin, "leo@estudio.co");
+  await falla("anular exige motivo", `select negocio.anular_venta('${V2.id}', '')`);
+  await db.query(`select negocio.anular_venta($1, 'El cliente devolvió el producto')`, [V2.id]);
+  const an = await uno1(`select anulada_por, motivo_anulacion, movimiento_id from negocio.ventas where id = $1`, [V2.id]);
+  check("el admin anula la venta, queda quién y por qué, y se va su ingreso", an.anulada_por === U.admin && an.movimiento_id === null && (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Ventas'`)) === 2);
+  const L2 = (await uno1(`insert into negocio.locales (negocio_id, nombre) values ($1, 'Puesto del Carnaval') returning id`, [N])).id;
+  await db.query(`insert into negocio.cajas (negocio_id, local_id, nombre) values ($1, $2, 'Caja del puesto')`, [N, L2]);
+  check("el admin crea otro local con su caja", (await n(`select count(*)::int n from negocio.cajas where negocio_id = '${N}'`)) === 2);
+
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador ve ventas y cierres", (await n(`select count(*)::int n from negocio.ventas`)) === 3 && (await n(`select count(*)::int n from negocio.turnos_caja`)) === 2);
+  await falla("el contador no abre cajas", `select negocio.abrir_caja('${CAJA}', 0)`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve ventas ni cajas", (await n(`select count(*)::int n from negocio.ventas`)) === 0 && (await n(`select count(*)::int n from negocio.cajas where negocio_id = '${N}'`)) === 0);
+  await falla("otro negocio no vende en una caja ajena", `insert into negocio.ventas (negocio_id, caja_id, monto) values ('${N}', '${CAJA}', 100)`);
+}
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
