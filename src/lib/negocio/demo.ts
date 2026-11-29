@@ -403,7 +403,8 @@ function crearEstado(id: string) {
     modulos_activos: tienda ? { ...modulosPorTipo("productos"), varios_locales: true } : modulosPorTipo("servicios"),
     tratamiento_aceptado_en: ahora,
     tratamiento_version: "demo",
-    created_at: ahora,
+    // El negocio existe antes de que entrara cualquier persona del equipo
+    created_at: `${addDays(hoy, -(Math.max(...personas.map((p) => p.antiguedad ?? 0)) + 30))}T15:00:00.000Z`,
   };
   const miembros: Miembro[] = personas.map((p, i) => ({
     id: `m-${id}-${p.userId}`,
