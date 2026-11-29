@@ -67,6 +67,9 @@ check("1005 (valores de referencia) se ejecuta dos veces sin errores", true);
 await correr("1006_negocio_herramientas.sql");
 await correr("1006_negocio_herramientas.sql");
 check("1006 se ejecuta dos veces sin errores", true);
+await correr("1007_negocio_fiado.sql");
+await correr("1007_negocio_fiado.sql");
+check("1007 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -371,6 +374,83 @@ check("la miembro no ve tarifas ni cálculos", (await n(`select count(*)::int n 
 await falla("la miembro no guarda cálculos en el negocio", `insert into negocio.calculos_guardados (negocio_id, calculadora, nombre, entradas, resultado) values ('${N}', 'precio', 'x', '{}', '{}')`);
 await como("anon", null);
 check("sin sesión se leen las tarifas de referencia", (await n(`select count(*)::int n from referencia.tarifas_medio_pago_ref`)) >= 5);
+
+// ── C3: fiado y ventas a cuotas (patrón G: mostrador) ──
+const uno = async (sql, params) => (await db.query(sql, params)).rows[0];
+await como("authenticated", U.duena, "ana@estudio.co");
+await db.query(`update negocio.clientes set tope_fiado = 20000000 where id = $1`, [C]);
+const sofiId = mid("miembro");
+await como("authenticated", U.miembro, "sofi@estudio.co");
+await falla("sin «Puede registrar ventas», la miembro no crea fiados", `insert into negocio.fiados (negocio_id, cliente_id, total, num_cuotas, frecuencia) values ('${N}', '${C}', 100, 2, 'semanal')`);
+await falla("sin el permiso tampoco crea clientes rápidos", `select negocio.crear_cliente_rapido('${N}', 'Don Carlos')`);
+check("sin el permiso no ve la lista de clientes del mostrador", (await n(`select count(*)::int n from negocio.clientes_para_venta('${N}')`)) === 0);
+await como("authenticated", U.admin, "leo@estudio.co");
+await db.query(`update negocio.miembros set puede_vender = true where id = $1`, [sofiId]);
+const FA = (await uno(`insert into negocio.fiados (negocio_id, cliente_id, concepto, total, frecuencia) values ($1, $2, 'Mercado de Leo', 5000000, 'libre') returning id`, [N, C2])).id;
+
+await como("authenticated", U.miembro, "sofi@estudio.co");
+const lista = (await db.query(`select * from negocio.clientes_para_venta($1)`, [N])).rows;
+check("con el permiso ve solo nombres de clientes (sin datos de contacto ni dinero)", lista.length >= 2 && Object.keys(lista[0]).sort().join() === "id,nombre");
+const DC = (await uno(`select negocio.crear_cliente_rapido($1, 'Don Carlos', '+573011234567') as id`, [N])).id;
+check("crea un cliente rápido en el mostrador", !!DC);
+const F1 = (await uno(`insert into negocio.fiados (negocio_id, cliente_id, concepto, total, num_cuotas, frecuencia) values ($1, $2, 'Mercado del mes', 18000000, 4, 'semanal') returning id, estado, creado_por`, [N, DC]));
+check("la miembro vendedora crea un fiado a su nombre", F1.estado === "abierto" && F1.creado_por === U.miembro);
+await falla("no puede crear un fiado a nombre de otra persona", `insert into negocio.fiados (negocio_id, cliente_id, total, frecuencia, creado_por) values ('${N}', '${DC}', 100, 'libre', '${U.admin}')`);
+await falla("un fiado en cuotas necesita el número de cuotas", `insert into negocio.fiados (negocio_id, cliente_id, total, frecuencia) values ('${N}', '${DC}', 100, 'semanal')`);
+const paraAbono = (await db.query(`select * from negocio.fiados_para_abono($1)`, [N])).rows;
+check("para abonar ve cliente y concepto, sin montos ni saldos", paraAbono.length >= 2 && !("total" in paraAbono[0]) && !("saldo" in paraAbono[0]));
+await db.query(`insert into negocio.abonos_fiado (negocio_id, fiado_id, monto, medio_pago) values ($1, $2, 4500000, 'nequi')`, [N, F1.id]);
+check("registra un abono", (await n(`select count(*)::int n from negocio.abonos_fiado where fiado_id = '${F1.id}'`)) === 1);
+await falla("un abono no puede pasar lo que falta", `insert into negocio.abonos_fiado (negocio_id, fiado_id, monto) values ('${N}', '${F1.id}', 13500001)`);
+check("ve sus fiados de hoy", (await n(`select count(*)::int n from negocio.fiados`)) === 1);
+check("no ve el fiado que registró otra persona", (await n(`select count(*)::int n from negocio.fiados where id = '${FA}'`)) === 0);
+check("no ve movimientos, caja ni cartera", (await n(`select count(*)::int n from negocio.movimientos_negocio`)) === 0 && (await n(`select count(*)::int n from negocio.cobros`)) === 0 && (await n(`select count(*)::int n from negocio.caja`)) === 0);
+check("no ve los clientes completos (ni el tope)", (await n(`select count(*)::int n from negocio.clientes where tope_fiado is not null`)) === 0);
+await falla("no puede editar su propio fiado", `update negocio.fiados set total = 1 where id = '${F1.id}'`);
+await falla("no puede borrar su propio abono", `delete from negocio.abonos_fiado where fiado_id = '${F1.id}'`);
+await falla("no puede anular", `select negocio.anular_fiado('${F1.id}', 'error')`);
+await db.query(`insert into negocio.fiados (negocio_id, cliente_id, total, frecuencia) values ($1, $2, 15000000, 'libre')`, [N, C]);
+const tope = await db.query(`insert into negocio.fiados (negocio_id, cliente_id, total, frecuencia) values ($1, $2, 6000000, 'libre')`, [N, C]).then(() => "", (e) => e.message);
+check("un fiado que pasa el tope del cliente se rechaza, sin mostrar cifras", /pasa el tope/.test(tope) && !/\d/.test(tope));
+
+// Zona horaria y días: lo de ayer no se ve; lo de las 11:30 p. m. de hoy (Colombia) sí
+await db.exec(`reset role;
+  insert into negocio.fiados (negocio_id, cliente_id, concepto, total, frecuencia, creado_por, created_at)
+  values ('${N}', '${DC}', 'De ayer', 1000, 'libre', '${U.miembro}', (negocio.hoy() - 1 + time '12:00') at time zone 'America/Bogota'),
+         ('${N}', '${DC}', 'Tarde', 1000, 'libre', '${U.miembro}', (negocio.hoy() + time '23:30') at time zone 'America/Bogota');`);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+const conceptos = (await db.query(`select concepto from negocio.fiados order by concepto`)).rows.map((r) => r.concepto);
+check("no ve lo que registró ayer", !conceptos.includes("De ayer"));
+check("lo de las 11:30 p. m. hora de Colombia cuenta como hoy", conceptos.includes("Tarde"));
+
+await como("authenticated", U.duena, "ana@estudio.co");
+const mov = await uno(`select m.categoria, m.monto from negocio.abonos_fiado a join negocio.movimientos_negocio m on m.id = a.movimiento_id where a.fiado_id = $1`, [F1.id]);
+check("el abono creó su ingreso «Abonos de fiado»", mov?.categoria === "Abonos de fiado" && Number(mov.monto) === 4500000);
+check("la dueña ve todos los fiados", (await n(`select count(*)::int n from negocio.fiados`)) >= 5);
+check("el saldo sale de los abonos", Number((await uno(`select negocio.saldo_fiado($1) as s`, [F1.id])).s) === 13500000);
+await falla("anular exige un motivo", `select negocio.anular_abono((select id from negocio.abonos_fiado where fiado_id = '${F1.id}'), '')`);
+await falla("no se anula un fiado con abonos vigentes", `select negocio.anular_fiado('${F1.id}', 'error')`);
+await como("authenticated", U.admin, "leo@estudio.co");
+const AB = (await uno(`select id from negocio.abonos_fiado where fiado_id = $1`, [F1.id])).id;
+await db.query(`select negocio.anular_abono($1, 'Se registró dos veces')`, [AB]);
+const an = await uno(`select anulado_en, anulado_por, motivo_anulacion, movimiento_id from negocio.abonos_fiado where id = $1`, [AB]);
+check("el admin anula un abono y queda quién y por qué", !!an.anulado_en && an.anulado_por === U.admin && an.motivo_anulacion === "Se registró dos veces");
+check("al anular el abono se va su ingreso", (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Abonos de fiado'`)) === 0);
+check("el abono anulado no cuenta en el saldo", Number((await uno(`select negocio.saldo_fiado($1) as s`, [F1.id])).s) === 18000000);
+await db.query(`insert into negocio.abonos_fiado (negocio_id, fiado_id, monto) values ($1, $2, 18000000)`, [N, F1.id]);
+check("pagado completo, el fiado queda «pagado»", (await uno(`select estado from negocio.fiados where id = $1`, [F1.id])).estado === "pagado");
+await falla("a un fiado pagado no se le abona", `insert into negocio.abonos_fiado (negocio_id, fiado_id, monto) values ('${N}', '${F1.id}', 1)`);
+await db.query(`select negocio.anular_fiado($1, 'Fue un error')`, [FA]);
+check("el admin anula un fiado sin abonos", (await uno(`select estado, anulado_por from negocio.fiados where id = $1`, [FA])).anulado_por === U.admin);
+await falla("ni el admin edita un fiado directamente", `update negocio.fiados set total = 1 where id = '${FA}'`);
+await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+await como("authenticated", U.contador, "conta@firma.co");
+check("el contador ve los fiados", (await n(`select count(*)::int n from negocio.fiados`)) >= 5);
+await falla("el contador no crea fiados", `insert into negocio.fiados (negocio_id, cliente_id, total, frecuencia) values ('${N}', '${DC}', 100, 'libre')`);
+await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+await como("authenticated", U.intruso, "x@otro.co");
+check("otro negocio no ve los fiados", (await n(`select count(*)::int n from negocio.fiados`)) === 0);
+await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el ajeno)", `insert into negocio.abonos_fiado (negocio_id, fiado_id, monto) values ('${N}', (select id from negocio.fiados where concepto = 'Tarde' limit 1), 1)`);
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
