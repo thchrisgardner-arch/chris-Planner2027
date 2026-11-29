@@ -12,6 +12,7 @@ import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
 import { TIPO_NEGOCIO, type TipoNegocio } from "@/lib/negocio/tipos";
 import { SoloPara, fechaCorta } from "./comun";
+import { QrCobro } from "./cobros/QrCobro";
 import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
 
 export function ConfiguracionNegocio() {
@@ -91,6 +92,7 @@ function Contenido() {
           <Field label="Llave Bre-B" hint="Va en los mensajes de cobro. Poku Poku no mueve dinero: solo la muestra.">
             {(id) => <Input id={id} value={llave} onChange={(e) => setLlave(e.target.value)} maxLength={120} placeholder="Ej.: @minegocio o tu número" />}
           </Field>
+          <QrCobro />
           <p className="text-[13px] text-muted">
             Moneda base: <span className="font-medium text-fg">{n.moneda_base}</span>
           </p>

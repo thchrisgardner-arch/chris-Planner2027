@@ -1,18 +1,24 @@
 "use client";
 
-import { ArrowUpRight, KeyRound, UserPlus } from "lucide-react";
+import { ArrowUpRight, Contact, KeyRound, UserPlus } from "lucide-react";
+import { useMemo } from "react";
 import Link from "@/components/Enlace";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { puede } from "@/lib/negocio/permisos";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { ROL_NOMBRE } from "@/lib/negocio/tipos";
+import { filasCartera } from "@/lib/negocio/cartera";
+import { Recordatorios, ResumenCartera } from "./cobros/Cobros";
+import { hoyNegocio } from "./cobros/piezas";
 import { fechaCorta, nombreVisible } from "./comun";
 import { EtiquetaEstado, PildoraCobalto } from "./ui";
 
 /** Inicio del espacio Negocio (N1): bienvenida, equipo y primeros pasos según el rol. */
 export function InicioNegocio() {
   const { datos } = useNegocio();
+  const cartera = datos?.cartera ?? null;
+  const filas = useMemo(() => (cartera ? filasCartera(cartera, hoyNegocio()) : []), [cartera]);
   if (!datos) return null;
   const { negocio, yo, miembros, invitaciones } = datos;
   const rol = yo.rol;
@@ -29,6 +35,18 @@ export function InicioNegocio() {
         subtitle={`${saludo}. ${textoDeRol(rol)}`}
       />
 
+      {cartera ? (
+        <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
+          <div className="relative xl:col-span-5">
+            <ResumenCartera filas={filas} compacto className="h-full" />
+            <Link href="/negocio/cobros" aria-label="Ver los cobros" className="focus-ring absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-bg-2 hover:bg-elev sm:right-6 sm:top-6">
+              <ArrowUpRight size={18} />
+            </Link>
+          </div>
+          {puede(rol, "editar_dinero") ? <Recordatorios filas={filas} max={3} className="xl:col-span-7" /> : null}
+        </div>
+      ) : null}
+
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
         {/* Tuerca, el asistente del negocio */}
         <section className="card animate-in flex items-center gap-4 p-5 sm:p-6 xl:col-span-4" style={{ background: "var(--char-cobalt-soft)" }}>
@@ -37,7 +55,7 @@ export function InicioNegocio() {
             <p className="text-[16px] font-bold">Tuerca te acompaña aquí</p>
             <p className="mt-1 text-[14px] leading-snug">
               {puede(rol, "gestionar_equipo")
-                ? "Arma tu equipo y deja listo tu negocio. Los cobros por WhatsApp llegan en la próxima fase."
+                ? "Arma tu equipo, agrega a tus clientes y cobra por WhatsApp sin perseguir a nadie."
                 : rol === "contador"
                   ? "Tienes acceso de solo lectura a lo contable del negocio."
                   : "Aquí vas a ver tus tareas, tus proyectos y tus horas."}
@@ -79,6 +97,13 @@ export function InicioNegocio() {
                 titulo="Invita a tu equipo"
                 estado={miembros.length > 1 ? "listo" : pendientes.length ? "espera" : "pendiente"}
                 detalle={pendientes.length ? `${pendientes.length} invitación${pendientes.length === 1 ? "" : "es"} sin aceptar` : undefined}
+              />
+              <Paso
+                href="/negocio/clientes"
+                icono={<Contact size={18} />}
+                titulo="Agrega tus clientes"
+                estado={cartera?.clientes.length ? "listo" : "pendiente"}
+                detalle="Para cobrarles por WhatsApp"
               />
               <Paso
                 href="/negocio/configuracion"

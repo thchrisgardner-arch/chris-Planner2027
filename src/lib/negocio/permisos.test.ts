@@ -38,8 +38,13 @@ describe("navegación por rol", () => {
   it("el miembro no ve Configuración", () => {
     expect(rutas("miembro")).not.toContain("/negocio/configuracion");
   });
-  it("el contador no ve el equipo", () => {
+  it("el contador no ve el equipo, pero sí cobros y clientes", () => {
     expect(rutas("contador")).not.toContain("/negocio/equipo");
+    expect(rutas("contador")).toEqual(expect.arrayContaining(["/negocio/cobros", "/negocio/clientes"]));
+  });
+  it("el miembro no ve cobros ni clientes (no ve dinero)", () => {
+    expect(rutas("miembro")).not.toContain("/negocio/cobros");
+    expect(rutas("miembro")).not.toContain("/negocio/clientes");
   });
   it("el dueño ve equipo y configuración", () => {
     expect(rutas("dueno")).toEqual(expect.arrayContaining(["/negocio", "/negocio/equipo", "/negocio/configuracion"]));
