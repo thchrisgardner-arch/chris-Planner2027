@@ -13,6 +13,7 @@ import {
   TONO_NOMBRE,
   TRAMO_NOMBRE,
   filasCartera,
+  formatoKpi,
   formatoMonto,
   mensajeCobro,
   pagado,
@@ -129,7 +130,9 @@ export function ResumenCartera({ filas, className, compacto }: { filas: FilaCart
       <h2 id="resumen-cartera" className="text-[16px] font-bold">
         Te deben
       </h2>
-      <p className="num mt-4 text-[44px] font-light leading-none">{formatoMonto(cop?.porCobrar ?? 0)}</p>
+      <p className={cn("figure mt-5 whitespace-nowrap text-[32px] sm:text-[48px]", !cop?.porCobrar && "text-dim")} title={formatoMonto(cop?.porCobrar ?? 0)}>
+        {formatoKpi(cop?.porCobrar ?? 0)}
+      </p>
       {otras.map((o) => (
         <p key={o.moneda} className="num mt-1 text-[15px] text-muted">
           y {formatoMonto(o.porCobrar, o.moneda)} en {o.moneda === "USD" ? "dólares" : o.moneda}
@@ -145,7 +148,7 @@ export function ResumenCartera({ filas, className, compacto }: { filas: FilaCart
             return (
               <li key={tr} className="flex items-center justify-between gap-3 rounded-[16px] bg-bg-2 px-3 py-2.5">
                 <EtiquetaEstado estado={ESTADO[tr]}>{TRAMO_NOMBRE[tr]}</EtiquetaEstado>
-                <span className="num text-right text-[14px] font-medium">
+                <span className="num text-right text-[14px] font-bold">
                   {formatoMonto(suyas.reduce((s, f) => s + f.saldo, 0))}
                   <span className="block text-[11.5px] font-normal text-muted">
                     {suyas.length} {suyas.length === 1 ? "cobro" : "cobros"}

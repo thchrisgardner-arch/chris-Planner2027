@@ -9,6 +9,7 @@
  * La app nunca mueve dinero: prepara el mensaje y la persona lo envía desde su WhatsApp.
  */
 import { addDays, diffDays } from "@/utils/dates";
+import { formatKpiCOP } from "@/utils/money";
 import type { Cartera, Cliente, Cobro, PagoCobro, RecordatorioCobro, TonoRecordatorio } from "./tipos";
 
 export type Semaforo = "ok" | "warn" | "late";
@@ -21,6 +22,11 @@ export function formatoMonto(centavos: number, moneda = "COP"): string {
   const decimales = moneda === "COP" || Number.isInteger(valor) ? 0 : 2;
   const cifra = valor.toLocaleString("es-CO", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
   return moneda === "COP" ? `$${cifra}` : moneda === "USD" ? `US$${cifra}` : `${cifra} ${moneda}`;
+}
+
+/** Cifra protagonista (igual que los KPI de Personal): «$4,5 M», «$850 K», «US$900» */
+export function formatoKpi(centavos: number, moneda = "COP"): string {
+  return moneda === "COP" ? formatKpiCOP(centavos / 100) : formatoMonto(centavos, moneda);
 }
 
 /** Texto que escribe la persona («1.250.000», «$ 80000», «900,50») → unidades menores */

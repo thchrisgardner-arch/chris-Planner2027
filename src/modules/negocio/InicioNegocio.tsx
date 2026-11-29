@@ -71,7 +71,7 @@ export function InicioNegocio() {
                 <ArrowUpRight size={18} />
               </Link>
             </div>
-            <p className="num mt-5 text-[44px] font-light leading-none">{equipo.length}</p>
+            <p className="figure mt-5 text-[32px] sm:text-[48px]">{equipo.length}</p>
             <p className="mt-1 text-[13.5px] text-muted">
               {equipo.length === 1 ? "persona" : "personas"} en el equipo
               {contadores ? ` · ${contadores} ${contadores === 1 ? "contador" : "contadores"} con acceso` : ""}

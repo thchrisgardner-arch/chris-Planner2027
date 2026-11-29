@@ -40,7 +40,7 @@ export const hoyNegocio = () => todayISO();
 export function MontoCobro({ fila }: { fila: Pick<FilaCartera, "cobro" | "saldo" | "pagado"> }) {
   return (
     <span className="flex flex-col items-end">
-      <span className="num text-[15px] font-medium">{formatoMonto(fila.saldo, fila.cobro.moneda)}</span>
+      <span className="num text-[15px] font-bold">{formatoMonto(fila.saldo, fila.cobro.moneda)}</span>
       {fila.pagado > 0 ? <span className="num text-[12px] text-muted">de {formatoMonto(fila.cobro.monto, fila.cobro.moneda)}</span> : null}
     </span>
   );

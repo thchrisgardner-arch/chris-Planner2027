@@ -66,7 +66,7 @@ function Lista() {
                 {r.peor ? (
                   <EtiquetaEstado estado={r.peor}>{r.moraMaxima ? `${r.moraMaxima} ${r.moraMaxima === 1 ? "día" : "días"} de mora` : r.peor === "warn" ? "Vence pronto" : "Al día"}</EtiquetaEstado>
                 ) : null}
-                <span className="num min-w-[110px] text-right text-[15px] font-medium">
+                <span className="num min-w-[110px] text-right text-[15px] font-bold">
                   {r.saldos.length ? r.saldos.map((s) => <span key={s.moneda} className="block">{formatoMonto(s.saldo, s.moneda)}</span>) : <span className="text-muted">$0</span>}
                 </span>
               </Link>
