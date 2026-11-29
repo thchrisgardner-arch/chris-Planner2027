@@ -14,16 +14,19 @@ export function RielItem({
   count,
   hint,
   onNavigate,
+  active: activoForzado,
 }: {
   item: NavItem;
   expanded: boolean;
+  /** Si se pasa, manda sobre la ruta (p. ej. una sección que agrupa varias páginas) */
+  active?: boolean;
   count?: number;
   /** Qué cuenta la insignia (para el lector de pantalla) */
   hint?: string;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const active = isActive(pathname, item.href, item.exact);
+  const active = activoForzado ?? isActive(pathname, item.href, item.exact);
   const Icon = item.icon;
   const label = count ? `${item.label}: ${count} ${hint ?? ""}` : item.label;
   return (

@@ -20,7 +20,7 @@ import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
 import { cuotasFiado, disponibleTope, fiadosPorCliente, filasFiado, totalesFiado, type ClienteFiado, type FilaFiado } from "@/lib/negocio/fiado";
 import type { AbonoFiado, Fiado, Mostrador } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
-import { abrirPorUrl, fechaCorta } from "../comun";
+import { EncabezadoSeccion, abrirPorUrl, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ModalAbonoFiado, ModalAnular, ModalNuevoFiado, ModalRecordarFiado, ModalTope, enlaceComprobante } from "./modales";
@@ -68,7 +68,7 @@ function FiadoCompleto() {
 
   return (
     <>
-      <PageHeader title="Fiado" subtitle="Quién te debe, cuánto y cuándo te paga. Sin cuaderno y sin perseguir a nadie.">
+      <EncabezadoSeccion title="Fiado" subtitle="Quién te debe, cuánto y cuándo te paga. Sin cuaderno y sin perseguir a nadie.">
         {edita ? (
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" onClick={() => setAbonar(true)} disabled={!filas.length}>
@@ -79,7 +79,7 @@ function FiadoCompleto() {
             </button>
           </div>
         ) : null}
-      </PageHeader>
+      </EncabezadoSeccion>
 
       <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
         <section className="card animate-in flex items-center gap-5 p-5 sm:p-6 xl:col-span-5" aria-labelledby="te-deben-fiado">

@@ -1,18 +1,17 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { ArrowLeftRight, Cloud, LogOut, Menu, PanelLeftClose, PanelLeftOpen, RefreshCw, X } from "lucide-react";
+import { ArrowLeftRight, ChevronLeft, Cloud, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw, X } from "lucide-react";
 import Link from "@/components/Enlace";
 import { Logo, LogoMark } from "@/components/layout/Logo";
 import { RielItem } from "@/components/layout/RielItem";
-import { isActive } from "@/components/layout/nav";
 import { Button } from "@/components/ui/Button";
 import { Skeleton } from "@/components/ui/misc";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { leerEspacio, olvidarEleccion } from "@/lib/espacio";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
-import { navegacionNegocio, type ItemNegocio } from "@/lib/negocio/navegacion";
+import { seccionDe, seccionesNegocio, type SeccionNegocio } from "@/lib/negocio/navegacion";
 import { cambiarRolDemo, personasDemo } from "@/lib/negocio/demo";
 import { ROL_NOMBRE, type Rol } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
@@ -58,8 +57,7 @@ export function NegocioShell({ children }: { children: React.ReactNode }) {
 function Marco({ children }: { children: React.ReactNode }) {
   const { datos, modo } = useNegocio();
   const [expandido, setExpandido] = useState(false);
-  const [cajon, setCajon] = useState(false);
-  const items = navegacionNegocio(datos?.yo, datos?.negocio.modulos_activos);
+  const secciones = seccionesNegocio(datos?.yo, datos?.negocio.modulos_activos);
 
   useEffect(() => {
     // Preferencia de este navegador
@@ -71,7 +69,6 @@ function Marco({ children }: { children: React.ReactNode }) {
       localStorage.setItem(RIEL_KEY, e ? "0" : "1");
       return !e;
     });
-  const cerrarCajon = useCallback(() => setCajon(false), []);
 
   return (
     <div className="min-h-dvh bg-bg lg:bg-canvas lg:p-4">
@@ -97,7 +94,7 @@ function Marco({ children }: { children: React.ReactNode }) {
             </button>
           </div>
           <div className={cn("flex flex-1 flex-col", !expandido && "items-center")}>
-            <ContenidoMenu items={items} expandido={expandido} />
+            <ContenidoMenu secciones={secciones} expandido={expandido} />
           </div>
         </aside>
 
@@ -114,22 +111,24 @@ function Marco({ children }: { children: React.ReactNode }) {
             <Encabezado />
           </div>
           {modo === "demo" ? <BarraDemo /> : null}
-          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-32 pt-5 sm:px-6 md:pb-12 md:pt-4 lg:px-8">{children}</main>
+          <main className="mx-auto w-full max-w-[1440px] flex-1 px-4 pb-32 pt-5 sm:px-6 md:pb-12 md:pt-4 lg:px-8">
+            <SubNav secciones={secciones} />
+            {children}
+          </main>
         </div>
       </div>
-      <Cajon abierto={cajon} onCerrar={cerrarCajon} items={items} />
-      <NavInferior items={items} onMas={() => setCajon(true)} />
+      <NavInferior secciones={secciones} />
     </div>
   );
 }
 
 function Encabezado() {
-  const { datos, negocios, elegirNegocio } = useNegocio();
+  const { datos, negocios, elegirNegocio, modo } = useNegocio();
   if (!datos) return <div className="h-[76px] bg-bg lg:rounded-t-[32px]" />;
   return (
     <div className="flex items-center gap-3 bg-bg px-6 pb-2 pt-5 lg:rounded-t-[32px] lg:px-8">
       <EtiquetaNegocio />
-      {negocios.length > 1 ? (
+      {negocios.length > 1 && modo !== "demo" ? (
         <label className="flex min-w-0 items-center gap-2">
           <span className="sr-only">Negocio abierto</span>
           <select
@@ -162,7 +161,9 @@ function nombreDe(n: string | null | undefined) {
 }
 
 /** Menú: secciones del rol + cambiar de espacio + salir */
-function ContenidoMenu({ items, expandido = true, onNavegar }: { items: ItemNegocio[]; expandido?: boolean; onNavegar?: () => void }) {
+function ContenidoMenu({ secciones, expandido = true, onNavegar }: { secciones: SeccionNegocio[]; expandido?: boolean; onNavegar?: () => void }) {
+  const pathname = usePathname();
+  const actual = seccionDe(pathname);
   const { adaptador, modo, recargar } = useNegocio();
   const { confirm, toast } = useFeedback();
   const router = useRouter();
@@ -175,8 +176,8 @@ function ContenidoMenu({ items, expandido = true, onNavegar }: { items: ItemNego
   return (
     <>
       <nav className={cn("flex flex-col gap-1.5", !expandido && "items-center")} aria-label="Secciones del negocio">
-        {items.map((item) => (
-          <RielItem key={item.href} item={item} expanded={expandido} onNavigate={onNavegar} />
+        {secciones.map((s) => (
+          <RielItem key={s.id} item={{ href: s.href, label: s.label, icon: s.icon }} active={s.id === actual} expanded={expandido} onNavigate={onNavegar} />
         ))}
       </nav>
       <div className={cn("mt-auto flex flex-col gap-1.5 pt-6", !expandido && "items-center")}>
@@ -226,73 +227,70 @@ function ContenidoMenu({ items, expandido = true, onNavegar }: { items: ItemNego
   );
 }
 
-function Cajon({ abierto, onCerrar, items }: { abierto: boolean; onCerrar: () => void; items: ItemNegocio[] }) {
+/** Celular: las mismas 5 secciones, sin menú escondido */
+function NavInferior({ secciones }: { secciones: SeccionNegocio[] }) {
   const pathname = usePathname();
-  useEffect(() => {
-    onCerrar();
-    // Cerrar al cambiar de ruta
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pathname]);
-  useEffect(() => {
-    if (!abierto) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onCerrar();
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [abierto, onCerrar]);
+  const actual = seccionDe(pathname);
   return (
-    <div className={cn("fixed inset-0 z-[70] md:hidden", abierto ? "pointer-events-auto" : "pointer-events-none")} inert={!abierto}>
-      <div aria-hidden onClick={onCerrar} className={cn("absolute inset-0 bg-black/40 transition-opacity duration-250", abierto ? "opacity-100" : "opacity-0")} />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-label="Menú del negocio"
-        className={cn(
-          "absolute inset-y-0 left-0 flex w-[min(300px,86vw)] flex-col rounded-r-[28px] bg-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 transition-transform duration-250 ease-(--ease-os)",
-          abierto ? "translate-x-0" : "-translate-x-full",
-        )}
-      >
-        <div className="mb-7 flex items-center justify-between px-1.5">
-          <Logo subtitulo="Business" />
-          <button onClick={onCerrar} aria-label="Cerrar menú" className="focus-ring grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-card text-fg hover:bg-elev">
-            <X size={20} />
-          </button>
-        </div>
-        <div className="flex flex-1 flex-col overflow-y-auto">
-          <ContenidoMenu items={items} onNavegar={onCerrar} />
-        </div>
-      </aside>
-    </div>
-  );
-}
-
-function NavInferior({ items, onMas }: { items: ItemNegocio[]; onMas: () => void }) {
-  const pathname = usePathname();
-  return (
-    <nav aria-label="Navegación rápida del negocio" className="fixed inset-x-0 bottom-0 z-40 flex items-center gap-2.5 px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 md:hidden">
-      <div className="flex h-[60px] min-w-0 flex-1 items-center justify-between rounded-full border border-line bg-card/95 p-1.5 backdrop-blur-md">
-        {items.slice(0, 4).map((item) => {
-          const activo = isActive(pathname, item.href, item.exact);
-          const Icono = item.icon;
+    <nav aria-label="Secciones del negocio" className="fixed inset-x-0 bottom-0 z-40 flex items-center px-4 pb-[max(14px,env(safe-area-inset-bottom))] pt-3 md:hidden">
+      <div className="flex h-[60px] min-w-0 flex-1 items-center justify-between gap-1 rounded-full border border-line bg-card/95 p-1.5 backdrop-blur-md">
+        {secciones.map((s) => {
+          const activo = s.id === actual;
+          const Icono = s.icon;
           return (
             <Link
-              key={item.href}
-              href={item.href}
+              key={s.id}
+              href={s.href}
               aria-current={activo ? "page" : undefined}
-              aria-label={item.label}
+              aria-label={s.label}
               className={cn(
-                "flex h-12 shrink-0 items-center justify-center gap-1.5 rounded-full transition-all duration-250 ease-(--ease-os)",
-                activo ? "bg-elev px-2.5 text-fg" : "w-[38px] text-fg",
+                "flex h-12 min-w-0 items-center justify-center gap-1.5 rounded-full transition-all duration-250 ease-(--ease-os)",
+                activo ? "bg-fg px-3 text-on-fg" : "w-11 shrink-0 text-fg",
               )}
             >
-              <Icono size={22} />
-              {activo ? <span className="text-[13px] font-medium">{item.short ?? item.label}</span> : null}
+              <Icono size={21} className="shrink-0" />
+              {activo ? <span className="whitespace-nowrap text-[13px] font-medium">{s.label}</span> : null}
             </Link>
           );
         })}
-        <button onClick={onMas} aria-label="Más opciones" className="grid h-12 w-[38px] shrink-0 cursor-pointer place-items-center rounded-full text-fg">
-          <Menu size={22} />
-        </button>
       </div>
+    </nav>
+  );
+}
+
+/** Pastillas con las páginas de la sección (Vender, Mi plata) o «‹ Más» dentro de una página de Más */
+function SubNav({ secciones }: { secciones: SeccionNegocio[] }) {
+  const pathname = usePathname();
+  const actual = seccionDe(pathname);
+  const s = secciones.find((x) => x.id === actual);
+  if (!s || s.id === "inicio") return null;
+  if (s.id === "mas") {
+    if (pathname === "/negocio/mas") return null;
+    return (
+      <Link href="/negocio/mas" className="focus-ring -ml-1 mb-3 inline-flex h-9 items-center gap-1 rounded-full pl-1 pr-3 text-[14px] font-medium hover:bg-card">
+        <ChevronLeft size={18} /> Más
+      </Link>
+    );
+  }
+  if (s.items.length < 2) return null;
+  return (
+    <nav aria-label={`Páginas de ${s.label}`} className="-mx-4 mb-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <ul className="flex w-max gap-1.5 rounded-full bg-card p-1.5">
+        {s.items.map((i) => {
+          const activa = pathname === i.href || pathname.startsWith(i.href + "/");
+          return (
+            <li key={i.href}>
+              <Link
+                href={i.href}
+                aria-current={activa ? "page" : undefined}
+                className={cn("focus-ring inline-flex h-9 items-center whitespace-nowrap rounded-full px-4 text-[13.5px] transition-colors", activa ? "bg-fg font-medium text-on-fg" : "text-fg hover:bg-elev")}
+              >
+                {i.label}
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
     </nav>
   );
 }

@@ -1,6 +1,8 @@
 "use client";
 
+import { createContext, useContext } from "react";
 import Link from "@/components/Enlace";
+import { PageHeader } from "@/components/layout/PageHeader";
 import { puede, type Accion } from "@/lib/negocio/permisos";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 
@@ -42,4 +44,18 @@ export function abrirPorUrl(param: string): boolean {
   u.searchParams.delete(param);
   window.history.replaceState(null, "", u.pathname + u.search);
   return true;
+}
+
+/** Dentro de «Me deben», Cobros y Fiado se muestran sin su título (la página ya lo tiene) */
+export const EmbebidoCtx = createContext(false);
+
+/** Título de una pantalla; embebida, solo deja sus botones */
+export function EncabezadoSeccion({ title, subtitle, children }: { title: string; subtitle?: string; children?: React.ReactNode }) {
+  const embebido = useContext(EmbebidoCtx);
+  if (embebido) return children ? <div className="mb-3 flex flex-wrap justify-end gap-2">{children}</div> : null;
+  return (
+    <PageHeader title={title} subtitle={subtitle}>
+      {children}
+    </PageHeader>
+  );
 }

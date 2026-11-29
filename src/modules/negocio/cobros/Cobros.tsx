@@ -1,9 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MessageCircle, Plus, X } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
-import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/misc";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
@@ -28,7 +27,7 @@ import { puede } from "@/lib/negocio/permisos";
 import { filasFiado, type FilaFiado } from "@/lib/negocio/fiado";
 import type { DatosNegocio } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
-import { SoloPara, fechaCorta } from "../comun";
+import { EncabezadoSeccion, SoloPara, abrirPorUrl, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { FilaCobro, ModalCobrar, ModalCobro, hoyNegocio } from "./piezas";
 
@@ -45,6 +44,11 @@ export function Cobros() {
 function Contenido() {
   const { datos } = useNegocio();
   const [nuevo, setNuevo] = useState(false);
+  useEffect(() => {
+    // Desde «Me deben» (?nuevo=1): abre el formulario al llegar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (abrirPorUrl("nuevo")) setNuevo(true);
+  }, []);
   const [filtro, setFiltro] = useState<Filtro>("abiertos");
   const hoy = hoyNegocio();
   const cartera = datos?.cartera;
@@ -70,13 +74,13 @@ function Contenido() {
 
   return (
     <>
-      <PageHeader title="Cobros" subtitle="Lo que te deben, del más urgente al menos urgente.">
+      <EncabezadoSeccion title="Cobros" subtitle="Lo que te deben, del más urgente al menos urgente.">
         {edita ? (
           <button type="button" onClick={() => setNuevo(true)} className={claseBotonCobalto} style={estiloBotonCobalto}>
             <Plus size={18} /> Nuevo cobro
           </button>
         ) : null}
-      </PageHeader>
+      </EncabezadoSeccion>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
         <ResumenCartera filas={filas} fiados={fiadosDeCartera(datos)} className="xl:col-span-7" />
