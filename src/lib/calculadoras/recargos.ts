@@ -27,14 +27,15 @@ export type TipoHora =
   | "extra_dominical_diurna"
   | "extra_dominical_nocturna";
 
+/** Nombres cortos a propósito: caben completos en un celular */
 export const TIPOS_HORA: { id: TipoHora; nombre: string; dentroJornada: boolean }[] = [
-  { id: "dominical", nombre: "Domingo o festivo, de día (dentro de la jornada)", dentroJornada: true },
-  { id: "dominical_nocturna", nombre: "Domingo o festivo, de noche (dentro de la jornada)", dentroJornada: true },
-  { id: "nocturna", nombre: "De noche, entre semana (dentro de la jornada)", dentroJornada: true },
-  { id: "extra_diurna", nombre: "Hora extra de día", dentroJornada: false },
-  { id: "extra_nocturna", nombre: "Hora extra de noche", dentroJornada: false },
-  { id: "extra_dominical_diurna", nombre: "Hora extra en domingo o festivo, de día", dentroJornada: false },
-  { id: "extra_dominical_nocturna", nombre: "Hora extra en domingo o festivo, de noche", dentroJornada: false },
+  { id: "dominical", nombre: "Domingo o festivo, de día", dentroJornada: true },
+  { id: "dominical_nocturna", nombre: "Domingo o festivo, de noche", dentroJornada: true },
+  { id: "nocturna", nombre: "De noche, entre semana", dentroJornada: true },
+  { id: "extra_diurna", nombre: "Extra de día", dentroJornada: false },
+  { id: "extra_nocturna", nombre: "Extra de noche", dentroJornada: false },
+  { id: "extra_dominical_diurna", nombre: "Extra en domingo, de día", dentroJornada: false },
+  { id: "extra_dominical_nocturna", nombre: "Extra en domingo, de noche", dentroJornada: false },
 ];
 
 /** Cuántas veces el valor de la hora se paga ADEMÁS del salario, por tipo de hora */

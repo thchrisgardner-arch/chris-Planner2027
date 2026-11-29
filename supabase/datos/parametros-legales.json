@@ -649,7 +649,7 @@
     {
       "clave": "nequi",
       "medio": "nequi",
-      "nombre": "Nequi o Daviplata (transferencia, QR o llave)",
+      "nombre": "Nequi o Daviplata",
       "pct": 0,
       "fijo": 0,
       "iva_sobre_comision": false,
@@ -660,7 +660,7 @@
     {
       "clave": "breb",
       "medio": "breb",
-      "nombre": "Bre-B (llaves)",
+      "nombre": "Bre-B",
       "pct": 0,
       "fijo": 0,
       "iva_sobre_comision": false,
@@ -671,7 +671,7 @@
     {
       "clave": "datafono_wompi",
       "medio": "tarjeta",
-      "nombre": "Tarjeta con Wompi o Nequi Negocios",
+      "nombre": "Tarjeta con Wompi o Nequi",
       "pct": 1.99,
       "fijo": 0,
       "iva_sobre_comision": true,
@@ -682,7 +682,7 @@
     {
       "clave": "datafono_bold",
       "medio": "tarjeta",
-      "nombre": "Datáfono Bold (Visa o Mastercard)",
+      "nombre": "Datáfono Bold",
       "pct": 2.69,
       "fijo": 300,
       "iva_sobre_comision": true,
@@ -715,7 +715,7 @@
     {
       "clave": "link_bold",
       "medio": "link_pago",
-      "nombre": "Link de pago Bold (Visa o Mastercard)",
+      "nombre": "Link de pago Bold",
       "pct": 2.99,
       "fijo": 900,
       "iva_sobre_comision": true,
@@ -726,7 +726,7 @@
     {
       "clave": "link_mercadopago",
       "medio": "link_pago",
-      "nombre": "Link de pago Mercado Pago (dinero al instante)",
+      "nombre": "Link de Mercado Pago",
       "pct": 3.29,
       "fijo": 800,
       "iva_sobre_comision": true,

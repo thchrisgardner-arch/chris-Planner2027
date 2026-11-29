@@ -33,7 +33,7 @@ Los datos guardados en modo local no se migran solos: expórtalos desde Configur
 
 Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase, pero en un esquema aparte (`negocio`), con reglas de acceso por rol. Plan completo: [docs/negocio/PLAN-ARQUITECTURA.md](docs/negocio/PLAN-ARQUITECTURA.md).
 
-1. En **SQL Editor**, ejecutar en orden `supabase/migrations/1001_negocio_base.sql`, `1002_negocio_cobros.sql`, `1003_negocio_caja.sql`, `1004_negocio_modulos.sql` y `1005_referencia_valores.sql` (se pueden ejecutar más de una vez; 1002 crea el bucket privado `negocio` para el QR de cobro; 1004 crea el esquema global `referencia` con los parámetros legales y 1005 carga sus valores).
+1. En **SQL Editor**, ejecutar en orden `supabase/migrations/1001_negocio_base.sql`, `1002_negocio_cobros.sql`, `1003_negocio_caja.sql`, `1004_negocio_modulos.sql`, `1005_referencia_valores.sql` y `1006_negocio_herramientas.sql` (se pueden ejecutar más de una vez; 1002 crea el bucket privado `negocio` para el QR de cobro; 1004 crea el esquema global `referencia` con los parámetros legales, 1005 carga sus valores y las tarifas de referencia de los medios de pago, y 1006 guarda las tarifas que cada negocio corrige y sus cálculos guardados).
 2. **Exponer el esquema a la API** (sin esto la app no ve el negocio):
    **Project Settings → API → Data API → Exposed schemas** → agregar `negocio` y `referencia` → **Save**.
 3. En **Authentication → Providers**, dejar activo **Email** (enlace mágico) y, si se quiere, **Google**.
@@ -42,6 +42,7 @@ Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase,
 6. **Parámetros legales** (salario mínimo, UVT, recargos y usura): la fuente única es `supabase/datos/parametros-legales.json`. Si cambias un valor, corre `npm run datos:parametros` para regenerar la migración 1005. Para editarlos desde la app (`/negocio/admin/parametros`) hace falta ser admin de plataforma; el primero se agrega a mano en el SQL Editor:
    `insert into referencia.admins_plataforma (user_id) values ('<id del usuario en Authentication>');`
    Cada diciembre hay que cargar los valores del año siguiente, y la tasa de usura cada mes.
+7. **Caja de herramientas** (`/negocio/herramientas`): las funciones de cálculo son puras y viven en `src/lib/calculadoras/`. Las calculadoras de precio, margen, punto de equilibrio, seguridad social e IVA/facturación (`src/components/calculadoras/`) no dependen de ningún espacio, así que se pueden llevar a la web; una regla de ESLint lo vigila.
 
 Las claves van solo en `.env.local` y en las variables del entorno de despliegue, nunca en el código ni en commits. Invitaciones por correo: preparadas pero apagadas hasta tener dominio propio (`NEXT_PUBLIC_NEGOCIO_INVITACION_CORREO=1` para activarlas); hoy se comparten por enlace o WhatsApp.
 

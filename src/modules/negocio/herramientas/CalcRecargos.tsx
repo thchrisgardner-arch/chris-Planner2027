@@ -64,6 +64,7 @@ export function CalcRecargos({ P, fecha, onFecha, pie }: { P: Parametros; fecha:
           <div className="flex items-end gap-2">
             <div className="min-w-0 flex-1">
               <CampoSelect etiqueta={`Turno ${i + 1}`} valor={l.tipo} onCambio={(tipo) => cambiar(l.id, { tipo })} opciones={TIPOS_HORA.map((t) => ({ valor: t.id, nombre: t.nombre }))} />
+              <p className="mt-1.5 text-[12px] text-dim">{TIPOS_HORA.find((t) => t.id === l.tipo)!.dentroJornada ? "Dentro de la jornada: solo se suma el recargo." : "Hora extra: se paga completa, con su recargo."}</p>
             </div>
             {lineas.length > 1 ? (
               <Button size="icon-sm" variant="ghost" aria-label={`Quitar el turno ${i + 1}`} onClick={() => setLineas((ls) => ls.filter((x) => x.id !== l.id))}>
@@ -74,7 +75,7 @@ export function CalcRecargos({ P, fecha, onFecha, pie }: { P: Parametros; fecha:
           <div className="grid grid-cols-3 gap-3">
             <CampoNumero etiqueta="Personas" valor={l.personas} onCambio={(personas) => cambiar(l.id, { personas })} decimales={false} />
             <CampoNumero etiqueta="Días" valor={l.dias} onCambio={(dias) => cambiar(l.id, { dias })} decimales={false} />
-            <CampoNumero etiqueta="Horas por día" valor={l.horasPorDia} onCambio={(horasPorDia) => cambiar(l.id, { horasPorDia })} />
+            <CampoNumero etiqueta="Horas al día" valor={l.horasPorDia} onCambio={(horasPorDia) => cambiar(l.id, { horasPorDia })} />
           </div>
         </fieldset>
       ))}
