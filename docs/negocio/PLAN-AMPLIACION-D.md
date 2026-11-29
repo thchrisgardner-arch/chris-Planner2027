@@ -1,6 +1,6 @@
 # Poku Poku Business · Anexo D: el menú de Mercado Pago llevado a Mi negocio (Fase D0)
 
-> **Borrador para tu aprobación (29 nov 2026).** Es solo documento: no hay código ni migraciones todavía.
+> **Aprobado el 29 nov 2026** con las propuestas de E1–E5 tal como están (§0). Siguiente: D1, cuando se termine la parada para probar con negocios reales (o antes, si se pide).
 > Amplía `PLAN-ARQUITECTURA.md` (N1–N7) y `PLAN-AMPLIACION-C.md` (C1–C6). Todo lo que no se dice aquí sigue igual: esquema `negocio`, patrones RLS A–I, paleta Cobalto solo bajo `[data-espacio="negocio"]` y Personal separado.
 > **Base:** `main` en `02a6c13`. Rama de este anexo: `negocio/d0-plan`.
 
