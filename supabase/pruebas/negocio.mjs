@@ -58,6 +58,9 @@ check("1002 se ejecuta dos veces sin errores", true);
 await correr("1003_negocio_caja.sql");
 await correr("1003_negocio_caja.sql");
 check("1003 se ejecuta dos veces sin errores", true);
+await correr("1004_negocio_modulos.sql");
+await correr("1004_negocio_modulos.sql");
+check("1004 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -281,9 +284,68 @@ await falla("el miembro no cambia el saldo", `insert into negocio.caja (negocio_
 await como("authenticated", U.duena, "ana@estudio.co");
 await db.query(`update negocio.config_impuestos set porcentaje_apartar = 0 where negocio_id = $1`, [N]);
 
+// ── C1: tipo de negocio, módulos y «Puede registrar ventas» ──
+await como("authenticated", U.duena, "ana@estudio.co");
+const negC1 = (await db.query(`select tipo_venta, modulos_activos from negocio.negocios where id = $1`, [N])).rows[0];
+check("sin decir qué vende, el negocio queda como servicios", negC1.tipo_venta === "servicios");
+check("servicios: módulo de servicios encendido, caja del día e inventario apagados", negC1.modulos_activos.servicios === true && negC1.modulos_activos.caja_dia === false && negC1.modulos_activos.inventario === false && negC1.modulos_activos.herramientas === true);
+const misC1 = (await db.query(`select * from negocio.mis_negocios()`)).rows[0];
+check("mis_negocios trae el tipo y los módulos", misC1.tipo_venta === "servicios" && misC1.modulos_activos.fiado === true);
+await falla("no se acepta un módulo desconocido", `update negocio.negocios set modulos_activos = modulos_activos || '{"nomina": true}' where id = '${N}'`);
+await falla("un módulo solo puede estar encendido o apagado", `update negocio.negocios set modulos_activos = modulos_activos || '{"fiado": "si"}' where id = '${N}'`);
+await falla("no se acepta un tipo de venta inventado", `update negocio.negocios set tipo_venta = 'todo' where id = '${N}'`);
+await como("authenticated", U.admin, "leo@estudio.co");
+const adminMod = await db.query(`update negocio.negocios set tipo_venta = 'ambos', modulos_activos = negocio.modulos_por_tipo('ambos') where id = $1`, [N]);
+check("el admin cambia «¿Qué vendes?» y los módulos", adminMod.affectedRows === 1);
+const sofi = mid("miembro");
+await db.query(`update negocio.miembros set puede_vender = true where id = $1`, [sofi]);
+check("el admin activa «Puede registrar ventas» a la miembro", (await db.query(`select puede_vender from negocio.miembros where id = $1`, [sofi])).rows[0].puede_vender === true);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+const miembroMod = await db.query(`update negocio.negocios set tipo_venta = 'productos' where id = $1`, [N]);
+check("la miembro no cambia el tipo de negocio", miembroMod.affectedRows === 0);
+check("con el permiso, la miembro puede registrar ventas", (await db.query(`select negocio.puede_vender($1) as p`, [N])).rows[0].p === true);
+await falla("la miembro no se quita ni se pone el permiso sola", `update negocio.miembros set puede_vender = false where id = '${sofi}'`);
+await como("authenticated", U.admin, "leo@estudio.co");
+await db.query(`update negocio.miembros set puede_vender = false where id = $1`, [sofi]);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+check("sin el permiso, la miembro no puede registrar ventas", (await db.query(`select negocio.puede_vender($1) as p`, [N])).rows[0].p === false);
+await como("authenticated", U.contador, "conta@firma.co");
+check("el contador no registra ventas", (await db.query(`select negocio.puede_vender($1) as p`, [N])).rows[0].p === false);
+await como("authenticated", U.admin, "leo@estudio.co");
+check("el admin siempre puede registrar ventas", (await db.query(`select negocio.puede_vender($1) as p`, [N])).rows[0].p === true);
+check("negocio.hoy() da la fecha de Colombia", !!(await db.query(`select negocio.hoy() as h`)).rows[0].h);
+await como("authenticated", U.duena, "ana@estudio.co");
+await db.query(`update negocio.negocios set tipo_venta = 'servicios', modulos_activos = negocio.modulos_por_tipo('servicios') where id = $1`, [N]);
+
+// ── C1: parámetros legales (esquema referencia) ──
+const PARAM = `insert into referencia.parametros_legales (clave, vigente_desde, vigente_hasta, valor, unidad, descripcion, fuente_nombre)`;
+await como("anon", null);
+check("sin sesión se pueden leer los parámetros legales", Array.isArray((await db.query(`select * from referencia.parametros_legales`)).rows));
+await falla("sin sesión no se escriben parámetros", `${PARAM} values ('smlmv', '2030-01-01', null, 1, 'cop', 'x', 'x')`);
+await como("authenticated", U.duena, "ana@estudio.co");
+await falla("una dueña cualquiera no escribe parámetros legales", `${PARAM} values ('smlmv', '2030-01-01', null, 1, 'cop', 'x', 'x')`);
+check("una dueña cualquiera no es admin de plataforma", (await db.query(`select referencia.es_admin_plataforma() as a`)).rows[0].a === false);
+await db.exec(`reset role; insert into referencia.admins_plataforma (user_id) values ('${U.otra}') on conflict do nothing;`);
+await como("authenticated", U.otra, "otra@x.co");
+check("el admin de plataforma se reconoce", (await db.query(`select referencia.es_admin_plataforma() as a`)).rows[0].a === true);
+await db.query(`${PARAM} values ('prueba_valor', '2030-01-01', '2030-06-30', 100, 'pct', 'Prueba', 'Fuente de prueba')`);
+await db.query(`${PARAM} values ('prueba_valor', '2030-07-01', null, 200, 'pct', 'Prueba', 'Fuente de prueba')`);
+check("el admin de plataforma carga valores con vigencia", (await n(`select count(*)::int n from referencia.parametros_legales where clave = 'prueba_valor'`)) === 2);
+await falla("dos vigencias de la misma clave no se cruzan", `${PARAM} values ('prueba_valor', '2030-05-01', '2030-08-01', 150, 'pct', 'Prueba', 'Fuente')`);
+await falla("la fuente es obligatoria", `${PARAM} values ('prueba_otro', '2030-01-01', null, 1, 'pct', 'Prueba', '')`);
+await como("anon", null);
+check("el valor vigente sale por fecha (antes del cambio)", Number((await db.query(`select referencia.parametro('prueba_valor', '2030-06-30') as v`)).rows[0].v) === 100);
+check("el valor vigente sale por fecha (después del cambio)", Number((await db.query(`select referencia.parametro('prueba_valor', '2030-07-01') as v`)).rows[0].v) === 200);
+await falla("si falta el valor vigente, el cálculo no sigue", `select referencia.parametro('prueba_valor', '2029-12-31')`);
+await falla("sin sesión no se ve quién es admin de plataforma", `select * from referencia.admins_plataforma`);
+await db.exec(`reset role; delete from referencia.parametros_legales where clave = 'prueba_valor';`);
+
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
 const N2 = (await db.query(`select negocio.crear_negocio('Otro Taller', 'tecnico', '2026-11-v1') as id`)).rows[0].id;
+const NT = (await db.query(`select negocio.crear_negocio('Tienda Doña Rosa', 'tienda', '2026-11-v1', 'productos') as id`)).rows[0].id;
+const mt = (await db.query(`select modulos_activos m from negocio.negocios where id = $1`, [NT])).rows[0].m;
+check("productos: caja del día e inventario encendidos, servicios apagado", mt.caja_dia === true && mt.inventario === true && mt.servicios === false);
 const C3 = (await db.query(`insert into negocio.clientes (negocio_id, nombre) values ($1, 'Cliente propio') returning id`, [N2])).rows[0].id;
 for (const t of ["negocios", "clientes", "cobros", "movimientos_negocio", "proyectos_negocio", "tareas_negocio", "registros_horas"]) {
   const otros = await n(`select count(*)::int n from negocio.${t} where ${t === "negocios" ? "id" : "negocio_id"} = '${N}'`);
