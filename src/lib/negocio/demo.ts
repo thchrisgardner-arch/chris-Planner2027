@@ -6,7 +6,7 @@
 import { addDays, todayISO } from "@/utils/dates";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
-import type { DatosNegocio, Invitacion, Miembro, Negocio, Rol, RolInvitable } from "./tipos";
+import type { Cartera, Cliente, Cobro, DatosNegocio, Invitacion, Miembro, Negocio, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -29,23 +29,57 @@ export function cambiarRolDemo(rol: Rol) {
   window.sessionStorage.setItem(CLAVE_ROL, rol);
 }
 
-/** Clientes y cobros del demo (los usan N2 y N3): un cobro en cada estado del semáforo */
-export function datosEjemplo(hoy = todayISO()) {
+/** Cartera del demo: cinco clientes y un cobro en cada estado del semáforo */
+function carteraEjemplo(hoy: string): Cartera {
+  const creado = `${addDays(hoy, -60)}T15:00:00.000Z`;
+  const cliente = (id: string, nombre: string, whatsapp: string, extra: Partial<Cliente> = {}): Cliente => ({
+    id,
+    negocio_id: DEMO_NEGOCIO_ID,
+    nombre,
+    whatsapp,
+    correo: null,
+    tipo_documento: null,
+    documento: null,
+    notas: null,
+    created_at: creado,
+    ...extra,
+  });
+  const cobro = (id: string, cliente_id: string, concepto: string, monto: number, dias: number, moneda = "COP"): Cobro => ({
+    id,
+    negocio_id: DEMO_NEGOCIO_ID,
+    cliente_id,
+    concepto,
+    moneda,
+    monto,
+    vence_en: addDays(hoy, dias),
+    estado: "pendiente",
+    created_at: creado,
+  });
   return {
     clientes: [
-      { id: "c1", nombre: "Café La Loma", whatsapp: "+573001112233" },
-      { id: "c2", nombre: "Ferretería Norte", whatsapp: "+573002223344" },
-      { id: "c3", nombre: "Clínica Sonrisa", whatsapp: "+573003334455" },
-      { id: "c4", nombre: "Tienda Mora", whatsapp: "+573004445566" },
-      { id: "c5", nombre: "Studio US", whatsapp: "+13055550123" },
+      cliente("c1", "Café La Loma", "+573001112233", { correo: "hola@cafelaloma.co", tipo_documento: "nit", documento: "901234567-1" }),
+      cliente("c2", "Ferretería Norte", "+573002223344"),
+      cliente("c3", "Clínica Sonrisa", "+573003334455", { notas: "Pagan los viernes." }),
+      cliente("c4", "Tienda Mora", "+573004445566"),
+      cliente("c5", "Studio US", "+13055550123", { correo: "billing@studious.com" }),
     ],
     cobros: [
-      { id: "k1", cliente_id: "c1", concepto: "Plan mensual de redes", moneda: "COP", monto: 85_000_000, vence_en: addDays(hoy, 20) },
-      { id: "k2", cliente_id: "c2", concepto: "Catálogo impreso", moneda: "COP", monto: 120_000_000, vence_en: addDays(hoy, 4) },
-      { id: "k3", cliente_id: "c3", concepto: "Rediseño de marca", moneda: "COP", monto: 240_000_000, vence_en: addDays(hoy, -12) },
-      { id: "k4", cliente_id: "c4", concepto: "Tienda en línea", moneda: "COP", monto: 310_000_000, vence_en: addDays(hoy, -45) },
-      { id: "k5", cliente_id: "c5", concepto: "Landing page", moneda: "USD", monto: 90_000, vence_en: addDays(hoy, 10) },
+      { ...cobro("k1", "c1", "el plan mensual de redes", 85_000_000, 20) },
+      cobro("k2", "c2", "el catálogo impreso", 120_000_000, 4),
+      cobro("k3", "c3", "el rediseño de marca", 240_000_000, -12),
+      { ...cobro("k4", "c4", "la tienda en línea", 310_000_000, -45), estado: "abonado" },
+      cobro("k5", "c5", "la landing page", 90_000, 10, "USD"),
+      { ...cobro("k6", "c1", "las fotos del menú", 45_000_000, -30), estado: "pagado" },
     ],
+    pagos: [
+      { id: "p1", cobro_id: "k4", monto: 100_000_000, moneda: "COP", fecha: addDays(hoy, -20), created_at: creado },
+      { id: "p2", cobro_id: "k6", monto: 45_000_000, moneda: "COP", fecha: addDays(hoy, -28), created_at: creado },
+    ],
+    recordatorios: [
+      // Ya se le escribió a Tienda Mora con el tono «recordatorio»: ahora toca el firme
+      { id: "r1", cobro_id: "k4", tono: "recordatorio", programado_para: addDays(hoy, -42), mensaje: "", estado: "enviado", enviado_en: `${addDays(hoy, -42)}T15:00:00.000Z` },
+    ],
+    qrUrl: null,
   };
 }
 
@@ -58,6 +92,7 @@ function estadoInicial() {
     tipo: "estudio",
     moneda_base: "COP",
     llave_breb: "@estudioejemplo",
+    qr_cobro_path: null,
     dueno_id: "demo-ana",
     ocultar_sueldo_admins: true,
     tratamiento_aceptado_en: ahora,
@@ -86,7 +121,7 @@ function estadoInicial() {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy), borrado: false };
 }
 
 let estado = estadoInicial();
@@ -130,6 +165,13 @@ export const adaptadorDemo: AdaptadorNegocio = {
       // Como la RLS: el contador no ve el equipo; las invitaciones solo las ven dueño y admin
       miembros: r === "contador" ? [{ ...yo() }] : estado.miembros.filter((m) => m.activo).map((m) => ({ ...m })),
       invitaciones: puede(r, "gestionar_equipo") ? estado.invitaciones.map((i) => ({ ...i })) : [],
+      // Como la RLS: la cartera solo para quien ve dinero; los recordatorios, solo dueño y admin
+      cartera: puede(r, "ver_dinero")
+        ? {
+            ...structuredClone(estado.cartera),
+            recordatorios: puede(r, "editar_dinero") ? structuredClone(estado.cartera.recordatorios) : [],
+          }
+        : null,
     };
   },
 
@@ -212,7 +254,93 @@ export const adaptadorDemo: AdaptadorNegocio = {
   async cerrarSesion() {
     /* en el demo no hay sesión */
   },
+
+  /* ── N2 ── (mismas reglas que la base: escriben dueño y administradores) */
+  async crearCliente(_id, datos) {
+    exigir("editar_dinero");
+    const id = `c-${++secuencia}`;
+    estado.cartera.clientes.push({ ...datos, id, negocio_id: DEMO_NEGOCIO_ID, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async actualizarCliente(clienteId, datos) {
+    exigir("editar_dinero");
+    estado.cartera.clientes = estado.cartera.clientes.map((c) => (c.id === clienteId ? { ...c, ...datos } : c));
+  },
+
+  async borrarCliente(clienteId) {
+    exigir("editar_dinero");
+    estado.cartera.clientes = estado.cartera.clientes.filter((c) => c.id !== clienteId);
+    estado.cartera.cobros = estado.cartera.cobros.map((k) => (k.cliente_id === clienteId ? { ...k, cliente_id: null } : k));
+  },
+
+  async crearCobro(_id, datos) {
+    exigir("editar_dinero");
+    const id = `k-${++secuencia}`;
+    estado.cartera.cobros.push({ ...datos, id, negocio_id: DEMO_NEGOCIO_ID, estado: "pendiente", created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async actualizarCobro(cobroId, datos) {
+    exigir("editar_dinero");
+    estado.cartera.cobros = estado.cartera.cobros.map((k) => (k.id === cobroId ? { ...k, ...datos } : k));
+    recalcular(cobroId);
+  },
+
+  async borrarCobro(cobroId) {
+    exigir("editar_dinero");
+    estado.cartera.cobros = estado.cartera.cobros.filter((k) => k.id !== cobroId);
+  },
+
+  async registrarPago(cobroId, monto, fecha) {
+    exigir("editar_dinero");
+    const k = estado.cartera.cobros.find((x) => x.id === cobroId);
+    if (!k) throw new ErrorNegocio("El cobro no existe.");
+    if (k.estado === "anulado") throw new ErrorNegocio("El cobro está anulado.");
+    const pagado = estado.cartera.pagos.filter((p) => p.cobro_id === cobroId).reduce((s, p) => s + p.monto, 0);
+    if (monto <= 0) throw new ErrorNegocio("El pago debe ser mayor a cero.");
+    if (monto > k.monto - pagado) throw new ErrorNegocio("El pago es mayor a lo que falta por cobrar.");
+    estado.cartera.pagos.push({ id: `p-${++secuencia}`, cobro_id: cobroId, monto, moneda: k.moneda, fecha: fecha ?? todayISO(), created_at: new Date().toISOString() });
+    recalcular(cobroId);
+  },
+
+  async deshacerPago(pagoId) {
+    exigir("editar_dinero");
+    const p = estado.cartera.pagos.find((x) => x.id === pagoId);
+    estado.cartera.pagos = estado.cartera.pagos.filter((x) => x.id !== pagoId);
+    if (p) recalcular(p.cobro_id);
+  },
+
+  async marcarRecordatorio(_id, cobroId, tono, mensaje, est, fecha) {
+    exigir("editar_dinero");
+    estado.cartera.recordatorios.push({ id: `r-${++secuencia}`, cobro_id: cobroId, tono, mensaje, estado: est, programado_para: fecha, enviado_en: est === "enviado" ? new Date().toISOString() : null });
+  },
+
+  async subirQr(_id, archivo) {
+    exigir("editar_negocio");
+    estado.cartera.qrUrl = await new Promise<string>((ok, mal) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result));
+      r.onerror = () => mal(new ErrorNegocio("No se pudo leer la imagen."));
+      r.readAsDataURL(archivo);
+    });
+    estado.negocio.qr_cobro_path = "demo/qr";
+  },
+
+  async quitarQr() {
+    exigir("editar_negocio");
+    estado.cartera.qrUrl = null;
+    estado.negocio.qr_cobro_path = null;
+  },
 };
+
+/** Como el servidor: el estado del cobro sale de sus pagos (salvo «anulado») */
+function recalcular(cobroId: string) {
+  const k = estado.cartera.cobros.find((x) => x.id === cobroId);
+  if (!k || k.estado === "anulado") return;
+  const pagado = estado.cartera.pagos.filter((p) => p.cobro_id === cobroId).reduce((s, p) => s + p.monto, 0);
+  k.estado = pagado >= k.monto ? "pagado" : pagado > 0 ? "abonado" : "pendiente";
+}
 
 /** Solo para pruebas: vuelve al estado inicial */
 export function reiniciarDemo() {

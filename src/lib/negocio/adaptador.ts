@@ -5,7 +5,11 @@
  * Nunca lee ni escribe los almacenes de Personal (lifeos:*).
  */
 import type {
+  Cobro,
   DatosNegocio,
+  NuevoCliente,
+  NuevoCobro,
+  TonoRecordatorio,
   Negocio,
   OpcionesInvitacion,
   ResumenNegocio,
@@ -35,6 +39,21 @@ export interface AdaptadorNegocio {
   quitarMiembro(miembroId: string): Promise<void>;
   cambiarMiNombre(miembroId: string, nombre: string): Promise<void>;
   cerrarSesion(): Promise<void>;
+
+  /* ── N2 · Clientes y cobros (RLS: escriben dueño y administradores) ── */
+  crearCliente(negocioId: string, datos: NuevoCliente): Promise<string>;
+  actualizarCliente(clienteId: string, datos: Partial<NuevoCliente>): Promise<void>;
+  borrarCliente(clienteId: string): Promise<void>;
+  crearCobro(negocioId: string, datos: NuevoCobro): Promise<string>;
+  actualizarCobro(cobroId: string, datos: Partial<NuevoCobro> & { estado?: Extract<Cobro["estado"], "anulado" | "pendiente"> }): Promise<void>;
+  borrarCobro(cobroId: string): Promise<void>;
+  /** Pago total o abono: crea el pago y su ingreso; el estado lo recalcula el servidor */
+  registrarPago(cobroId: string, monto: number, fecha?: string): Promise<void>;
+  deshacerPago(pagoId: string): Promise<void>;
+  /** La persona abrió WhatsApp con el recordatorio (enviado) o lo descartó */
+  marcarRecordatorio(negocioId: string, cobroId: string, tono: TonoRecordatorio, mensaje: string, estado: "enviado" | "descartado", fecha: string): Promise<void>;
+  subirQr(negocioId: string, archivo: Blob): Promise<void>;
+  quitarQr(negocioId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

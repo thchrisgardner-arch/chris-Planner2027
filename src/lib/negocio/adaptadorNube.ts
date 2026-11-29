@@ -4,7 +4,37 @@
  */
 import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
-import type { DatosNegocio, Invitacion, Miembro, Negocio, ResumenNegocio, VistaInvitacion } from "./tipos";
+import { puede } from "./permisos";
+import type { Cartera, Cliente, Cobro, DatosNegocio, Invitacion, Miembro, Negocio, PagoCobro, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+
+const BUCKET = "negocio";
+const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
+
+/** Clientes, cobros, pagos y recordatorios (la RLS solo los entrega a quien ve dinero) */
+async function cargarCartera(negocio: Negocio): Promise<Cartera> {
+  const s = await db();
+  const id = negocio.id;
+  const [clientes, cobros, pagos, recordatorios] = await Promise.all([
+    s.from("clientes").select("id, negocio_id, nombre, whatsapp, correo, tipo_documento, documento, notas, created_at").eq("negocio_id", id).is("deleted_at", null).order("nombre"),
+    s.from("cobros").select("id, negocio_id, cliente_id, concepto, moneda, monto, vence_en, estado, created_at").eq("negocio_id", id).is("deleted_at", null).order("vence_en"),
+    s.from("pagos_cobro").select("id, cobro_id, monto, moneda, fecha, created_at").eq("negocio_id", id).is("deleted_at", null).order("fecha"),
+    s.from("recordatorios_cobro").select("id, cobro_id, tono, programado_para, mensaje, estado, enviado_en").eq("negocio_id", id).is("deleted_at", null),
+  ]);
+  let qrUrl: string | null = null;
+  if (negocio.qr_cobro_path) {
+    const { data } = await (await getSupabase()).storage.from(BUCKET).createSignedUrl(negocio.qr_cobro_path, 3600);
+    qrUrl = data?.signedUrl ?? null;
+  }
+  // bigint llega como número (montos < 2^53)
+  const num = <T extends { monto: number | string }>(filas: T[]) => filas.map((f) => ({ ...f, monto: Number(f.monto) }));
+  return {
+    clientes: exigir<Cliente[]>(clientes),
+    cobros: num(exigir<Cobro[]>(cobros)),
+    pagos: num(exigir<PagoCobro[]>(pagos)),
+    recordatorios: exigir<RecordatorioCobro[]>(recordatorios),
+    qrUrl,
+  };
+}
 
 async function db() {
   return (await getSupabase()).schema("negocio");
@@ -44,7 +74,8 @@ export const adaptadorNube: AdaptadorNegocio = {
     const invitaciones = exigir<Invitacion[]>(
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
     );
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones };
+    const cartera = puede(yo.rol, "ver_dinero") ? await cargarCartera(negocio) : null;
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -93,5 +124,67 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async cerrarSesion() {
     await (await getSupabase()).auth.signOut();
+  },
+
+  /* ── N2 ── */
+  async crearCliente(negocioId, datos) {
+    const r = exigir<{ id: string }>(await (await db()).from("clientes").insert({ ...datos, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async actualizarCliente(clienteId, datos) {
+    exigir(await (await db()).from("clientes").update(datos).eq("id", clienteId));
+  },
+
+  async borrarCliente(clienteId) {
+    // Borrado suave: sus cobros quedan (sin cliente) para no perder la historia del dinero
+    exigir(await (await db()).from("clientes").update({ deleted_at: new Date().toISOString() }).eq("id", clienteId));
+  },
+
+  async crearCobro(negocioId, datos) {
+    const r = exigir<{ id: string }>(await (await db()).from("cobros").insert({ ...datos, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async actualizarCobro(cobroId, datos) {
+    exigir(await (await db()).from("cobros").update(datos).eq("id", cobroId));
+  },
+
+  async borrarCobro(cobroId) {
+    exigir(await (await db()).from("cobros").update({ deleted_at: new Date().toISOString() }).eq("id", cobroId));
+  },
+
+  async registrarPago(cobroId, monto, fecha) {
+    exigir(await (await db()).rpc("registrar_pago", { p_cobro: cobroId, p_monto: monto, ...(fecha ? { p_fecha: fecha } : {}) }));
+  },
+
+  async deshacerPago(pagoId) {
+    exigir(await (await db()).rpc("deshacer_pago", { p_pago: pagoId }));
+  },
+
+  async marcarRecordatorio(negocioId, cobroId, tono, mensaje, estado, fecha) {
+    exigir(
+      await (await db()).from("recordatorios_cobro").insert({
+        negocio_id: negocioId,
+        cobro_id: cobroId,
+        tono,
+        mensaje,
+        estado,
+        programado_para: fecha,
+        enviado_en: estado === "enviado" ? new Date().toISOString() : null,
+      }),
+    );
+  },
+
+  async subirQr(negocioId, archivo) {
+    const ruta = rutaQr(negocioId);
+    const { error } = await (await getSupabase()).storage.from(BUCKET).upload(ruta, archivo, { upsert: true, contentType: archivo.type || "image/png" });
+    if (error) throw new ErrorNegocio(error.message);
+    exigir(await (await db()).from("negocios").update({ qr_cobro_path: ruta }).eq("id", negocioId));
+  },
+
+  async quitarQr(negocioId) {
+    await (await getSupabase()).storage.from(BUCKET).remove([rutaQr(negocioId)]);
+    exigir(await (await db()).from("negocios").update({ qr_cobro_path: null }).eq("id", negocioId));
   },
 };
