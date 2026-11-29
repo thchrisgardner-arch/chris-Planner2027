@@ -7,7 +7,7 @@
  *  - Miembro con «Puede registrar ventas»: su caja (abrir y cerrar), venta rápida y sus ventas de hoy.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock, LockOpen, Plus, ReceiptText } from "lucide-react";
+import { Lock, LockOpen, MoonStar, Plus, ReceiptText } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Segmented } from "@/components/ui/misc";
@@ -24,6 +24,7 @@ import { abrirPorUrl, fechaCorta, nombreVisible } from "../comun";
 import { claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ModalAbrirCaja, ModalCerrarCaja, ModalDetalleVenta, ModalVenta } from "./modales";
+import { ModalCerrarDia } from "./CerrarDia";
 
 export function VentasPantalla() {
   const { datos } = useNegocio();
@@ -81,6 +82,7 @@ function Contenido() {
   }, []);
   const [abrir, setAbrir] = useState<string | true | null>(null);
   const [cerrar, setCerrar] = useState<CajaParaVender | null>(null);
+  const [cerrarDia, setCerrarDia] = useState(false);
   const completo = puede(datos?.yo.rol, "ver_dinero");
   const vende = puedeVender(datos?.yo);
   const cajas = m?.cajas ?? [];
@@ -93,6 +95,11 @@ function Contenido() {
   return (
     <>
       <PageHeader title="Ventas" subtitle={completo ? "Lo que vendes cada día, por medio de pago, local y caja." : "Registra tus ventas. Solo ves las tuyas de hoy."}>
+        {completo ? (
+          <Button variant="secondary" onClick={() => setCerrarDia(true)}>
+            <MoonStar size={18} /> Cerrar el día
+          </Button>
+        ) : null}
         {vende ? (
           <button type="button" className={claseBotonCobalto} style={estiloBotonCobalto} onClick={() => setVenta(true)}>
             <Plus size={18} /> Nueva venta
@@ -107,6 +114,16 @@ function Contenido() {
       {venta ? <ModalVenta cajas={cajas} onClose={() => setVenta(false)} onVendida={() => void actualizar()} onAbrirCaja={() => { setVenta(false); setAbrir(true); }} /> : null}
       {abrir ? <ModalAbrirCaja cajas={cajas} cajaInicial={abrir === true ? undefined : abrir} onClose={() => setAbrir(null)} onListo={() => void actualizar()} /> : null}
       {cerrar ? <ModalCerrarCaja caja={cerrar} varios={varios} onClose={() => setCerrar(null)} onListo={() => void actualizar()} /> : null}
+      {cerrarDia ? (
+        <ModalCerrarDia
+          cajasAbiertas={cajas.filter((c) => c.turno_id)}
+          onClose={() => setCerrarDia(false)}
+          onCerrarCaja={(c) => {
+            setCerrarDia(false);
+            setCerrar(c);
+          }}
+        />
+      ) : null}
     </>
   );
 }
@@ -154,7 +171,8 @@ function ListaCompleta() {
   const filtradas = useMemo(() => (v ? filtrarVentas(v.ventas, v.cajas, f, hoy) : []), [v, f, hoy]);
   const resumen = resumenVentas(filtradas);
   const dias = porDia(filtradas);
-  const varios = (v?.locales.length ?? 0) > 1;
+  const multi = !!datos?.negocio.modulos_activos.varios_locales;
+  const varios = multi && (v?.locales.length ?? 0) > 1;
   const nombreDeCaja = (id: string) => {
     const c = v?.cajas.find((x) => x.id === id);
     const l = v?.locales.find((x) => x.id === c?.local_id);
@@ -197,7 +215,7 @@ function ListaCompleta() {
         </div>
       </section>
 
-      {porVendedor.length > 1 ? (
+      {multi && porVendedor.length > 1 ? (
         <section className="card animate-in mb-3 p-5 sm:p-6" aria-labelledby="por-vendedor">
           <h2 id="por-vendedor" className="text-[16px] font-bold">
             Por vendedor · {cuando.toLowerCase()}
@@ -234,7 +252,7 @@ function ListaCompleta() {
         <Segmented<Rango> value={f.rango} onChange={(rango) => setF({ ...f, rango })} options={RANGOS.map((r) => ({ value: r.id, label: r.nombre }))} />
         <Selector etiqueta="Medio" valor={f.medio} onCambio={(medio) => setF({ ...f, medio: medio as FiltroVentas["medio"] })} opciones={[["todos", "Todos los medios"], ...MEDIOS_VENTA.map((m) => [m.id, m.nombre] as [string, string])]} />
         {varios ? <Selector etiqueta="Local" valor={f.localId} onCambio={(localId) => setF({ ...f, localId, cajaId: "todas" })} opciones={[["todos", "Todos los locales"], ...v.locales.map((l) => [l.id, l.nombre] as [string, string])]} /> : null}
-        {v.cajas.length > 1 ? (
+        {multi && v.cajas.length > 1 ? (
           <Selector
             etiqueta="Caja"
             valor={f.cajaId}
@@ -242,7 +260,7 @@ function ListaCompleta() {
             opciones={[["todas", "Todas las cajas"], ...v.cajas.filter((c) => f.localId === "todos" || c.local_id === f.localId).map((c) => [c.id, nombreDeCaja(c.id)] as [string, string])]}
           />
         ) : null}
-        {vendedores.length > 1 ? <Selector etiqueta="Vendedor" valor={f.vendedor} onCambio={(vendedor) => setF({ ...f, vendedor })} opciones={[["todos", "Todo el equipo"], ...vendedores.map((u) => [u, nombreDe(u)] as [string, string])]} /> : null}
+        {multi && vendedores.length > 1 ? <Selector etiqueta="Vendedor" valor={f.vendedor} onCambio={(vendedor) => setF({ ...f, vendedor })} opciones={[["todos", "Todo el equipo"], ...vendedores.map((u) => [u, nombreDe(u)] as [string, string])]} /> : null}
         <label className="ml-auto inline-flex cursor-pointer items-center gap-2 text-[13px]">
           <input type="checkbox" checked={f.anuladas} onChange={(e) => setF({ ...f, anuladas: e.target.checked })} className="h-4 w-4 cursor-pointer accent-[#0a0a0a]" />
           Ver anuladas

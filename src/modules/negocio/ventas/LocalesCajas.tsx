@@ -89,10 +89,10 @@ function Contenido() {
   const nombreDe = (userId: string | null) => nombreVisible(datos?.miembros.find((m) => m.user_id === userId)?.nombre_visible, "Alguien del equipo");
 
   if (!datos) return null;
-  if (!datos.negocio.modulos_activos.caja_dia) {
+  if (!datos.negocio.modulos_activos.caja_dia || !datos.negocio.modulos_activos.varios_locales) {
     return (
       <div className="card mx-auto mt-10 max-w-md p-8 text-center">
-        <p className="text-[17px] font-bold">El módulo de caja del día está apagado</p>
+        <p className="text-[17px] font-bold">{datos.negocio.modulos_activos.caja_dia ? "«Varios locales y cajas» está apagado" : "El módulo de caja del día está apagado"}</p>
         <p className="mt-2 text-[13.5px] text-muted">Enciéndelo en «Mi negocio», en la sección de módulos.</p>
       </div>
     );

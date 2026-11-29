@@ -22,7 +22,8 @@ export function DondeVende({ miembro }: { miembro: Miembro }) {
   const { datos } = useNegocio();
   const [abierto, setAbierto] = useState(false);
   const v = datos?.ventas;
-  if (!datos || !v || !datos.negocio.modulos_activos.caja_dia) return null;
+  // Solo con «Varios locales»: un negocio de un solo punto no asigna cajas
+  if (!datos || !v || !datos.negocio.modulos_activos.caja_dia || !datos.negocio.modulos_activos.varios_locales) return null;
   const varias = v.cajas.filter((c) => c.activa).length > 1;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px]">
