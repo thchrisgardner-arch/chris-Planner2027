@@ -292,3 +292,36 @@ export interface ParametroLegal {
 }
 
 export type NuevoParametro = Omit<ParametroLegal, "id">;
+
+/* ───────── C2 · Caja de herramientas ───────── */
+
+export type Calculadora = "precio" | "margen" | "equilibrio" | "medio_pago" | "independiente" | "costo_empleado" | "recargos" | "liquidacion" | "facturacion" | "credito";
+
+export interface CalculoGuardado {
+  id: string;
+  negocio_id: string;
+  calculadora: Calculadora;
+  nombre: string;
+  entradas: Record<string, unknown>;
+  resultado: Record<string, unknown>;
+  created_at: string;
+}
+
+export type NuevoCalculo = Pick<CalculoGuardado, "calculadora" | "nombre" | "entradas" | "resultado">;
+
+export type MedioPago = "efectivo" | "nequi" | "breb" | "tarjeta" | "qr" | "link_pago" | "otro";
+
+/** Tarifa de un medio de pago: la de referencia o la que el negocio corrigió (propia). Montos en PESOS. */
+export interface TarifaNegocio {
+  clave: string;
+  medio: MedioPago;
+  nombre: string;
+  pct: number;
+  fijo: number;
+  iva_sobre_comision: boolean;
+  retencion_pct: number;
+  fecha_referencia: string;
+  fuente: string;
+  /** El negocio la corrigió (si no, es la de referencia) */
+  propia: boolean;
+}

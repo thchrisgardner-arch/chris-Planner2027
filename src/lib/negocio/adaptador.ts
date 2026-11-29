@@ -15,6 +15,9 @@ import type {
   TonoRecordatorio,
   Negocio,
   NuevoParametro,
+  CalculoGuardado,
+  NuevoCalculo,
+  TarifaNegocio,
   OpcionesInvitacion,
   ParametroLegal,
   ResumenNegocio,
@@ -78,6 +81,17 @@ export interface AdaptadorNegocio {
   soyAdminPlataforma(): Promise<boolean>;
   guardarParametro(id: string | null, datos: NuevoParametro): Promise<void>;
   borrarParametro(id: string): Promise<void>;
+
+  /* ── C2 · Caja de herramientas ── */
+  /** Tarifas de referencia con las correcciones del negocio encima (sin negocio o sin permiso: solo referencia) */
+  tarifasMedioPago(negocioId: string | null): Promise<TarifaNegocio[]>;
+  /** Guarda la corrección del negocio sobre una tarifa (gestores) */
+  guardarTarifa(negocioId: string, tarifa: Omit<TarifaNegocio, "propia" | "fecha_referencia" | "fuente">): Promise<void>;
+  /** Vuelve a la tarifa de referencia */
+  quitarTarifa(negocioId: string, clave: string): Promise<void>;
+  calculosGuardados(negocioId: string): Promise<CalculoGuardado[]>;
+  guardarCalculo(negocioId: string, datos: NuevoCalculo): Promise<string>;
+  borrarCalculo(calculoId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

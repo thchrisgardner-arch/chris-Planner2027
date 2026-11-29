@@ -10,7 +10,7 @@ import { puede } from "./permisos";
 import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
-import type { Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -253,7 +253,21 @@ function crearEstado(id: string) {
     puede_vender: !!p.puede_vender,
     unido_en: `${addDays(hoy, -120 + i * 20)}T15:00:00.000Z`,
   }));
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), borrado: false };
+  const tarifas: TarifaNegocio[] = [];
+  const calculos: CalculoGuardado[] = tienda
+    ? [
+        {
+          id: "calc-1",
+          negocio_id: id,
+          calculadora: "precio",
+          nombre: "Arroz Diana 500 g",
+          entradas: { costo: 2_300, margenPct: 20, comisionPct: 0, ivaPct: 0 },
+          resultado: { precioSinIva: 2_875, iva: 0, precioConIva: 2_875, ganancia: 575, comision: 0, precioSugerido: 2_900 },
+          created_at: `${addDays(hoy, -6)}T15:00:00.000Z`,
+        },
+      ]
+    : [];
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -267,7 +281,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -616,6 +630,41 @@ export const adaptadorDemo: AdaptadorNegocio = {
   async borrarParametro(id) {
     if (rolDemo() !== "dueno") throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
     parametros = parametros.filter((p) => p.id !== id);
+  },
+
+  /* ── C2 ── (como la RLS: tarifas propias las leen quienes ven dinero; los cálculos, solo gestores) */
+  async tarifasMedioPago(negocioId) {
+    const base: TarifaNegocio[] = datosReferencia.tarifas_medio_pago.map((t) => ({ ...t, medio: t.medio as TarifaNegocio["medio"], propia: false }));
+    if (!negocioId || !puede(yo().rol, "ver_dinero")) return base;
+    const porClave = new Map(base.map((t) => [t.clave, t]));
+    for (const t of estado.tarifas) porClave.set(t.clave, { ...t });
+    return [...porClave.values()];
+  },
+
+  async guardarTarifa(_id, t) {
+    exigir("editar_dinero");
+    estado.tarifas = [...estado.tarifas.filter((x) => x.clave !== t.clave), { ...t, propia: true, fecha_referencia: todayISO(), fuente: "Corregida por tu negocio" }];
+  },
+
+  async quitarTarifa(_id, clave) {
+    exigir("editar_dinero");
+    estado.tarifas = estado.tarifas.filter((x) => x.clave !== clave);
+  },
+
+  async calculosGuardados() {
+    return puede(yo().rol, "editar_dinero") ? structuredClone(estado.calculos) : [];
+  },
+
+  async guardarCalculo(_id, datos) {
+    exigir("editar_dinero");
+    const id = `calc-${++secuencia}`;
+    estado.calculos.unshift({ ...structuredClone(datos), id, negocio_id: estado.negocio.id, created_at: new Date().toISOString() });
+    return id;
+  },
+
+  async borrarCalculo(calculoId) {
+    exigir("editar_dinero");
+    estado.calculos = estado.calculos.filter((c) => c.id !== calculoId);
   },
 };
 

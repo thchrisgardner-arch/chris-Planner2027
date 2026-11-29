@@ -68,6 +68,25 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // Calculadoras de la Caja de herramientas (C2): se llevan a la página web sin login, así que no
+  // pueden depender de ningún espacio (ni datos, ni sesión, ni proveedores). Solo ui, asistentes,
+  // utils y las funciones puras de @/lib/calculadoras.
+  {
+    files: ["src/components/calculadoras/**", "src/lib/calculadoras/**"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            {
+              group: ["@/modules/*", "@/lib/negocio", "@/lib/negocio/*", "@/lib/supabase", "@/lib/store/*", "@/lib/sync/*", "@/services/*", "@/components/providers/*", "@/components/layout/*"],
+              message: "Las calculadoras van también a la web: no pueden usar datos, sesión ni proveedores de ningún espacio.",
+            },
+          ],
+        },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

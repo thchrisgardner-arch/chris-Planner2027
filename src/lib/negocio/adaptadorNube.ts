@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -276,5 +276,41 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async borrarParametro(id) {
     exigir(await (await ref()).from("parametros_legales").delete().eq("id", id));
+  },
+
+  /* ── C2 ── */
+  async tarifasMedioPago(negocioId) {
+    const filasRef = exigir<Omit<TarifaNegocio, "propia">[]>(await (await ref()).from("tarifas_medio_pago_ref").select("clave, medio, nombre, pct, fijo, iva_sobre_comision, retencion_pct, fecha_referencia, fuente").order("nombre"));
+    const base: TarifaNegocio[] = filasRef.map((t) => ({ ...t, pct: Number(t.pct), fijo: Number(t.fijo) / 100, retencion_pct: Number(t.retencion_pct), propia: false }));
+    if (!negocioId) return base;
+    // La RLS solo entrega las propias a quien ve dinero; a los demás les llega una lista vacía
+    const r = await (await db()).from("tarifas_medio_pago").select("clave, medio, nombre, pct, fijo, iva_sobre_comision, retencion_pct, updated_at").eq("negocio_id", negocioId).is("deleted_at", null);
+    const propias = (r.data ?? []) as { clave: string; medio: TarifaNegocio["medio"]; nombre: string; pct: number; fijo: number; iva_sobre_comision: boolean; retencion_pct: number; updated_at: string }[];
+    const porClave = new Map(base.map((t) => [t.clave, t]));
+    for (const p of propias) {
+      porClave.set(p.clave, { clave: p.clave, medio: p.medio, nombre: p.nombre, pct: Number(p.pct), fijo: Number(p.fijo) / 100, iva_sobre_comision: p.iva_sobre_comision, retencion_pct: Number(p.retencion_pct), fecha_referencia: p.updated_at.slice(0, 10), fuente: "Corregida por tu negocio", propia: true });
+    }
+    return [...porClave.values()];
+  },
+
+  async guardarTarifa(negocioId, t) {
+    exigir(await (await db()).from("tarifas_medio_pago").upsert({ negocio_id: negocioId, clave: t.clave, medio: t.medio, nombre: t.nombre, pct: t.pct, fijo: Math.round(t.fijo * 100), iva_sobre_comision: t.iva_sobre_comision, retencion_pct: t.retencion_pct, deleted_at: null }, { onConflict: "negocio_id,clave" }));
+  },
+
+  async quitarTarifa(negocioId, clave) {
+    exigir(await (await db()).from("tarifas_medio_pago").delete().eq("negocio_id", negocioId).eq("clave", clave));
+  },
+
+  async calculosGuardados(negocioId) {
+    return exigir<CalculoGuardado[]>(await (await db()).from("calculos_guardados").select("id, negocio_id, calculadora, nombre, entradas, resultado, created_at").eq("negocio_id", negocioId).is("deleted_at", null).order("created_at", { ascending: false }));
+  },
+
+  async guardarCalculo(negocioId, datos) {
+    const r = exigir<{ id: string }>(await (await db()).from("calculos_guardados").insert({ ...datos, negocio_id: negocioId }).select("id").single());
+    return r.id;
+  },
+
+  async borrarCalculo(calculoId) {
+    exigir(await (await db()).from("calculos_guardados").delete().eq("id", calculoId));
   },
 };
