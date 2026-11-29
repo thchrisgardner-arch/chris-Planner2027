@@ -20,7 +20,7 @@ import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
 import { cuotasFiado, disponibleTope, fiadosPorCliente, filasFiado, totalesFiado, type ClienteFiado, type FilaFiado } from "@/lib/negocio/fiado";
 import type { AbonoFiado, Fiado, Mostrador } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
-import { fechaCorta } from "../comun";
+import { abrirPorUrl, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ModalAbonoFiado, ModalAnular, ModalNuevoFiado, ModalRecordarFiado, ModalTope, enlaceComprobante } from "./modales";
@@ -54,6 +54,11 @@ function FiadoCompleto() {
   const { datos } = useNegocio();
   const hoy = hoyNegocio();
   const [nuevo, setNuevo] = useState(false);
+  useEffect(() => {
+    // Acceso rápido del Panel (?nuevo=1): abre el formulario al llegar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (abrirPorUrl("nuevo")) setNuevo(true);
+  }, []);
   const [abonar, setAbonar] = useState<FilaFiado | true | null>(null);
   const edita = puede(datos?.yo.rol, "editar_dinero");
   const clientes = useMemo(() => datos?.cartera?.clientes ?? [], [datos]);
@@ -262,6 +267,11 @@ function FiadoMostrador() {
   const { toast } = useFeedback();
   const [m, setM] = useState<Mostrador | null>(null);
   const [nuevo, setNuevo] = useState(false);
+  useEffect(() => {
+    // Acceso rápido del Panel (?nuevo=1): abre el formulario al llegar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (abrirPorUrl("nuevo")) setNuevo(true);
+  }, []);
   const [abonar, setAbonar] = useState(false);
   const negocioId = datos?.negocio.id;
 

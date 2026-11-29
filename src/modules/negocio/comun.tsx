@@ -30,3 +30,16 @@ export function SoloPara({ permiso, children }: { permiso: Accion; children: Rea
     </div>
   );
 }
+
+/**
+ * Accesos rápidos del Panel: «/negocio/fiado?nuevo=1» abre el formulario al llegar. Lee el parámetro
+ * una vez y lo quita de la URL (para que no se vuelva a abrir al recargar).
+ */
+export function abrirPorUrl(param: string): boolean {
+  if (typeof window === "undefined") return false;
+  const u = new URL(window.location.href);
+  if (u.searchParams.get(param) !== "1") return false;
+  u.searchParams.delete(param);
+  window.history.replaceState(null, "", u.pathname + u.search);
+  return true;
+}

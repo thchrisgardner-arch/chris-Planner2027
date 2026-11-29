@@ -4,7 +4,7 @@
  * Cobrar por link (D2): crea un link con concepto y monto, compártelo por WhatsApp y márcalo pagado
  * cuando llegue la plata. La página del link muestra tus medios de pago («Cómo te pagan»).
  */
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Ban, Check, Copy, ExternalLink, Link2, MessageCircle, Plus } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -19,7 +19,7 @@ import { ESTADO_LINK, estadoLink, mensajeLink, resumenLinks, urlLink } from "@/l
 import { MEDIOS_VENTA } from "@/lib/negocio/ventas";
 import type { LinkCobro, MedioPago } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
-import { SoloPara, fechaCorta } from "../comun";
+import { SoloPara, abrirPorUrl, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ComoTePagan } from "./ComoTePagan";
@@ -37,6 +37,11 @@ export function CobrarLink() {
 function Contenido() {
   const { datos } = useNegocio();
   const [nuevo, setNuevo] = useState(false);
+  useEffect(() => {
+    // Acceso rápido del Panel (?nuevo=1): abre el formulario al llegar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (abrirPorUrl("nuevo")) setNuevo(true);
+  }, []);
   const [creado, setCreado] = useState<LinkCobro | null>(null);
   const hoy = hoyNegocio();
   const edita = puede(datos?.yo.rol, "editar_dinero");

@@ -12,11 +12,12 @@ import { filasCartera } from "@/lib/negocio/cartera";
 import { Recordatorios, ResumenCartera, fiadosDeCartera } from "./cobros/Cobros";
 import { hoyNegocio } from "./cobros/piezas";
 import { AlertasCaja, useCaja } from "./caja/Caja";
+import { AccesosRapidos, ActividadReciente, PanelCifras } from "./panel/Panel";
 import { AvisosTic } from "./caja/Impuestos";
 import { fechaCorta, nombreVisible } from "./comun";
 import { EtiquetaEstado, PildoraCobalto } from "./ui";
 
-/** Inicio del espacio Negocio (N1): bienvenida, equipo y primeros pasos según el rol. */
+/** Panel de negocio (D3): cifras del día, accesos rápidos, cartera, caja, actividad, equipo y primeros pasos. */
 export function InicioNegocio() {
   const { datos } = useNegocio();
   const cartera = datos?.cartera ?? null;
@@ -38,6 +39,9 @@ export function InicioNegocio() {
         subtitle={`${saludo}. ${textoDeRol(rol)}`}
       />
 
+      <PanelCifras />
+      <AccesosRapidos />
+
       {cartera ? (
         <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
           <div className="relative xl:col-span-5">
@@ -55,6 +59,7 @@ export function InicioNegocio() {
           <AvisosTic fechas={caja.f.fechas} compacto className="xl:col-span-5" />
         </div>
       ) : null}
+      {puede(rol, "ver_dinero") ? <ActividadReciente className="mb-3" /> : null}
 
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-12">
         {/* Tuerca, el asistente del negocio */}

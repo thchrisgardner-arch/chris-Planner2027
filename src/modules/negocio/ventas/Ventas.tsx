@@ -19,7 +19,7 @@ import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
 import { MEDIOS_VENTA, RANGOS, filtrarVentas, fraseResumen, horaBogota, porDia, resumenVentas, type FiltroVentas, type Rango } from "@/lib/negocio/ventas";
 import type { CajaParaVender, MostradorVentas, Venta } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
-import { fechaCorta, nombreVisible } from "../comun";
+import { abrirPorUrl, fechaCorta, nombreVisible } from "../comun";
 import { claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ModalAbrirCaja, ModalCerrarCaja, ModalDetalleVenta, ModalVenta } from "./modales";
@@ -73,6 +73,11 @@ function Contenido() {
   const { datos, recargar } = useNegocio();
   const { m, cargar } = useMostrador();
   const [venta, setVenta] = useState(false);
+  useEffect(() => {
+    // Acceso rápido del Panel (?vender=1): abre el formulario al llegar
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    if (abrirPorUrl("vender")) setVenta(true);
+  }, []);
   const [abrir, setAbrir] = useState<string | true | null>(null);
   const [cerrar, setCerrar] = useState<CajaParaVender | null>(null);
   const completo = puede(datos?.yo.rol, "ver_dinero");
