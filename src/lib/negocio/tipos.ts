@@ -113,6 +113,8 @@ export interface DatosNegocio {
   finanzas: Finanzas | null;
   /** Fiados y abonos (C3): solo para quienes ven dinero */
   fiado: DatosFiado | null;
+  /** Locales, cajas, turnos y ventas (D1): solo para quienes ven dinero */
+  ventas: DatosVentas | null;
 }
 
 export interface OpcionesInvitacion {
@@ -360,6 +362,8 @@ export interface AbonoFiado {
   monto: number;
   fecha: string;
   medio_pago: MedioPago;
+  /** Turno de caja en el que entró (si fue en efectivo en el mostrador) */
+  turno_id?: string | null;
   anulado_en: string | null;
   motivo_anulacion: string | null;
   creado_por: string;
@@ -372,7 +376,11 @@ export interface DatosFiado {
 }
 
 export type NuevoFiado = Pick<Fiado, "cliente_id" | "concepto" | "total" | "num_cuotas" | "frecuencia" | "fecha_inicio">;
-export type NuevoAbono = Pick<AbonoFiado, "fiado_id" | "monto" | "medio_pago"> & { fecha?: string };
+export type NuevoAbono = Pick<AbonoFiado, "fiado_id" | "monto" | "medio_pago"> & {
+  fecha?: string;
+  /** Turno de caja abierto, si el abono en efectivo entra a una caja (cuenta en su cuadre) */
+  turno_id?: string | null;
+};
 
 /** Lo que ve el mostrador para elegir (sin montos) */
 export interface OpcionCliente {
@@ -393,4 +401,100 @@ export interface Mostrador {
   fiadosAbiertos: OpcionFiado[];
   misFiadosHoy: Fiado[];
   misAbonosHoy: AbonoFiado[];
+}
+
+/* ───────── D1 · Ventas, locales y cajas ───────── */
+
+export type PlazoAcreditacion = "inmediato" | "7_dias" | "14_dias";
+
+export interface Local {
+  id: string;
+  negocio_id: string;
+  nombre: string;
+  direccion: string | null;
+  horario: string | null;
+  activo: boolean;
+  orden: number;
+}
+
+export interface CajaVenta {
+  id: string;
+  negocio_id: string;
+  local_id: string;
+  nombre: string;
+  activa: boolean;
+  orden: number;
+}
+
+/** Montos en centavos COP. El esperado y la diferencia los pone el servidor al cerrar. */
+export interface TurnoCaja {
+  id: string;
+  negocio_id: string;
+  caja_id: string;
+  abierto_por: string;
+  abierto_en: string;
+  base_efectivo: number;
+  cerrado_por: string | null;
+  cerrado_en: string | null;
+  contado_efectivo: number | null;
+  esperado_efectivo: number | null;
+  diferencia: number | null;
+  nota: string | null;
+}
+
+export interface Venta {
+  id: string;
+  negocio_id: string;
+  caja_id: string;
+  turno_id: string | null;
+  vendida_en: string;
+  monto: number;
+  medio_pago: MedioPago;
+  tarifa_clave: string | null;
+  plazo_acreditacion: PlazoAcreditacion;
+  /** Comisión + IVA de la comisión + retenciones (la calcula el servidor) */
+  comision: number;
+  neto: number;
+  cliente_id: string | null;
+  nota: string | null;
+  anulada_en: string | null;
+  motivo_anulacion: string | null;
+  creado_por: string;
+  created_at: string;
+}
+
+export interface DatosVentas {
+  locales: Local[];
+  cajas: CajaVenta[];
+  turnos: TurnoCaja[];
+  /** Últimos 90 días */
+  ventas: Venta[];
+}
+
+export interface NuevaVenta {
+  caja_id: string;
+  monto: number;
+  medio_pago: MedioPago;
+  tarifa_clave?: string | null;
+  cliente_id?: string | null;
+  nota?: string | null;
+}
+
+export type NuevoLocal = Pick<Local, "nombre" | "direccion" | "horario">;
+
+/** Lo que ve el mostrador de cada caja: si está abierta, SIN el esperado */
+export interface CajaParaVender {
+  caja_id: string;
+  caja_nombre: string;
+  local_id: string;
+  local_nombre: string;
+  turno_id: string | null;
+  abierto_en: string | null;
+  abierto_por_mi: boolean | null;
+  base_efectivo: number | null;
+}
+
+export interface MostradorVentas {
+  cajas: CajaParaVender[];
+  misVentasHoy: Venta[];
 }

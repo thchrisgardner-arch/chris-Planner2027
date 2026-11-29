@@ -18,6 +18,10 @@ import type {
   CalculoGuardado,
   NuevoCalculo,
   TarifaNegocio,
+  Local,
+  MostradorVentas,
+  NuevaVenta,
+  NuevoLocal,
   Mostrador,
   NuevoAbono,
   NuevoFiado,
@@ -107,6 +111,20 @@ export interface AdaptadorNegocio {
   mostrador(negocioId: string): Promise<Mostrador>;
   /** Tope de fiado del cliente, en centavos (null: sin tope). Solo dueño y admin. */
   cambiarTopeFiado(clienteId: string, tope: number | null): Promise<void>;
+
+  /* ── D1 · Ventas, locales y cajas (ventas: patrón G; turnos solo por RPC) ── */
+  crearLocal(negocioId: string, datos: NuevoLocal): Promise<string>;
+  actualizarLocal(localId: string, datos: Partial<NuevoLocal & Pick<Local, "activo">>): Promise<void>;
+  crearCaja(negocioId: string, localId: string, nombre: string): Promise<string>;
+  actualizarCaja(cajaId: string, datos: { nombre?: string; activa?: boolean }): Promise<void>;
+  /** Abre la caja con una base en efectivo; devuelve el turno */
+  abrirCaja(cajaId: string, base: number): Promise<string>;
+  /** Cierra el turno con lo contado. Devuelve la diferencia solo a dueño y admin (al vendedor, null). */
+  cerrarCaja(turnoId: string, contado: number, nota?: string | null): Promise<number | null>;
+  registrarVenta(negocioId: string, datos: NuevaVenta): Promise<string>;
+  anularVenta(ventaId: string, motivo: string): Promise<void>;
+  /** Para vender: cajas (abiertas o no, sin el esperado) y mis ventas de hoy */
+  mostradorVentas(negocioId: string): Promise<MostradorVentas>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
@@ -117,6 +135,7 @@ export function mensajeDeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
   if (/schema must be one of/i.test(msg)) return "Falta exponer los esquemas «negocio» y «referencia» en Supabase (ver README).";
+  if (/caja está cerrada|ya está abierta|ya está cerrada|caja no existe|desactivada|ya está anulada|por qué la anulas|efectivo contaste|turno de caja no está abierto|base no puede/i.test(msg)) return msg;
   if (/pasa el tope|no se edita ni se borra|mayor a lo que falta|ya está pagado o anulado|Anula primero|por qué lo anulas|Sin permiso para registrar ventas/i.test(msg)) return msg;
   if (/se cruza con otra|Falta el valor vigente/i.test(msg)) return msg.replace(/^.*?(La vigencia|Falta el valor)/, "$1");
   if (/Failed to fetch|NetworkError|network/i.test(msg)) return "Sin conexión. Inténtalo de nuevo en un momento.";

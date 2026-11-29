@@ -10,7 +10,7 @@ import { puede, puedeVender } from "./permisos";
 import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
-import type { AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -231,6 +231,81 @@ function fiadoTienda(hoy: string): DatosFiado {
   };
 }
 
+/** Hora de hoy (o de otro día) en Colombia, como instante ISO */
+function aLas(fecha: string, hora: string): string {
+  return new Date(`${fecha}T${hora}:00-05:00`).toISOString();
+}
+
+/**
+ * Ventas de la tienda: «Local principal» (Caja 1 abierta hoy por Yeison, Caja 2) y «Puesto del Carnaval».
+ * Ayer la Caja 1 cerró con $2.000 de menos.
+ */
+function ventasTienda(hoy: string): DatosVentas {
+  const ayer = addDays(hoy, -1);
+  const locales: Local[] = [
+    { id: "lo1", negocio_id: DEMO_TIENDA_ID, nombre: "Local principal", direccion: "Cra. 43 #70-15, Barranquilla", horario: "Lunes a sábado, 7 a. m. a 9 p. m.", activo: true, orden: 0 },
+    { id: "lo2", negocio_id: DEMO_TIENDA_ID, nombre: "Puesto del Carnaval", direccion: "Vía 40, palco 12", horario: "Solo en Carnaval", activo: true, orden: 1 },
+  ];
+  const cajas: CajaVenta[] = [
+    { id: "ca1", negocio_id: DEMO_TIENDA_ID, local_id: "lo1", nombre: "Caja 1", activa: true, orden: 0 },
+    { id: "ca2", negocio_id: DEMO_TIENDA_ID, local_id: "lo1", nombre: "Caja 2", activa: true, orden: 1 },
+    { id: "ca3", negocio_id: DEMO_TIENDA_ID, local_id: "lo2", nombre: "Caja del puesto", activa: true, orden: 0 },
+  ];
+  const turnos: TurnoCaja[] = [
+    { id: "tu1", negocio_id: DEMO_TIENDA_ID, caja_id: "ca1", abierto_por: "demo-yeison", abierto_en: aLas(hoy, "07:05"), base_efectivo: 5_000_000, cerrado_por: null, cerrado_en: null, contado_efectivo: null, esperado_efectivo: null, diferencia: null, nota: null },
+    { id: "tu0", negocio_id: DEMO_TIENDA_ID, caja_id: "ca1", abierto_por: "demo-yeison", abierto_en: aLas(ayer, "07:00"), base_efectivo: 5_000_000, cerrado_por: "demo-yeison", cerrado_en: aLas(ayer, "21:10"), contado_efectivo: 39_800_000, esperado_efectivo: 40_000_000, diferencia: -200_000, nota: "Faltó el cambio de un billete" },
+  ];
+  const v = (id: string, p: Partial<Venta>): Venta => ({
+    id,
+    negocio_id: DEMO_TIENDA_ID,
+    caja_id: "ca1",
+    turno_id: "tu1",
+    vendida_en: aLas(hoy, "08:00"),
+    monto: 0,
+    medio_pago: "efectivo",
+    tarifa_clave: null,
+    plazo_acreditacion: "inmediato",
+    comision: 0,
+    neto: 0,
+    cliente_id: null,
+    nota: null,
+    anulada_en: null,
+    motivo_anulacion: null,
+    creado_por: "demo-yeison",
+    created_at: aLas(hoy, "08:00"),
+    ...p,
+  });
+  const ef = (id: string, monto: number, fecha: string, hora: string, p: Partial<Venta> = {}) => v(id, { monto, neto: monto, vendida_en: aLas(fecha, hora), created_at: aLas(fecha, hora), turno_id: fecha === hoy ? "tu1" : "tu0", ...p });
+  return {
+    locales,
+    cajas,
+    turnos,
+    ventas: [
+      ef("ve1", 1_250_000, hoy, "07:40"),
+      ef("ve2", 3_800_000, hoy, "08:15"),
+      ef("ve3", 6_000_000, hoy, "09:02", { medio_pago: "nequi" }),
+      ef("ve4", 2_400_000, hoy, "10:30"),
+      // Con datáfono: 2,69 % + $300 + IVA de la comisión + retención 1,5 %
+      ef("ve5", 9_500_000, hoy, "11:45", { medio_pago: "tarjeta", tarifa_clave: "datafono_bold", comision: 482_305, neto: 9_017_695, creado_por: "demo-rosa" }),
+      ef("ve6", 1_800_000, hoy, "12:20", { anulada_en: aLas(hoy, "12:30"), motivo_anulacion: "Se marcó dos veces" }),
+      ef("ve7", 4_500_000, hoy, "13:10", { medio_pago: "breb" }),
+      ef("va1", 12_000_000, ayer, "09:00"),
+      ef("va2", 8_000_000, ayer, "12:00", { medio_pago: "nequi" }),
+      ef("va3", 15_000_000, ayer, "18:30"),
+      ef("va4", 8_000_000, ayer, "20:00"),
+    ],
+  };
+}
+
+function ventasEstudio(id: string): DatosVentas {
+  return {
+    locales: [{ id: `${id}-lo`, negocio_id: id, nombre: "Local principal", direccion: null, horario: null, activo: true, orden: 0 }],
+    cajas: [{ id: `${id}-ca`, negocio_id: id, local_id: `${id}-lo`, nombre: "Caja 1", activa: true, orden: 0 }],
+    turnos: [],
+    ventas: [],
+  };
+}
+
 function finanzasTienda(hoy: string): Finanzas {
   const mov = (id: string, p: Partial<Movimiento>): Movimiento => ({
     id,
@@ -309,7 +384,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -323,7 +398,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -431,6 +506,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
           })()
         : null,
       fiado: puede(r, "ver_dinero") ? structuredClone(estado.fiado) : null,
+      ventas: puede(r, "ver_dinero") ? structuredClone(estado.ventas) : null,
     };
   },
 
@@ -735,7 +811,8 @@ export const adaptadorDemo: AdaptadorNegocio = {
     if (d.monto > saldoFiadoDemo(fi.id)) throw new ErrorNegocio("El abono es mayor a lo que falta por pagar.");
     const id = `ab-${++secuencia}`;
     const fecha = d.fecha ?? todayISO();
-    estado.fiado.abonos.push({ id, negocio_id: estado.negocio.id, fiado_id: fi.id, monto: d.monto, fecha, medio_pago: d.medio_pago, anulado_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
+    if (d.turno_id && !estado.ventas.turnos.some((x) => x.id === d.turno_id && !x.cerrado_en)) throw new ErrorNegocio("Ese turno de caja no está abierto.");
+    estado.fiado.abonos.push({ id, negocio_id: estado.negocio.id, fiado_id: fi.id, monto: d.monto, fecha, medio_pago: d.medio_pago, turno_id: d.turno_id ?? null, anulado_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
     // Como el servidor: el abono crea su ingreso «Abonos de fiado» (y el ingreso aparta el bolsillo)
     const cliente = estado.cartera.clientes.find((c) => c.id === fi.cliente_id);
     const movId = `m-${id}`;
@@ -796,7 +873,119 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigir("editar_dinero");
     estado.cartera.clientes = estado.cartera.clientes.map((c) => (c.id === clienteId ? { ...c, tope_fiado: tope } : c));
   },
+
+  /* ── D1 ── (como 1008: ventas solo en caja abierta, comisión y neto, el esperado lo calcula el «servidor») */
+  async crearLocal(_id, datos) {
+    exigir("editar_negocio");
+    const id = `lo-${++secuencia}`;
+    estado.ventas.locales.push({ ...datos, id, negocio_id: estado.negocio.id, activo: true, orden: estado.ventas.locales.length });
+    return id;
+  },
+
+  async actualizarLocal(localId, datos) {
+    exigir("editar_negocio");
+    estado.ventas.locales = estado.ventas.locales.map((l) => (l.id === localId ? { ...l, ...datos } : l));
+  },
+
+  async crearCaja(_id, localId, nombre) {
+    exigir("editar_negocio");
+    const id = `ca-${++secuencia}`;
+    estado.ventas.cajas.push({ id, negocio_id: estado.negocio.id, local_id: localId, nombre: nombre.trim(), activa: true, orden: estado.ventas.cajas.filter((c) => c.local_id === localId).length });
+    return id;
+  },
+
+  async actualizarCaja(cajaId, datos) {
+    exigir("editar_negocio");
+    estado.ventas.cajas = estado.ventas.cajas.map((c) => (c.id === cajaId ? { ...c, ...datos } : c));
+  },
+
+  async abrirCaja(cajaId, base) {
+    exigirVender();
+    const caja = estado.ventas.cajas.find((c) => c.id === cajaId);
+    if (!caja) throw new ErrorNegocio("Esa caja no existe.");
+    if (!caja.activa) throw new ErrorNegocio("Esa caja está desactivada.");
+    if (base < 0) throw new ErrorNegocio("La base no puede ser negativa.");
+    if (estado.ventas.turnos.some((x) => x.caja_id === cajaId && !x.cerrado_en)) throw new ErrorNegocio("Esa caja ya está abierta.");
+    const id = `tu-${++secuencia}`;
+    estado.ventas.turnos.unshift({ id, negocio_id: estado.negocio.id, caja_id: cajaId, abierto_por: yo().user_id, abierto_en: new Date().toISOString(), base_efectivo: base, cerrado_por: null, cerrado_en: null, contado_efectivo: null, esperado_efectivo: null, diferencia: null, nota: null });
+    return id;
+  },
+
+  async cerrarCaja(turnoId, contado, nota) {
+    exigirVender();
+    const tu = estado.ventas.turnos.find((x) => x.id === turnoId);
+    if (!tu) throw new ErrorNegocio("Ese turno no existe.");
+    if (tu.cerrado_en) throw new ErrorNegocio("Esa caja ya está cerrada.");
+    if (!(contado >= 0)) throw new ErrorNegocio("Escribe cuánto efectivo contaste.");
+    const esperado =
+      tu.base_efectivo +
+      estado.ventas.ventas.filter((v) => v.turno_id === tu.id && v.medio_pago === "efectivo" && !v.anulada_en).reduce((s, v) => s + v.monto, 0) +
+      estado.fiado.abonos.filter((a) => a.turno_id === tu.id && a.medio_pago === "efectivo" && !a.anulado_en).reduce((s, a) => s + a.monto, 0);
+    Object.assign(tu, { cerrado_en: new Date().toISOString(), cerrado_por: yo().user_id, contado_efectivo: contado, esperado_efectivo: esperado, diferencia: contado - esperado, nota: nota?.trim() || null });
+    return puede(yo().rol, "editar_dinero") ? contado - esperado : null;
+  },
+
+  async registrarVenta(_id, datos) {
+    exigirVender();
+    const caja = estado.ventas.cajas.find((c) => c.id === datos.caja_id);
+    if (!caja || !caja.activa) throw new ErrorNegocio("Esa caja no existe o está desactivada.");
+    const turno = estado.ventas.turnos.find((x) => x.caja_id === caja.id && !x.cerrado_en);
+    if (!turno) throw new ErrorNegocio("La caja está cerrada. Ábrela para vender.");
+    if (!(datos.monto > 0)) throw new ErrorNegocio("Escribe el valor de la venta.");
+    const comision = Math.min(datos.monto, comisionDemo(datos.tarifa_clave ?? null, datos.monto));
+    const ahora = new Date().toISOString();
+    const id = `ve-${++secuencia}`;
+    estado.ventas.ventas.unshift({ id, negocio_id: estado.negocio.id, caja_id: caja.id, turno_id: turno.id, vendida_en: ahora, monto: datos.monto, medio_pago: datos.medio_pago, tarifa_clave: datos.tarifa_clave ?? null, plazo_acreditacion: "inmediato", comision, neto: datos.monto - comision, cliente_id: datos.cliente_id ?? null, nota: datos.nota ?? null, anulada_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: ahora });
+    // Como el servidor: cada venta crea su ingreso «Ventas» por el neto (y el ingreso aparta el bolsillo)
+    const local = estado.ventas.locales.find((l) => l.id === caja.local_id);
+    const movId = `m-${id}`;
+    agregarMovimiento({ id: movId, tipo: "ingreso", categoria: "Ventas", descripcion: `Venta · ${local?.nombre ?? "Local"} · ${caja.nombre}`, moneda: "COP", monto: datos.monto - comision, fecha: todayISO(), cobro_id: null, es_fijo: false, recurrencia: null });
+    movimientoDeVenta.set(id, movId);
+    return id;
+  },
+
+  async anularVenta(ventaId, motivo) {
+    exigir("editar_dinero");
+    const v = estado.ventas.ventas.find((x) => x.id === ventaId);
+    if (!v) throw new ErrorNegocio("La venta no existe.");
+    if (v.anulada_en) throw new ErrorNegocio("Esta venta ya está anulada.");
+    if (!motivo.trim()) throw new ErrorNegocio("Escribe por qué la anulas.");
+    v.anulada_en = new Date().toISOString();
+    v.motivo_anulacion = motivo.trim();
+    const movId = movimientoDeVenta.get(ventaId);
+    if (movId) quitarMovimiento(movId);
+  },
+
+  async mostradorVentas() {
+    exigirVender();
+    const quien = yo().user_id;
+    const hoy = todayISO();
+    const deHoy = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso)) === hoy;
+    const { locales, cajas, turnos, ventas } = estado.ventas;
+    return {
+      cajas: cajas
+        .filter((c) => c.activa)
+        .map((c) => {
+          const tu = turnos.find((x) => x.caja_id === c.id && !x.cerrado_en);
+          const l = locales.find((x) => x.id === c.local_id)!;
+          return { caja_id: c.id, caja_nombre: c.nombre, local_id: l.id, local_nombre: l.nombre, turno_id: tu?.id ?? null, abierto_en: tu?.abierto_en ?? null, abierto_por_mi: tu ? tu.abierto_por === quien : null, base_efectivo: tu?.base_efectivo ?? null };
+        }),
+      misVentasHoy: structuredClone(ventas.filter((v) => v.creado_por === quien && deHoy(v.created_at))),
+    };
+  },
 };
+
+const movimientoDeVenta = new Map<string, string>();
+
+/** Como negocio.comision_venta (1008): tarifa del negocio o la de referencia; comisión + IVA + retención, en centavos */
+function comisionDemo(clave: string | null, monto: number): number {
+  if (!clave) return 0;
+  const t = estado.tarifas.find((x) => x.clave === clave) ?? datosReferencia.tarifas_medio_pago.find((x) => x.clave === clave);
+  if (!t) return 0;
+  const iva = datosReferencia.parametros.find((p) => p.clave === "iva_general_pct")?.valor ?? 0;
+  const c = (monto * t.pct) / 100 + t.fijo * 100;
+  return Math.round(c) + (t.iva_sobre_comision ? Math.round((c * iva) / 100) : 0) + Math.round((monto * (t.retencion_pct ?? 0)) / 100);
+}
 
 const movimientoDeAbono = new Map<string, string>();
 

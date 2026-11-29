@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, RecordatorioCobro, ResumenNegocio, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -74,6 +74,28 @@ async function cargarFiado(negocioId: string): Promise<DatosFiado> {
   return { fiados: exigir<Fiado[]>(fiados).map(numFiado), abonos: exigir<AbonoFiado[]>(abonos).map(numAbono) };
 }
 
+const COLS_VENTA = "id, negocio_id, caja_id, turno_id, vendida_en, monto, medio_pago, tarifa_clave, plazo_acreditacion, comision, neto, cliente_id, nota, anulada_en, motivo_anulacion, creado_por, created_at";
+const numVenta = (v: Venta): Venta => ({ ...v, monto: Number(v.monto), comision: Number(v.comision), neto: Number(v.neto) });
+const numOpc = (v: unknown) => (v === null || v === undefined ? null : Number(v));
+
+/** Locales, cajas, turnos (con el cuadre) y ventas de los últimos 90 días: solo quien ve dinero */
+async function cargarVentas(negocioId: string): Promise<DatosVentas> {
+  const s = await db();
+  const desde = new Date(Date.now() - 90 * 864e5).toISOString();
+  const [locales, cajas, turnos, ventas] = await Promise.all([
+    s.from("locales").select("id, negocio_id, nombre, direccion, horario, activo, orden").eq("negocio_id", negocioId).is("deleted_at", null),
+    s.from("cajas").select("id, negocio_id, local_id, nombre, activa, orden").eq("negocio_id", negocioId).is("deleted_at", null),
+    s.from("turnos_caja").select("id, negocio_id, caja_id, abierto_por, abierto_en, base_efectivo, cerrado_por, cerrado_en, contado_efectivo, esperado_efectivo, diferencia, nota").eq("negocio_id", negocioId).gte("abierto_en", desde).order("abierto_en", { ascending: false }),
+    s.from("ventas").select(COLS_VENTA).eq("negocio_id", negocioId).gte("vendida_en", desde).order("vendida_en", { ascending: false }),
+  ]);
+  return {
+    locales: exigir<Local[]>(locales),
+    cajas: exigir<CajaVenta[]>(cajas),
+    turnos: exigir<TurnoCaja[]>(turnos).map((t) => ({ ...t, base_efectivo: Number(t.base_efectivo), contado_efectivo: numOpc(t.contado_efectivo), esperado_efectivo: numOpc(t.esperado_efectivo), diferencia: numOpc(t.diferencia) })),
+    ventas: exigir<Venta[]>(ventas).map(numVenta),
+  };
+}
+
 async function db() {
   return (await getSupabase()).schema("negocio");
 }
@@ -120,8 +142,10 @@ export const adaptadorNube: AdaptadorNegocio = {
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
     );
     const dinero = puede(yo.rol, "ver_dinero");
-    const [cartera, finanzas, fiado] = dinero ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id)]) : [null, null, null];
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado };
+    const [cartera, finanzas, fiado, ventas] = dinero
+      ? await Promise.all([cargarCartera(negocio), cargarFinanzas(negocio.id), cargarFiado(negocio.id), cargarVentas(negocio.id)])
+      : [null, null, null, null];
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -374,5 +398,54 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async cambiarTopeFiado(clienteId, tope) {
     exigir(await (await db()).from("clientes").update({ tope_fiado: tope }).eq("id", clienteId));
+  },
+
+  /* ── D1 ── */
+  async crearLocal(negocioId, d) {
+    return exigir<{ id: string }>(await (await db()).from("locales").insert({ ...d, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async actualizarLocal(localId, d) {
+    exigir(await (await db()).from("locales").update(d).eq("id", localId));
+  },
+
+  async crearCaja(negocioId, localId, nombre) {
+    return exigir<{ id: string }>(await (await db()).from("cajas").insert({ negocio_id: negocioId, local_id: localId, nombre }).select("id").single()).id;
+  },
+
+  async actualizarCaja(cajaId, d) {
+    exigir(await (await db()).from("cajas").update(d).eq("id", cajaId));
+  },
+
+  async abrirCaja(cajaId, base) {
+    return exigir<string>(await (await db()).rpc("abrir_caja", { p_caja: cajaId, p_base: base }));
+  },
+
+  async cerrarCaja(turnoId, contado, nota) {
+    const d = exigir<number | string | null>(await (await db()).rpc("cerrar_caja", { p_turno: turnoId, p_contado: contado, p_nota: nota ?? null }));
+    return d === null ? null : Number(d);
+  },
+
+  async registrarVenta(negocioId, d) {
+    return exigir<{ id: string }>(await (await db()).from("ventas").insert({ ...d, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async anularVenta(ventaId, motivo) {
+    exigir(await (await db()).rpc("anular_venta", { p_venta: ventaId, p_motivo: motivo }));
+  },
+
+  async mostradorVentas(negocioId) {
+    const s = await db();
+    const sesion = await this.sesion();
+    const [cajas, ventas] = await Promise.all([
+      s.rpc("cajas_para_vender", { p_negocio: negocioId }),
+      s.from("ventas").select(COLS_VENTA).eq("negocio_id", negocioId).eq("creado_por", sesion?.userId ?? "").order("vendida_en", { ascending: false }).limit(200),
+    ]);
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date());
+    const deHoy = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso)) === hoy;
+    return {
+      cajas: (exigir<CajaParaVender[]>(cajas) ?? []).map((c) => ({ ...c, base_efectivo: numOpc(c.base_efectivo) })),
+      misVentasHoy: exigir<Venta[]>(ventas).map(numVenta).filter((v) => deHoy(v.created_at)),
+    };
   },
 };
