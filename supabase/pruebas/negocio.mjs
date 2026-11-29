@@ -55,6 +55,9 @@ check("1001 se ejecuta dos veces sin errores", true);
 await correr("1002_negocio_cobros.sql");
 await correr("1002_negocio_cobros.sql");
 check("1002 se ejecuta dos veces sin errores", true);
+await correr("1003_negocio_caja.sql");
+await correr("1003_negocio_caja.sql");
+check("1003 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -253,6 +256,30 @@ await falla("el miembro no sube archivos al negocio", `insert into storage.objec
 await como("authenticated", U.intruso, "x@otro.co");
 check("otro negocio no ve el QR", (await n(`select count(*)::int n from storage.objects`)) === 0);
 await falla("otro negocio no sube a esta carpeta", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/intruso.png')`);
+
+// ── N3: caja y bolsillo de impuestos ──
+await como("authenticated", U.duena, "ana@estudio.co");
+await db.query(`insert into negocio.caja (negocio_id, saldo_base, fecha_base) values ($1, 500000000, current_date)`, [N]);
+check("la dueña guarda el saldo de caja", (await n(`select count(*)::int n from negocio.caja`)) === 1);
+await db.query(`update negocio.config_impuestos set porcentaje_apartar = 20 where negocio_id = $1`, [N]);
+const M1 = (await db.query(`insert into negocio.movimientos_negocio (negocio_id, tipo, categoria, monto) values ($1, 'ingreso', 'Proyectos', 100000000) returning id`, [N])).rows[0].id;
+const b1 = await db.query(`select monto_apartado, porcentaje from negocio.bolsillo_impuestos where movimiento_id = $1`, [M1]);
+check("cada ingreso aparta el 20 % al bolsillo de impuestos", b1.rows.length === 1 && Number(b1.rows[0].monto_apartado) === 20000000);
+await db.query(`insert into negocio.movimientos_negocio (negocio_id, tipo, categoria, monto) values ($1, 'gasto', 'Arriendo', 100000000)`, [N]);
+check("un gasto no aparta nada", (await n(`select count(*)::int n from negocio.bolsillo_impuestos where negocio_id = '${N}'`)) >= 1 && (await n(`select count(*)::int n from negocio.bolsillo_impuestos b join negocio.movimientos_negocio m on m.id = b.movimiento_id where m.tipo = 'gasto'`)) === 0);
+await db.query(`insert into negocio.movimientos_negocio (negocio_id, tipo, categoria, monto, es_fijo, recurrencia) values ($1, 'ingreso', 'Retainer', 50000000, true, 'mensual')`, [N]);
+check("un ingreso fijo (plantilla) no aparta todavía", (await n(`select count(*)::int n from negocio.bolsillo_impuestos b join negocio.movimientos_negocio m on m.id = b.movimiento_id where m.es_fijo`)) === 0);
+await db.query(`update negocio.movimientos_negocio set monto = 200000000 where id = $1`, [M1]);
+check("al editar el ingreso, el apartado se recalcula", Number((await db.query(`select monto_apartado from negocio.bolsillo_impuestos where movimiento_id = $1`, [M1])).rows[0].monto_apartado) === 40000000);
+await db.query(`delete from negocio.movimientos_negocio where id = $1`, [M1]);
+check("al borrar el ingreso, su apartado se va con él", (await n(`select count(*)::int n from negocio.bolsillo_impuestos where movimiento_id = '${M1}'`)) === 0);
+await como("authenticated", U.admin, "leo@estudio.co");
+check("el admin ve la caja", (await n(`select count(*)::int n from negocio.caja`)) === 1);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+check("el miembro no ve la caja", (await n(`select count(*)::int n from negocio.caja`)) === 0);
+await falla("el miembro no cambia el saldo", `insert into negocio.caja (negocio_id, saldo_base) values ('${N}', 1)`);
+await como("authenticated", U.duena, "ana@estudio.co");
+await db.query(`update negocio.config_impuestos set porcentaje_apartar = 0 where negocio_id = $1`, [N]);
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
