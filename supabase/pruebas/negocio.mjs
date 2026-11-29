@@ -73,6 +73,9 @@ check("1007 se ejecuta dos veces sin errores", true);
 await correr("1008_negocio_ventas.sql");
 await correr("1008_negocio_ventas.sql");
 check("1008 se ejecuta dos veces sin errores", true);
+await correr("1009_negocio_cobrar.sql");
+await correr("1009_negocio_cobrar.sql");
+check("1009 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -512,6 +515,59 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await como("authenticated", U.intruso, "x@otro.co");
   check("otro negocio no ve ventas ni cajas", (await n(`select count(*)::int n from negocio.ventas`)) === 0 && (await n(`select count(*)::int n from negocio.cajas where negocio_id = '${N}'`)) === 0);
   await falla("otro negocio no vende en una caja ajena", `insert into negocio.ventas (negocio_id, caja_id, monto) values ('${N}', '${CAJA}', 100)`);
+}
+
+// ── D2: cómo te pagan y cobrar por link ──
+{
+  const uno2 = async (sql, params) => (await db.query(sql, params)).rows[0];
+  await como("authenticated", U.duena, "ana@estudio.co");
+  await db.query(`update negocio.negocios set llave_breb = '@estudioejemplo' where id = $1`, [N]);
+  await db.query(`insert into negocio.medios_cobro (negocio_id, tipo, valor, etiqueta, orden) values ($1, 'nequi', '3001234567', 'Nequi de Ana', 1), ($1, 'mercadopago', 'https://mpago.la/abc123', 'Tarjeta o PSE', 2)`, [N]);
+  await db.query(`insert into negocio.medios_cobro (negocio_id, tipo, valor, activo) values ($1, 'bold', 'https://checkout.bold.co/xyz', false)`, [N]);
+  await falla("el link de una pasarela debe ser https", `insert into negocio.medios_cobro (negocio_id, tipo, valor) values ('${N}', 'wompi', 'javascript:alert(1)')`);
+  const TOK = (await uno2(`select negocio.crear_link_cobro($1, 'Logo para Café La Loma', 45000000, $2, negocio.hoy() + 10) as t`, [N, C])).t;
+  check("la dueña crea un link y recibe el token una sola vez", TOK.length === 64 && (await n(`select count(*)::int n from negocio.links_cobro where token_hash = '${TOK}'`)) === 0);
+  await falla("un link de $0 no se crea", `select negocio.crear_link_cobro('${N}', 'x', 0)`);
+  await falla("un link no vence en el pasado", `select negocio.crear_link_cobro('${N}', 'x', 100, null, negocio.hoy() - 1)`);
+  const LINK = (await uno2(`select id from negocio.links_cobro where concepto = 'Logo para Café La Loma'`)).id;
+  await falla("un link no se edita directo", `update negocio.links_cobro set monto = 1 where id = '${LINK}'`);
+
+  await como("anon", null);
+  const pub = await uno2(`select * from referencia.ver_link_cobro($1)`, [TOK]);
+  check("sin sesión, el link muestra negocio, concepto, monto y estado", pub.negocio_nombre === "Estudio Ejemplo" && pub.concepto === "Logo para Café La Loma" && Number(pub.monto) === 45000000 && pub.estado === "activo");
+  check("la página pública no entrega nada más", Object.keys(pub).sort().join() === "concepto,estado,medios,monto,negocio_nombre,vence_en");
+  check("muestra la llave Bre-B y los medios activos, en orden (no el desactivado)", JSON.stringify(pub.medios.map((m) => m.tipo)) === JSON.stringify(["breb", "nequi", "mercadopago"]));
+  check("un token inventado no muestra nada", (await n(`select count(*)::int n from referencia.ver_link_cobro('inventado')`)) === 0);
+  await falla("sin sesión no se leen las tablas de links", `select * from negocio.links_cobro`);
+  await falla("sin sesión no se crean links", `select negocio.crear_link_cobro('${N}', 'x', 100)`);
+
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro no ve links ni medios de cobro", (await n(`select count(*)::int n from negocio.links_cobro`)) === 0 && (await n(`select count(*)::int n from negocio.medios_cobro`)) === 0);
+  await falla("la miembro no crea links (aunque registre ventas)", `select negocio.crear_link_cobro('${N}', 'x', 100)`);
+
+  await como("authenticated", U.admin, "leo@estudio.co");
+  await db.query(`select negocio.marcar_link_pagado($1, 'nequi')`, [LINK]);
+  const pag = await uno2(`select l.estado, l.medio_pago, m.categoria, m.monto from negocio.links_cobro l join negocio.movimientos_negocio m on m.id = l.movimiento_id where l.id = $1`, [LINK]);
+  check("al marcarlo pagado se crea el ingreso «Cobros por link»", pag.estado === "pagado" && pag.medio_pago === "nequi" && pag.categoria === "Cobros por link" && Number(pag.monto) === 45000000);
+  await falla("un link pagado no se paga dos veces", `select negocio.marcar_link_pagado('${LINK}')`);
+  const TOK2 = (await uno2(`select negocio.crear_link_cobro($1, 'Anticipo', 1000000) as t`, [N])).t;
+  const L2 = (await uno2(`select id from negocio.links_cobro where concepto = 'Anticipo'`)).id;
+  await db.query(`select negocio.anular_link_cobro($1)`, [L2]);
+  const TOK3 = (await uno2(`select negocio.crear_link_cobro($1, 'Viejo', 1000000, null, negocio.hoy()) as t`, [N])).t;
+  await db.exec(`reset role; select set_config('negocio.servidor', 'si', false); update negocio.links_cobro set vence_en = negocio.hoy() - 1 where concepto = 'Viejo'; select set_config('negocio.servidor', '', false);`);
+  await como("anon", null);
+  const pagado = await uno2(`select estado, medios from referencia.ver_link_cobro($1)`, [TOK]);
+  check("ya pagado: lo dice y no muestra medios de pago", pagado.estado === "pagado" && pagado.medios.length === 0);
+  check("anulado y vencido se ven como tales", (await uno2(`select estado from referencia.ver_link_cobro($1)`, [TOK2])).estado === "anulado" && (await uno2(`select estado from referencia.ver_link_cobro($1)`, [TOK3])).estado === "vencido");
+
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador ve los links y los medios", (await n(`select count(*)::int n from negocio.links_cobro`)) === 3 && (await n(`select count(*)::int n from negocio.medios_cobro`)) === 3);
+  await falla("el contador no marca links pagados", `select negocio.anular_link_cobro('${LINK}')`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve los links", (await n(`select count(*)::int n from negocio.links_cobro`)) === 0);
+  await falla("otro negocio no crea links en el ajeno", `select negocio.crear_link_cobro('${N}', 'x', 100)`);
 }
 
 // ── Otro negocio: aislamiento total ──
