@@ -294,6 +294,14 @@ function ventasTienda(hoy: string): DatosVentas {
       ef("va2", 8_000_000, ayer, "12:00", { medio_pago: "nequi" }),
       ef("va3", 15_000_000, ayer, "18:30"),
       ef("va4", 8_000_000, ayer, "20:00"),
+      // Semanas anteriores (para comparar hoy y los últimos 7 días)
+      ef("vs1", 21_000_000, addDays(hoy, -7), "12:00", { turno_id: null }),
+      ef("vs2", 9_500_000, addDays(hoy, -7), "17:30", { turno_id: null, medio_pago: "nequi" }),
+      ef("vs3", 26_000_000, addDays(hoy, -3), "12:00", { turno_id: null }),
+      ef("vs4", 30_000_000, addDays(hoy, -5), "12:00", { turno_id: null }),
+      ef("vs5", 44_000_000, addDays(hoy, -9), "12:00", { turno_id: null }),
+      ef("vs6", 38_000_000, addDays(hoy, -11), "12:00", { turno_id: null }),
+      ef("vs7", 52_000_000, addDays(hoy, -13), "12:00", { turno_id: null }),
     ],
   };
 }

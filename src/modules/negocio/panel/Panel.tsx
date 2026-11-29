@@ -31,7 +31,7 @@ export function PanelCifras() {
   const dia = new Intl.DateTimeFormat("es-CO", { weekday: "long", timeZone: "America/Bogota" }).format(new Date(`${hoy}T12:00:00-05:00`));
 
   return (
-    <div className={cn("mb-3 grid grid-cols-1 gap-3", conVentas ? "md:grid-cols-3" : "md:grid-cols-1")}>
+    <div className={cn("mb-3 grid gap-3", conVentas ? "grid-cols-2 md:grid-cols-3" : "grid-cols-1")}>
       {caja ? (
         <Cifra
           etiqueta="Disponible hoy"
@@ -51,11 +51,11 @@ function Cifra({ etiqueta, valor, ayuda, href, destacado, tono }: { etiqueta: st
   return (
     <Link
       href={href}
-      className="card animate-in focus-ring flex flex-col p-5 transition-colors hover:bg-elev sm:p-6"
+      className={cn("card animate-in focus-ring flex min-w-0 flex-col p-4 transition-colors hover:bg-elev sm:p-6", destacado && "col-span-2 md:col-span-1")}
       style={destacado ? { background: "var(--char-cobalt)", color: "var(--char-ink)" } : undefined}
     >
       <span className="text-[14px] font-bold">{etiqueta}</span>
-      <span className={cn("figure mt-3 whitespace-nowrap text-[32px] font-bold leading-none sm:text-[40px]", valor < 0 && "text-[var(--status-late-ink)]")} title={formatoMonto(valor)}>
+      <span className={cn("figure mt-3 whitespace-nowrap font-bold leading-none", destacado ? "text-[32px] sm:text-[40px]" : "text-[26px] sm:text-[40px]", valor < 0 && "text-[var(--status-late-ink)]")} title={formatoMonto(valor)}>
         {formatoKpi(valor)}
       </span>
       <span className={cn("mt-2 text-[13px]", !destacado && "text-muted", tono !== undefined && tono !== null && !destacado && (tono >= 0 ? "font-medium text-fg" : "font-medium text-[var(--status-late-ink)]"))}>{ayuda}</span>
