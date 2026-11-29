@@ -1,4 +1,4 @@
-import { CircleEllipsis, House, PiggyBank, ShoppingBag, Building2, Calculator, Contact, FileText, FolderKanban, HandCoins, Landmark, Link2, LayoutDashboard, NotebookPen, Package, ReceiptText, Store, Timer, Truck, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { CalendarCheck, CircleEllipsis, House, PiggyBank, ShoppingBag, Building2, Calculator, Contact, FileText, FolderKanban, HandCoins, Landmark, Link2, LayoutDashboard, NotebookPen, Package, ReceiptText, Store, Timer, Truck, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { puede, puedeVender, type Accion } from "./permisos";
 import { moduloActivo } from "./modulos";
 import type { Miembro, Modulo, ModulosActivos, Rol } from "./tipos";
@@ -30,6 +30,7 @@ export const NAV_NEGOCIO: ItemNegocio[] = [
   { href: "/negocio/proyectos", label: "Proyectos", icon: FolderKanban, permiso: "ver_equipo", modulo: "servicios" },
   { href: "/negocio/horas", label: "Horas", icon: Timer, permiso: "ver_equipo", modulo: "servicios" },
   { href: "/negocio/caja", label: "Caja", icon: Wallet, permiso: "ver_dinero" },
+  { href: "/negocio/pagos", label: "Pagos", icon: CalendarCheck, permiso: "ver_dinero" },
   { href: "/negocio/costos", label: "Costos", icon: Calculator, permiso: "ver_dinero" },
   { href: "/negocio/impuestos", label: "Impuestos", icon: Landmark, permiso: "ver_dinero" },
   { href: "/negocio/locales", label: "Locales y cajas", short: "Locales", icon: Store, permiso: "ver_dinero", modulo: "varios_locales" },

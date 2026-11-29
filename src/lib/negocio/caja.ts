@@ -114,7 +114,7 @@ export interface Punto {
 }
 
 /** Ingresos y gastos que vienen. Los fiados (C3) entran con sus cuotas pendientes; «cuando pueda» no. */
-export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "pagos" | "clientes"> | null, hoy: string, dias: number, fiados: FilaFiado[] = [], deudas: DeudaProveedor[] = [], proveedores: Pick<Proveedor, "id" | "nombre">[] = []): Evento[] {
+export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "pagos" | "clientes"> | null, hoy: string, dias: number, fiados: FilaFiado[] = [], deudas: DeudaProveedor[] = [], proveedores: Pick<Proveedor, "id" | "nombre">[] = [], nomina: { fecha: string; monto: number; quien: string; tipo: string }[] = []): Evento[] {
   const hasta = addDays(hoy, dias);
   const pct = Math.min(100, Math.max(0, f.config.porcentaje_apartar)) / 100;
   const ev: Evento[] = [];
@@ -134,6 +134,12 @@ export function eventosFuturos(f: Finanzas, cartera: Pick<Cartera, "cobros" | "p
     });
   }
   for (const e of eventosFiado(fiados, hoy, dias, pct)) ev.push({ ...e, tipo: "cobro" });
+  // Pagos (Parte 2): nómina y primas pendientes en su fecha (las atrasadas, mañana)
+  for (const p of nomina) {
+    const fecha = p.fecha <= hoy ? addDays(hoy, 1) : p.fecha;
+    if (fecha > hasta) continue;
+    ev.push({ fecha, monto: -p.monto, texto: `${p.tipo === "prima" ? "Prima" : "Nómina"}: ${p.quien}`, tipo: "gasto" });
+  }
   // C5: lo que les debes a tus proveedores sale en su fecha de vencimiento
   for (const d of deudas) {
     if (d.pagado_en) continue;

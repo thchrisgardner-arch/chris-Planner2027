@@ -39,6 +39,7 @@ import type {
   NuevoProyecto,
   NuevaTarea,
   NuevoRegistroHoras,
+  NuevoEmpleado,
   NuevoMedioCobro,
   NuevaVenta,
   NuevoLocal,
@@ -193,6 +194,14 @@ export interface AdaptadorNegocio {
   borrarHoras(registroId: string): Promise<void>;
   /** Costo por hora de una persona (null: quitarlo). Solo dueño y admin */
   guardarCostoMiembro(negocioId: string, miembroId: string, costoHora: number | null): Promise<void>;
+
+  /* ── Pagos (1016): planear, nunca mover dinero. Gestionan dueño y admin; el contador lee ── */
+  guardarEmpleado(negocioId: string, empleadoId: string | null, datos: NuevoEmpleado): Promise<string>;
+  /** Sale de la nómina (no se borra su historial de pagos) */
+  quitarEmpleado(empleadoId: string): Promise<void>;
+  /** Crea el gasto «Nómina» y deja el pago marcado para ese período */
+  marcarPagoNomina(empleadoId: string, periodo: string, concepto: string, monto: number, fecha?: string): Promise<string>;
+  deshacerPagoNomina(pagoId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

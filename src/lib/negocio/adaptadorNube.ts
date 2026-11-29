@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, Asignacion, Cotizacion, CotizacionItem, DatosProyectos, FinanzasProyecto, Proyecto, RegistroHoras, Tarea, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, Asignacion, DatosPagos, Empleado, PagoNomina, Cotizacion, CotizacionItem, DatosProyectos, FinanzasProyecto, Proyecto, RegistroHoras, Tarea, DatosInventario, DeudaProveedor, MovimientoInventario, Producto, ProductoParaVender, Proveedor, VentaItem, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -107,7 +107,7 @@ async function cargarInventario(negocioId: string): Promise<DatosInventario> {
     s.from("productos").select("id, negocio_id, nombre, precio, unidad, existencias, minimo, activo").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
     s.from("productos_costo").select("producto_id, costo").eq("negocio_id", negocioId),
     s.from("movimientos_inventario").select("id, negocio_id, producto_id, tipo, cantidad, venta_id, proveedor_id, nota, creado_por, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }).limit(200),
-    s.from("proveedores").select("id, negocio_id, nombre, whatsapp, notas").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
+    s.from("proveedores").select("id, negocio_id, nombre, whatsapp, notas, llave_breb, cuenta_banco").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
     s.from("deudas_proveedor").select("id, negocio_id, proveedor_id, concepto, monto, vence_en, pagado_en, movimiento_id, created_at").eq("negocio_id", negocioId).order("vence_en", { ascending: true, nullsFirst: false }),
   ]);
   const costoDe = new Map(exigir<{ producto_id: string; costo: number }[]>(costos).map((c) => [c.producto_id, Number(c.costo)]));
@@ -142,6 +142,20 @@ async function cargarProyectos(negocioId: string, gestor: boolean): Promise<Dato
     items: exigir<CotizacionItem[]>(items).map((i) => ({ ...i, cantidad: Number(i.cantidad), valor_unitario: Number(i.valor_unitario) })),
     finanzas: exigir<FinanzasProyecto[]>(finanzas).map((f) => ({ ...f, presupuesto: numOpc(f.presupuesto), tarifa_hora: numOpc(f.tarifa_hora) })),
     costos: exigir<{ miembro_id: string; costo_hora: number }[]>(costos).map((c) => ({ ...c, costo_hora: Number(c.costo_hora) })),
+  };
+}
+
+/** Pagos · la nómina y lo ya pagado (últimos 13 meses) */
+async function cargarPagos(negocioId: string): Promise<DatosPagos> {
+  const s = await db();
+  const desde = new Date(Date.now() - 400 * 864e5).toISOString().slice(0, 10);
+  const [empleados, pagos] = await Promise.all([
+    s.from("empleados").select("id, negocio_id, nombre, cargo, salario, auxilio, pago_neto, costo_mensual, frecuencia, dia_pago, arl_clase, exonerado, referencia_pago, miembro_id, activo").eq("negocio_id", negocioId).is("deleted_at", null).order("nombre"),
+    s.from("pagos_nomina").select("id, empleado_id, periodo, concepto, monto, pagado_en, movimiento_id").eq("negocio_id", negocioId).gte("pagado_en", desde),
+  ]);
+  return {
+    empleados: exigir<Empleado[]>(empleados).map((e) => ({ ...e, salario: Number(e.salario), auxilio: Number(e.auxilio), pago_neto: Number(e.pago_neto), costo_mensual: Number(e.costo_mensual) })),
+    pagos: exigir<PagoNomina[]>(pagos).map((p) => ({ ...p, monto: Number(p.monto) })),
   };
 }
 
@@ -226,7 +240,8 @@ export const adaptadorNube: AdaptadorNegocio = {
       : [null, null, null, null, null];
     const inventario = dinero && negocio.modulos_activos.inventario ? await cargarInventario(negocio.id) : null;
     const proyectos = negocio.modulos_activos.servicios && yo.rol !== "contador" ? await cargarProyectos(negocio.id, puede(yo.rol, "editar_dinero")) : null;
-    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar, inventario, proyectos };
+    const pagos = dinero ? await cargarPagos(negocio.id) : null;
+    return { negocio, yo, miembros: miembros.filter((m) => m.activo), invitaciones, cartera, finanzas, fiado, ventas, cobrar, inventario, proyectos, pagos };
   },
 
   async actualizarNegocio(negocioId, cambio) {
@@ -706,6 +721,28 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async borrarHoras(registroId) {
     exigir(await (await db()).from("registros_horas").delete().eq("id", registroId));
+  },
+
+  /* ── Pagos ── */
+  async guardarEmpleado(negocioId, empleadoId, datos) {
+    const s = await db();
+    if (empleadoId) {
+      exigir(await s.from("empleados").update(datos).eq("id", empleadoId));
+      return empleadoId;
+    }
+    return exigir<{ id: string }>(await s.from("empleados").insert({ ...datos, negocio_id: negocioId }).select("id").single()).id;
+  },
+
+  async quitarEmpleado(empleadoId) {
+    exigir(await (await db()).from("empleados").update({ activo: false, deleted_at: new Date().toISOString() }).eq("id", empleadoId));
+  },
+
+  async marcarPagoNomina(empleadoId, periodo, concepto, monto, fecha) {
+    return exigir<string>(await (await db()).rpc("marcar_pago_nomina", { p_empleado: empleadoId, p_periodo: periodo, p_concepto: concepto, p_monto: monto, p_fecha: fecha ?? null }));
+  },
+
+  async deshacerPagoNomina(pagoId) {
+    exigir(await (await db()).rpc("deshacer_pago_nomina", { p_pago: pagoId }));
   },
 
   async guardarCostoMiembro(negocioId, miembroId, costoHora) {

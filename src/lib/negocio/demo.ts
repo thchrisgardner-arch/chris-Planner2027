@@ -13,7 +13,10 @@ import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
 import { cajaPermitida } from "./ventas";
 import { numeroCotizacion, totalesCotizacion } from "./proyectos";
-import type { DatosProyectos, Cotizacion, DatosInventario, Producto, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import { CLAVES_COSTO_EMPLEADO } from "@/lib/calculadoras/costoEmpleado";
+import { parametrosEnFecha } from "@/lib/calculadoras/parametros";
+import { calcularPagoEmpleado, fechasPagoEmpleado } from "./pagos";
+import type { DatosPagos, Empleado, DatosProyectos, Cotizacion, DatosInventario, Producto, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -148,7 +151,6 @@ function finanzasEjemplo(hoy: string): Finanzas {
     caja: { saldo_base: 420_000_000, fecha_base: addDays(hoy, -3), updated_at: `${addDays(hoy, -3)}T15:00:00.000Z` },
     config: { porcentaje_apartar: 15, regimen: "simple" },
     movimientos: [
-      mov("f1", { categoria: "Nómina", descripcion: "Nómina", monto: 550_000_000, fecha: addDays(hoy, 17), es_fijo: true, recurrencia: "mensual" }),
       mov("f2", { categoria: "Arriendo", descripcion: "Arriendo de la oficina", monto: 120_000_000, fecha: addDays(hoy, 5), es_fijo: true, recurrencia: "mensual" }),
       mov("f3", { categoria: "Software", descripcion: "Software de diseño", monto: 25_000_000, fecha: addDays(hoy, 9), es_fijo: true, recurrencia: "mensual" }),
       mov("f4", { tipo: "ingreso", categoria: "Mensualidades", descripcion: "Mensualidades de clientes", monto: 750_000_000, fecha: addDays(hoy, 20), es_fijo: true, recurrencia: "mensual" }),
@@ -373,7 +375,6 @@ function finanzasTienda(hoy: string): Finanzas {
     movimientos: [
       mov("tf1", { categoria: "Arriendo", descripcion: "Arriendo del local", monto: 90_000_000, fecha: addDays(hoy, 3), es_fijo: true, recurrencia: "mensual" }),
       mov("tf2", { categoria: "Servicios públicos", descripcion: "Luz y agua", monto: 25_000_000, fecha: addDays(hoy, 12), es_fijo: true, recurrencia: "mensual" }),
-      mov("tf3", { categoria: "Nómina", descripcion: "Pago a Yeison", monto: 95_000_000, fecha: addDays(hoy, 8), es_fijo: true, recurrencia: "quincenal" }),
       mov("tf4", { categoria: "Mercancía", descripcion: "Pedido al distribuidor", monto: 120_000_000, fecha: addDays(hoy, 5), es_fijo: true, recurrencia: "quincenal" }),
       mov("tf5", { tipo: "ingreso", categoria: "Ventas", descripcion: "Ventas de mostrador (promedio)", monto: 160_000_000, fecha: addDays(hoy, 7), es_fijo: true, recurrencia: "semanal" }),
     ],
@@ -435,7 +436,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), inventario: inventarioTienda(id, hoy), proyectos: { cotizaciones: [], items: [], proyectos: [], finanzas: [], tareas: [], horas: [], costos: [] } as DatosProyectos, borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), inventario: inventarioTienda(id, hoy), pagos: pagosDemo(id, hoy, true), proyectos: { cotizaciones: [], items: [], proyectos: [], finanzas: [], tareas: [], horas: [], costos: [] } as DatosProyectos, borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -449,7 +450,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, proyectos: proyectosEstudio(id, hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), inventario: { productos: [], movimientos: [], proveedores: [], deudas: [] } as DatosInventario, pagos: pagosDemo(id, hoy, false), proyectos: proyectosEstudio(id, hoy), borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -565,6 +566,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
       cobrar: puede(r, "ver_dinero") ? structuredClone(estado.cobrar) : null,
       inventario: puede(r, "ver_dinero") && estado.negocio.modulos_activos.inventario ? structuredClone(estado.inventario) : null,
       proyectos: estado.negocio.modulos_activos.servicios && r !== "contador" ? vistaProyectos() : null,
+      pagos: puede(r, "ver_dinero") ? structuredClone(estado.pagos) : null,
     };
   },
 
@@ -1363,6 +1365,47 @@ export const adaptadorDemo: AdaptadorNegocio = {
     if (costoHora !== null) p.costos.push({ miembro_id: miembroId, costo_hora: costoHora });
   },
 
+  /* ── Pagos (como 1016: gestionan dueño y admin; marcar pagado crea el gasto «Nómina») ── */
+  async guardarEmpleado(_id, empleadoId, datos) {
+    exigir("editar_dinero");
+    if (!datos.nombre.trim()) throw new ErrorNegocio("Escribe el nombre.");
+    if (!(datos.salario > 0)) throw new ErrorNegocio("Escribe el salario.");
+    if (empleadoId) {
+      Object.assign(estado.pagos.empleados.find((e) => e.id === empleadoId) ?? {}, datos);
+      return empleadoId;
+    }
+    const id = `em-${++secuencia}`;
+    estado.pagos.empleados.push({ ...datos, id, negocio_id: estado.negocio.id });
+    return id;
+  },
+
+  async quitarEmpleado(empleadoId) {
+    exigir("editar_dinero");
+    estado.pagos.empleados = estado.pagos.empleados.filter((e) => e.id !== empleadoId);
+  },
+
+  async marcarPagoNomina(empleadoId, periodo, concepto, monto, fecha) {
+    exigir("editar_dinero");
+    const e = estado.pagos.empleados.find((x) => x.id === empleadoId);
+    if (!e) throw new ErrorNegocio("Esa persona no está en la nómina.");
+    if (!(monto > 0)) throw new ErrorNegocio("El pago debe ser mayor a cero.");
+    if (estado.pagos.pagos.some((p) => p.empleado_id === empleadoId && p.periodo === periodo)) throw new ErrorNegocio("Ese pago ya está marcado.");
+    const f = fecha ?? todayISO();
+    const movId = `m-${++secuencia}`;
+    agregarMovimiento({ id: movId, tipo: "gasto", categoria: "Nómina", descripcion: `${e.nombre} · ${concepto}`, moneda: "COP", monto, fecha: f, cobro_id: null, es_fijo: false, recurrencia: null });
+    const id = `pn-${++secuencia}`;
+    estado.pagos.pagos.push({ id, empleado_id: empleadoId, periodo, concepto, monto, pagado_en: f, movimiento_id: movId });
+    return id;
+  },
+
+  async deshacerPagoNomina(pagoId) {
+    exigir("editar_dinero");
+    const p = estado.pagos.pagos.find((x) => x.id === pagoId);
+    if (!p) return;
+    if (p.movimiento_id) quitarMovimiento(p.movimiento_id);
+    estado.pagos.pagos = estado.pagos.pagos.filter((x) => x.id !== pagoId);
+  },
+
   async guardarAsignaciones(_id, miembroId, lista) {
     exigir("gestionar_equipo");
     if (!estado.miembros.some((m) => m.id === miembroId)) throw new ErrorNegocio("Esa persona no está en el equipo.");
@@ -1393,8 +1436,8 @@ function inventarioTienda(negocioId: string, hoy: string): DatosInventario {
     productos,
     movimientos: [ent("mi1", "pr3", 24, 2, "pv1"), ent("mi2", "pr4", 120, 4, "pv2"), ent("mi3", "pr2", 40, 9, "pv1")],
     proveedores: [
-      { id: "pv1", negocio_id: negocioId, nombre: "Distribuidora El Prado", whatsapp: "+573001112233", notas: "Pasa los martes y viernes." },
-      { id: "pv2", negocio_id: negocioId, nombre: "Huevos La Granja", whatsapp: "+573104445566", notas: null },
+      { id: "pv1", negocio_id: negocioId, nombre: "Distribuidora El Prado", whatsapp: "+573001112233", notas: "Pasa los martes y viernes.", llave_breb: "@elprado", cuenta_banco: null },
+      { id: "pv2", negocio_id: negocioId, nombre: "Huevos La Granja", whatsapp: "+573104445566", notas: null, llave_breb: null, cuenta_banco: "Davivienda ahorros 0570-9876-5432" },
     ],
     deudas: [
       { id: "dp1", negocio_id: negocioId, proveedor_id: "pv1", concepto: "Pedido de gaseosas", monto: 35_000_000, vence_en: addDays(hoy, 5), pagado_en: null, movimiento_id: null, created_at: `${addDays(hoy, -2)}T14:00:00.000Z` },
@@ -1477,6 +1520,24 @@ function proyectosEstudio(id: string, hoy: string): DatosProyectos {
     { miembro_id: m("demo-sofi"), costo_hora: 3_200_000 },
   ];
   return { cotizaciones, items, proyectos, finanzas, tareas, horas, costos };
+}
+
+/** Nómina del demo: el pago y el costo salen de la misma calculadora que usa la app */
+function pagosDemo(negocioId: string, hoy: string, tienda: boolean): DatosPagos {
+  const P = parametrosEnFecha(datosReferencia.parametros, [...CLAVES_COSTO_EMPLEADO, "salud_trabajador_pct", "pension_trabajador_pct"], hoy).P;
+  const smlmv = Math.round((P.smlmv ?? 1_750_905) * 100);
+  const emp = (id: string, nombre: string, cargo: string, salario: number, frecuencia: Empleado["frecuencia"], referencia: string, miembro: string | null): Empleado => {
+    const c = calcularPagoEmpleado(salario, frecuencia, 1, false, P);
+    return { id, negocio_id: negocioId, nombre, cargo, salario, auxilio: c.auxilio, pago_neto: c.pagoNeto, costo_mensual: c.costoMensual, frecuencia, dia_pago: 30, arl_clase: 1, exonerado: false, referencia_pago: referencia, miembro_id: miembro ? `m-${negocioId}-${miembro}` : null, activo: true };
+  };
+  const empleados = tienda
+    ? [emp("em-yeison", "Yeison", "Vendedor de mostrador", smlmv, "quincenal", "Nequi 320 555 0142", "demo-yeison"), emp("em-marta", "Marta", "Administradora", 260_000_000, "mensual", "Bancolombia ahorros 123-456789-01", "demo-marta")]
+    : [emp("em-leo", "Leo", "Productor", 450_000_000, "mensual", "Davivienda ahorros 0570-1234-5678", "demo-leo"), emp("em-sofi", "Sofi", "Diseñadora junior", 220_000_000, "quincenal", "Llave @sofidiseña", "demo-sofi")];
+  // Lo de los últimos 45 días ya se pagó, menos lo de esta semana (para que haya algo por pagar)
+  const pagos = empleados.flatMap((e) =>
+    fechasPagoEmpleado(e, addDays(hoy, -45), addDays(hoy, -6)).map((f) => ({ id: `pn-${e.id}-${f.periodo}`, empleado_id: e.id, periodo: f.periodo, concepto: f.concepto, monto: e.pago_neto, pagado_en: f.fecha, movimiento_id: null })),
+  );
+  return { empleados, pagos };
 }
 
 /** Como negocio.caja_permitida (1012) */

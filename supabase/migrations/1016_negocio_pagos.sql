@@ -20,6 +20,8 @@ create table if not exists negocio.empleados (
   nombre text not null check (char_length(btrim(nombre)) between 1 and 80),
   cargo text check (cargo is null or char_length(cargo) <= 60),
   salario bigint not null check (salario > 0),
+  -- Auxilio de transporte del mes (0 si gana más de 2 SMLMV): cuenta para la prima
+  auxilio bigint not null default 0 check (auxilio >= 0),
   -- Lo que le llega en cada pago (salario + auxilio − aportes del trabajador, dividido si es quincenal)
   pago_neto bigint not null check (pago_neto > 0),
   -- Lo que le cuesta al negocio al mes (con prestaciones y aportes)
@@ -37,6 +39,7 @@ create table if not exists negocio.empleados (
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
 );
+alter table negocio.empleados add column if not exists auxilio bigint not null default 0 check (auxilio >= 0);
 create index if not exists empleados_negocio on negocio.empleados (negocio_id, nombre);
 
 create table if not exists negocio.pagos_nomina (

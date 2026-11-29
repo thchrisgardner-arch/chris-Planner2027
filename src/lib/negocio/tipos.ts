@@ -137,6 +137,8 @@ export interface DatosNegocio {
   inventario?: DatosInventario | null;
   /** Cotizaciones, proyectos, tareas y horas (N4): dueño, admin y Miembro (sin plata), con el módulo encendido */
   proyectos?: DatosProyectos | null;
+  /** Nómina y pagos hechos (Parte 2): quienes ven dinero */
+  pagos?: DatosPagos | null;
 }
 
 export interface OpcionesInvitacion {
@@ -638,9 +640,12 @@ export interface Proveedor {
   /** E.164 (+57…) */
   whatsapp: string | null;
   notas: string | null;
+  /** Referencias de pago (solo como dato: Poku Poku no paga) */
+  llave_breb?: string | null;
+  cuenta_banco?: string | null;
 }
 
-export type NuevoProveedor = Pick<Proveedor, "nombre" | "whatsapp" | "notas">;
+export type NuevoProveedor = Pick<Proveedor, "nombre" | "whatsapp" | "notas" | "llave_breb" | "cuenta_banco">;
 
 export interface DeudaProveedor {
   id: string;
@@ -793,4 +798,46 @@ export interface DatosProyectos {
   horas: RegistroHoras[];
   /** Costo por hora de cada persona (centavos COP) */
   costos: { miembro_id: string; costo_hora: number }[];
+}
+
+/* ───────── Pagos (Parte 2): planear la nómina y los pagos. Poku Poku no mueve dinero ───────── */
+
+export interface Empleado {
+  id: string;
+  negocio_id: string;
+  nombre: string;
+  cargo: string | null;
+  /** Centavos COP al mes */
+  salario: number;
+  auxilio: number;
+  /** Lo que le llega en cada pago */
+  pago_neto: number;
+  /** Lo que le cuesta al negocio al mes */
+  costo_mensual: number;
+  frecuencia: "mensual" | "quincenal";
+  dia_pago: number;
+  arl_clase: 1 | 2 | 3 | 4 | 5;
+  exonerado: boolean;
+  /** Solo referencia (llave o cuenta): nunca se usa para pagar desde la app */
+  referencia_pago: string | null;
+  miembro_id: string | null;
+  activo: boolean;
+}
+
+export type NuevoEmpleado = Omit<Empleado, "id" | "negocio_id">;
+
+export interface PagoNomina {
+  id: string;
+  empleado_id: string;
+  periodo: string;
+  concepto: string;
+  monto: number;
+  pagado_en: string;
+  movimiento_id: string | null;
+}
+
+/** Solo dueño, admin y contador (salarios privados) */
+export interface DatosPagos {
+  empleados: Empleado[];
+  pagos: PagoNomina[];
 }

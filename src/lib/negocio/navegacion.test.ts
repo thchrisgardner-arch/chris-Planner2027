@@ -13,7 +13,7 @@ describe("5 secciones", () => {
     expect(ids(s)).toEqual(["inicio", "vender", "me_deben", "mi_plata", "mas"]);
     expect(de(s, "vender")!.items.map((i) => i.href)).toEqual(["/negocio/ventas", "/negocio/cobrar"]);
     expect(de(s, "me_deben")!.href).toBe("/negocio/me-deben");
-    expect(de(s, "mi_plata")!.items.map((i) => i.href)).toEqual(["/negocio/caja", "/negocio/costos", "/negocio/impuestos"]);
+    expect(de(s, "mi_plata")!.items.map((i) => i.href)).toEqual(["/negocio/caja", "/negocio/pagos", "/negocio/costos", "/negocio/impuestos"]);
     expect(de(s, "mas")!.href).toBe("/negocio/mas");
   });
   it("en un estudio de servicios, Vender lleva a cobrar por link y cotizaciones", () => {

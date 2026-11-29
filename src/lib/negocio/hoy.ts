@@ -8,6 +8,7 @@ import { filasCartera, formatoMonto } from "./cartera";
 import { ocurrencias, type AlertaCaja } from "./caja";
 import { filasFiado } from "./fiado";
 import { productosPorAcabarse } from "./inventario";
+import { pagosPlaneados } from "./pagos";
 import { puede } from "./permisos";
 import type { DatosNegocio } from "./tipos";
 
@@ -114,6 +115,24 @@ export function hoyTeToca(datos: DatosNegocio, hoy: string, alertasCaja: AlertaC
     }
   }
 
+  // Nómina de los próximos 7 días (y la atrasada) y la prima desde 30 días antes
+  if (datos.pagos && gestor) {
+    for (const p of pagosPlaneados(datos.pagos.empleados, datos.pagos.pagos, [], [], hoy, 30)) {
+      if (p.pagado || (p.tipo === "nomina" && p.fecha > addDays(hoy, 7))) continue;
+      const d = diffDays(p.fecha, hoy);
+      items.push({
+        id: `nomina-${p.id}`,
+        tipo: "pago",
+        titulo: p.tipo === "prima" ? `Prima de ${p.quien}: ${formatoMonto(p.monto)}` : `Pagarle ${formatoMonto(p.monto)} a ${p.quien}`,
+        detalle: `${p.concepto} · ${cuando(p.fecha, hoy)}`,
+        urgencia: d < 0 ? "late" : d <= (p.tipo === "prima" ? 7 : 1) ? "warn" : "ok",
+        fecha: p.fecha,
+        href: "/negocio/pagos",
+        accion: "Pagar",
+      });
+    }
+  }
+
   // Deudas con proveedores vencidas o de esta semana
   if (datos.inventario && gestor && m.inventario) {
     for (const d of datos.inventario.deudas) {
@@ -126,8 +145,8 @@ export function hoyTeToca(datos: DatosNegocio, hoy: string, alertasCaja: AlertaC
         detalle: `${d.concepto} · ${cuando(d.vence_en, hoy)}`,
         urgencia: d.vence_en < hoy ? "late" : diffDays(d.vence_en, hoy) <= 2 ? "warn" : "ok",
         fecha: d.vence_en,
-        href: "/negocio/proveedores",
-        accion: "Ver",
+        href: "/negocio/pagos",
+        accion: "Pagar",
       });
     }
   }

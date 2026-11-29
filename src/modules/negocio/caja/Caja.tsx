@@ -1,5 +1,6 @@
 "use client";
 
+import { pagosPlaneados } from "@/lib/negocio/pagos";
 import { useMemo, useState } from "react";
 import { ArrowDownLeft, ArrowUpRight, CircleAlert, Pencil, Plus, Repeat, Trash2, Wallet } from "lucide-react";
 import Link from "@/components/Enlace";
@@ -53,7 +54,8 @@ export function useCaja(datos: DatosNegocio | null) {
     const disponible = saldo - bolsillo;
     const fiados = datos?.fiado ? filasFiado(datos.fiado, datos.cartera?.clientes ?? [], hoy) : [];
     const inv = datos?.negocio.modulos_activos.inventario ? datos.inventario : null;
-    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90, fiados, inv?.deudas ?? [], inv?.proveedores ?? []);
+    const nomina = datos?.pagos ? pagosPlaneados(datos.pagos.empleados, datos.pagos.pagos, [], [], hoy, 90).filter((p) => !p.pagado) : [];
+    const eventos = eventosFuturos(f, datos?.cartera ?? null, hoy, 90, fiados, inv?.deudas ?? [], inv?.proveedores ?? [], nomina);
     const puntos = proyectar(disponible, eventos, hoy, 90);
     const colchon = fijosMensuales(f);
     return {
