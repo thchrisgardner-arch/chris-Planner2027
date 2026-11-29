@@ -10,7 +10,7 @@ const filas = datos.parametros.map(
     `  (${[p.clave, p.vigente_desde, p.vigente_hasta, p.valor, p.unidad, p.descripcion, p.fuente_nombre, p.fuente_url, datos.verificado_en, datos.verificado_en, p.notas].map(q).join(", ")})`,
 );
 const temporadas = datos.temporadas.map((t) => `  (${[t.clave, t.nombre, t.descripcion, t.regla_fecha, t.orden].map(q).join(", ")})`);
-const tarifas = datos.tarifas_medio_pago.map((t) => `  (${[t.medio, t.nombre, t.pct, t.fijo, t.iva_sobre_comision, t.fecha_referencia, t.fuente].map((v) => (typeof v === "boolean" ? String(v) : q(v))).join(", ")})`);
+const tarifas = datos.tarifas_medio_pago.map((t) => `  (${[t.clave, t.medio, t.nombre, t.pct, t.fijo, t.iva_sobre_comision, t.retencion_pct, t.fecha_referencia, t.fuente].map((v) => (typeof v === "boolean" ? String(v) : q(v))).join(", ")})`);
 
 const sql = `-- ═══════════════════════════════════════════════════════════════
 -- Poku Poku Negocio · C1 · Valores de referencia (parámetros legales, temporadas, tarifas)
@@ -31,10 +31,10 @@ values
 ${temporadas.join(",\n")}
 on conflict (clave) do nothing;
 
-insert into referencia.tarifas_medio_pago_ref (medio, nombre, pct, fijo, iva_sobre_comision, fecha_referencia, fuente)
+insert into referencia.tarifas_medio_pago_ref (clave, medio, nombre, pct, fijo, iva_sobre_comision, retencion_pct, fecha_referencia, fuente)
 values
 ${tarifas.join(",\n")}
-on conflict (medio) do nothing;
+on conflict (clave) do nothing;
 `;
 writeFileSync("supabase/migrations/1005_referencia_valores.sql", sql);
 console.log(`1005 generada: ${filas.length} parámetros, ${temporadas.length} temporadas, ${tarifas.length} tarifas.`);

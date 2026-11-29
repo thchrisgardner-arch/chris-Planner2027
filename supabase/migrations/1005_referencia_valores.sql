@@ -74,7 +74,15 @@ values
   ('navidad', 'Navidad', 'Prima de diciembre, regalos, novenas y fin de año.', 'Desde el 1 de diciembre hasta el 6 de enero', 5)
 on conflict (clave) do nothing;
 
-insert into referencia.tarifas_medio_pago_ref (medio, nombre, pct, fijo, iva_sobre_comision, fecha_referencia, fuente)
+insert into referencia.tarifas_medio_pago_ref (clave, medio, nombre, pct, fijo, iva_sobre_comision, retencion_pct, fecha_referencia, fuente)
 values
-  ('efectivo', 'Efectivo', 0, 0, false, '2026-11-28', 'Sin comisión')
-on conflict (medio) do nothing;
+  ('efectivo', 'efectivo', 'Efectivo', 0, 0, false, 0, '2026-11-28', 'Sin comisión'),
+  ('nequi', 'nequi', 'Nequi o Daviplata (transferencia, QR o llave)', 0, 0, false, 0, '2026-11-28', 'Recibir de personas no tiene costo (prensa 2025–2026). Sin retefuente para billeteras desde nov-2025.'),
+  ('breb', 'breb', 'Bre-B (llaves)', 0, 0, false, 0, '2026-11-28', 'Banco de la República: cada entidad define sus tarifas; por defecto sin costo. Retefuente 0 % desde nov-2025.'),
+  ('datafono_wompi', 'tarjeta', 'Tarjeta con Wompi o Nequi Negocios', 1.99, 0, true, 1.5, '2026-10-03', 'Enter.co (3 oct 2026). Retefuente 1,5 % sobre ventas con tarjeta: puede ser 0 % según la norma vigente; no aplica a personas naturales no responsables de IVA con RUT en algunos adquirentes.'),
+  ('datafono_bold', 'tarjeta', 'Datáfono Bold (Visa o Mastercard)', 2.69, 300, true, 1.5, '2026-10-01', 'Referencia de blogs 2026; la tarifa oficial publicada en 2023 era 2,89 % + $300. Retefuente 1,5 %: puede ser 0 % según la norma vigente.'),
+  ('qr_wompi', 'qr', 'QR de Wompi', 1, 0, true, 0, '2026-10-03', 'Enter.co y Cambio Colombia (sep–oct 2026).'),
+  ('link_wompi', 'link_pago', 'Link de pago Wompi', 2.65, 700, true, 0, '2026-10-03', 'Enter.co (3 oct 2026). Si te pagan con tarjeta pueden descontarte retefuente.'),
+  ('link_bold', 'link_pago', 'Link de pago Bold (Visa o Mastercard)', 2.99, 900, true, 0, '2026-09-11', 'Referencia de blogs 2026 para ventas hasta $10 M al mes. Si te pagan con tarjeta pueden descontarte retefuente.'),
+  ('link_mercadopago', 'link_pago', 'Link de pago Mercado Pago (dinero al instante)', 3.29, 800, true, 0, '2026-11-28', 'mercadopago.com.co/herramientas-para-vender/link-de-pago (28 nov 2026). A 7 días: 2,99 %; a 14 días: 2,79 %.')
+on conflict (clave) do nothing;

@@ -216,11 +216,13 @@ end $$;
 -- Tarifas de referencia de los medios de pago (no son legales: cambian seguido, cada negocio las corrige)
 create table if not exists referencia.tarifas_medio_pago_ref (
   id uuid primary key default gen_random_uuid(),
-  medio text not null unique check (medio in ('efectivo','nequi','breb','tarjeta','link_pago','otro')),
+  clave text not null unique check (clave ~ '^[a-z0-9_]{2,40}$'),
+  medio text not null check (medio in ('efectivo','nequi','breb','tarjeta','qr','link_pago','otro')),
   nombre text not null,
   pct numeric(6,3) not null default 0 check (pct >= 0 and pct < 100),
   fijo bigint not null default 0 check (fijo >= 0),           -- en centavos COP
   iva_sobre_comision boolean not null default false,
+  retencion_pct numeric(6,3) not null default 0 check (retencion_pct >= 0 and retencion_pct < 100),  -- retefuente, reteIVA…
   fecha_referencia date not null,
   fuente text not null,
   created_at timestamptz not null default now(),
