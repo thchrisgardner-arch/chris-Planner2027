@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUpRight, Check } from "lucide-react";
+import { ArrowUpRight, Check, MessageCircle } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { Logo } from "@/components/layout/Logo";
 import { elegirEspacio, leerEspacio, type Espacio } from "@/lib/espacio";
@@ -14,6 +14,9 @@ import { cn } from "@/utils/cn";
  * con Brote; Mi negocio en cobalto con Tuerca, dentro de su propio [data-espacio="negocio"].
  * Sobre el verde y el cobalto el texto es siempre tinta (nunca blanco).
  */
+/** Número de WhatsApp de Poku Poku (solo dígitos, con indicativo: 573001234567). Sin número, no se muestra el botón. */
+const WHATSAPP_SOPORTE = (process.env.NEXT_PUBLIC_WHATSAPP_SOPORTE ?? "").replace(/\D/g, "");
+
 export function DondeTrabajas() {
   const router = useRouter();
   const [recordar, setRecordar] = useState(false);
@@ -39,8 +42,20 @@ export function DondeTrabajas() {
   return (
     <main className="min-h-dvh px-4 pb-10 pt-5 sm:px-6" style={{ background: "var(--color-brand)", color: "var(--char-ink)" }}>
       <div className="mx-auto flex max-w-[1040px] flex-col">
-        <header className="flex items-center">
-          <Logo />
+        <header className="flex items-center justify-between gap-3">
+          <Logo grande />
+          {WHATSAPP_SOPORTE ? (
+            <a
+              href={`https://wa.me/${WHATSAPP_SOPORTE}?text=${encodeURIComponent("Hola, Poku Poku. Tengo una pregunta.")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="focus-ring inline-flex h-11 shrink-0 items-center gap-2 rounded-full bg-[#0a0a0a] px-4 text-[14px] font-medium text-white transition-transform duration-200 hover:-translate-y-0.5 sm:h-12 sm:px-6 sm:text-[15px]"
+            >
+              <MessageCircle size={18} aria-hidden />
+              <span className="sm:hidden">WhatsApp</span>
+              <span className="hidden sm:inline">Hablar por WhatsApp</span>
+            </a>
+          ) : null}
         </header>
 
         <section className="mt-12 text-center sm:mt-16" aria-labelledby="donde">
