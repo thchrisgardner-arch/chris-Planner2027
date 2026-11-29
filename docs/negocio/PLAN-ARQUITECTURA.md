@@ -3,7 +3,9 @@
 > **Aprobado el 28 nov 2026** con los ajustes de la §11. Base: `main` en `34fa3d0`.
 > Se implementa fase por fase con visto bueno entre cada una. **Después de N3 se detiene** para probar con negocios reales antes de N4.
 >
-> **Estado (28 nov 2026):** N1, N2 y N3 hechas (ramas `negocio/n1-base`, `negocio/n2-cobros`, `negocio/n3-caja`). En pausa para pruebas con negocios reales. Migraciones a ejecutar: 1001, 1002 y 1003.
+> **Estado (28 nov 2026):** N1, N2 y N3 hechas (ramas `negocio/n1-base`, `negocio/n2-cobros`, `negocio/n3-caja`). Migraciones a ejecutar: 1001, 1002 y 1003.
+>
+> **Ampliación C (productos + servicios), aprobada el 28 nov 2026:** ver `PLAN-AMPLIACION-C.md`. Orden: C1 → C2 → C3 → ⛔ parada para probar con negocios de Barranquilla → C4 → C5 → N4 → C6 → N5 → N6 → N7.
 
 ---
 
@@ -423,7 +425,7 @@ En total son unos **42–53 días** de trabajo. Cada fase cierra con:
 
 - **TRM (N6).** Fuente oficial: el conjunto de datos abierto «Tasa de Cambio Representativa del Mercado» de la Superintendencia Financiera en datos.gov.co (API Socrata). Se consulta una vez al día desde el servidor y se guarda en `tasas_cambio`. Si falla, se usa la última tasa con su fecha y la persona puede escribir la suya.
 - **Exportación (N7).** Un CSV o XLSX (`write-excel-file` ya está instalado) por tipo de dato. Columnas propuestas para movimientos: `Fecha (DD/MM/AAAA) · Tipo · Tercero · NIT/Cédula · Concepto · Categoría · Centro de costo (proyecto) · Moneda · Valor · Tasa · Valor COP · Referencia`. Antes de cerrar N7 hay que **validarlas contra las plantillas oficiales de importación de Alegra y de Siigo**, que no tengo a mano y pueden cambiar. Las documento cuando las tenga.
-- **Fuera de alcance:** facturación electrónica DIAN, nómina, inventario, chat, pagos reales y la API de WhatsApp Business.
+- **Fuera de alcance:** facturación electrónica DIAN, nómina (las calculadoras de la ampliación C son estimados), inventario avanzado (códigos de barras, multibodega), chat, pagos reales y la API de WhatsApp Business. El inventario **básico** entra en C5 (anexo C, D1).
 
 ---
 
