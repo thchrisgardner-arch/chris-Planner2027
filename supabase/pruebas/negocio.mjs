@@ -64,6 +64,9 @@ check("1004 se ejecuta dos veces sin errores", true);
 await correr("1005_referencia_valores.sql");
 await correr("1005_referencia_valores.sql");
 check("1005 (valores de referencia) se ejecuta dos veces sin errores", true);
+await correr("1006_negocio_herramientas.sql");
+await correr("1006_negocio_herramientas.sql");
+check("1006 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -347,6 +350,27 @@ check("el SMLMV vigente hoy viene de la tabla", Number((await db.query(`select r
 check("recargo dominical: 80 % el 30 jun 2026 y 90 % el 1 jul 2026", Number((await db.query(`select referencia.parametro('recargo_dominical_pct', '2026-06-30') as v`)).rows[0].v) === 80 && Number((await db.query(`select referencia.parametro('recargo_dominical_pct', '2026-07-01') as v`)).rows[0].v) === 90);
 check("jornada: 42 h desde el 15 jul 2026", Number((await db.query(`select referencia.parametro('jornada_max_semanal', '2026-07-15') as v`)).rows[0].v) === 42);
 check("hay temporadas de plantilla", (await n(`select count(*)::int n from referencia.temporadas_plantilla`)) === 5);
+
+// ── C2: caja de herramientas ──
+await como("authenticated", U.duena, "ana@estudio.co");
+await db.query(`insert into negocio.tarifas_medio_pago (negocio_id, clave, medio, nombre, pct, fijo, iva_sobre_comision) values ($1, 'datafono_bold', 'tarjeta', 'Datáfono', 2.5, 30000, true)`, [N]);
+await db.query(`insert into negocio.calculos_guardados (negocio_id, calculadora, nombre, entradas, resultado) values ($1, 'precio', 'Almuerzo ejecutivo', '{"costo": 9000}', '{"precioConIva": 15000}')`, [N]);
+check("la dueña guarda su tarifa y un cálculo", (await n(`select count(*)::int n from negocio.calculos_guardados`)) === 1);
+await falla("no se repite la misma tarifa en el negocio", `insert into negocio.tarifas_medio_pago (negocio_id, clave, medio, nombre) values ('${N}', 'datafono_bold', 'tarjeta', 'Otra')`);
+await falla("una calculadora inventada no se guarda", `insert into negocio.calculos_guardados (negocio_id, calculadora, nombre, entradas, resultado) values ('${N}', 'nomina', 'x', '{}', '{}')`);
+await como("authenticated", U.admin, "leo@estudio.co");
+check("el admin ve los cálculos guardados", (await n(`select count(*)::int n from negocio.calculos_guardados`)) === 1);
+await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+await como("authenticated", U.contador, "conta@firma.co");
+check("el contador ve las tarifas del negocio", (await n(`select count(*)::int n from negocio.tarifas_medio_pago`)) === 1);
+check("el contador no ve los cálculos guardados (costos y márgenes)", (await n(`select count(*)::int n from negocio.calculos_guardados`)) === 0);
+await falla("el contador no cambia tarifas", `insert into negocio.tarifas_medio_pago (negocio_id, clave, medio, nombre) values ('${N}', 'nequi', 'nequi', 'Nequi')`);
+await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+check("la miembro no ve tarifas ni cálculos", (await n(`select count(*)::int n from negocio.tarifas_medio_pago`)) === 0 && (await n(`select count(*)::int n from negocio.calculos_guardados`)) === 0);
+await falla("la miembro no guarda cálculos en el negocio", `insert into negocio.calculos_guardados (negocio_id, calculadora, nombre, entradas, resultado) values ('${N}', 'precio', 'x', '{}', '{}')`);
+await como("anon", null);
+check("sin sesión se leen las tarifas de referencia", (await n(`select count(*)::int n from referencia.tarifas_medio_pago_ref`)) >= 5);
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
