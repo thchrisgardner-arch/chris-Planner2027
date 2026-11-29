@@ -2,9 +2,9 @@
 
 import { almacenPendientes, almacenSync } from "@/lib/sync/almacenes";
 import Link from "@/components/Enlace";
-import { usePathname } from "next/navigation";
 import { useMemo } from "react";
-import { LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { ArrowLeftRight, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { olvidarEleccion } from "@/lib/espacio";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
 import { LOCAL_LOGIN_ENABLED } from "@/services/localAuth";
@@ -12,7 +12,8 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { isScheduled, logFor } from "@/modules/habits/selectors";
 import { cn } from "@/utils/cn";
 import { LogoMark, Logo } from "./Logo";
-import { MAIN_NAV, isActive, type NavItem } from "./nav";
+import { MAIN_NAV, type NavItem } from "./nav";
+import { RielItem } from "./RielItem";
 
 /* ───────── Contadores reales para las insignias ───────── */
 function useNavCounts(): Record<string, number> {
@@ -27,6 +28,9 @@ function useNavCounts(): Record<string, number> {
     };
   }, [db, today]);
 }
+
+/** Vuelve a «¿Dónde trabajas hoy?» */
+const CAMBIAR_ESPACIO: NavItem = { href: "/espacio", label: "Cambiar de espacio", icon: ArrowLeftRight };
 
 const badgeHint: Record<string, string> = {
   "/proyectos": "tareas para hoy o vencidas",
@@ -66,60 +70,6 @@ export function StorageChip() {
   );
 }
 
-/** Ítem del riel: círculo negro con ícono blanco cuando está activo. */
-function RailItem({
-  item,
-  expanded,
-  count,
-  onNavigate,
-}: {
-  item: NavItem;
-  expanded: boolean;
-  count?: number;
-  onNavigate?: () => void;
-}) {
-  const pathname = usePathname();
-  const active = isActive(pathname, item.href);
-  const Icon = item.icon;
-  const label = count ? `${item.label}: ${count} ${badgeHint[item.href] ?? ""}` : item.label;
-  return (
-    <Link
-      href={item.href}
-      onClick={onNavigate}
-      aria-label={expanded ? undefined : label}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "focus-ring group relative flex items-center gap-3 rounded-full transition-colors duration-200",
-        expanded ? "h-11 pr-3" : "h-11 w-11 justify-center",
-        expanded && (active ? "bg-fg text-on-fg" : "text-fg hover:bg-card"),
-      )}
-    >
-      <span
-        className={cn(
-          "relative grid h-11 w-11 shrink-0 place-items-center rounded-full transition-colors duration-200",
-          !expanded && (active ? "bg-fg text-on-fg" : "text-fg group-hover:bg-card"),
-        )}
-      >
-        <Icon size={20} />
-        {count ? (
-          <span className="num absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-brand px-1 text-[10.5px] font-medium text-[#0a0a0a]">
-            {count}
-          </span>
-        ) : null}
-      </span>
-      {expanded ? <span className="truncate text-[14.5px]">{item.label}</span> : null}
-      {!expanded ? (
-        <span
-          role="tooltip"
-          className="pointer-events-none absolute left-[calc(100%+12px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-full bg-fg px-3 py-1.5 text-[12.5px] font-medium text-on-fg opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-visible:opacity-100"
-        >
-          {item.label}
-        </span>
-      ) : null}
-    </Link>
-  );
-}
-
 export function SignOutButton({ expanded }: { expanded?: boolean }) {
   const { signOut, mode } = useData();
   const { confirm, toast } = useFeedback();
@@ -154,7 +104,7 @@ export function SidebarContent({ expanded = true, onNavigate }: { expanded?: boo
     <>
       <nav className={cn("flex flex-col gap-1.5", !expanded && "items-center")} aria-label="Principal">
         {MAIN_NAV.map((item) => (
-          <RailItem key={item.href} item={item} expanded={expanded} count={counts[item.href]} onNavigate={onNavigate} />
+          <RielItem key={item.href} item={item} expanded={expanded} count={counts[item.href]} hint={badgeHint[item.href]} onNavigate={onNavigate} />
         ))}
       </nav>
       <div className={cn("mt-auto flex flex-col gap-1.5 pt-6", !expanded && "items-center")}>
@@ -163,7 +113,8 @@ export function SidebarContent({ expanded = true, onNavigate }: { expanded?: boo
             <StorageChip />
           </div>
         ) : null}
-        <RailItem item={settings} expanded={expanded} onNavigate={onNavigate} />
+        <RielItem item={settings} expanded={expanded} onNavigate={onNavigate} />
+        <RielItem item={CAMBIAR_ESPACIO} expanded={expanded} onNavigate={() => { olvidarEleccion(); onNavigate?.(); }} />
         <SignOutButton expanded={expanded} />
       </div>
     </>

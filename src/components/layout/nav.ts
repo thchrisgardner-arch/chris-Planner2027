@@ -17,6 +17,8 @@ export interface NavItem {
   label: string;
   short?: string;
   icon: LucideIcon;
+  /** Solo activo en su ruta exacta (p. ej. el inicio de un espacio) */
+  exact?: boolean;
 }
 
 export const MAIN_NAV: NavItem[] = [
@@ -35,8 +37,8 @@ export const SECONDARY_NAV: NavItem[] = [
   { href: "/configuracion#perfil", label: "Perfil", icon: UserRound },
 ];
 
-export function isActive(pathname: string, href: string) {
+export function isActive(pathname: string, href: string, exact = false) {
   const base = href.split("#")[0];
-  if (base === "/") return pathname === "/";
+  if (base === "/" || exact) return pathname === base;
   return pathname === base || pathname.startsWith(base + "/");
 }
