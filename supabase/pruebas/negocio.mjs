@@ -97,6 +97,9 @@ check("1014 se ejecuta dos veces sin errores", true);
 await correr("1015_negocio_simplificacion.sql");
 await correr("1015_negocio_simplificacion.sql");
 check("1015 se ejecuta dos veces sin errores", true);
+await correr("1016_negocio_pagos.sql");
+await correr("1016_negocio_pagos.sql");
+check("1016 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -813,6 +816,42 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   check("un negocio nuevo arranca con «Varios locales» apagado", m2.varios_locales === false && m2.caja_dia === true);
   await falla("el módulo viejo pagos_demo ya no es válido", `update negocio.negocios set modulos_activos = modulos_activos || '{"pagos_demo": true}' where id = '${N2}'`);
   await db.query(`delete from negocio.negocios where id = $1`, [N2]);
+}
+
+// ── Pagos (Parte 2): planear la nómina y los pagos, sin mover dinero ──
+{
+  const u = async (sql, params) => (await db.query(sql, params)).rows[0];
+  await como("authenticated", U.duena, "ana@estudio.co");
+  const EMP = (await u(`insert into negocio.empleados (negocio_id, nombre, salario, pago_neto, costo_mensual, frecuencia, referencia_pago) values ($1, 'Sofi', 220000000, 107500000, 310000000, 'quincenal', 'Nequi 300 123 4567') returning id`, [N])).id;
+  check("la dueña agrega a una persona a la nómina con su pago calculado", !!EMP);
+  await falla("un salario no puede ser cero", `insert into negocio.empleados (negocio_id, nombre, salario, pago_neto, costo_mensual) values ('${N}', 'X', 0, 1, 1)`);
+  await falla("los pagos de nómina no se escriben a mano", `insert into negocio.pagos_nomina (negocio_id, empleado_id, periodo, concepto, monto, pagado_en) values ('${N}', '${EMP}', '2026-11-2', 'x', 1, current_date)`);
+  const gastosAntes = await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Nómina'`);
+  const PAGO = (await u(`select negocio.marcar_pago_nomina($1, '2026-11-2', 'Segunda quincena de noviembre', 107500000) as id`, [EMP])).id;
+  check("marcar pagado crea el gasto «Nómina»", (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Nómina'`)) === gastosAntes + 1);
+  await falla("el mismo período no se marca dos veces", `select negocio.marcar_pago_nomina('${EMP}', '2026-11-2', 'otra vez', 1)`);
+  await falla("el período tiene formato de mes, quincena o prima", `select negocio.marcar_pago_nomina('${EMP}', 'noviembre', 'x', 1)`);
+  await db.query(`select negocio.marcar_pago_nomina($1, 'prima-2026-2', 'Prima de diciembre', 110000000)`, [EMP]);
+  check("la prima se marca como su propio período", (await n(`select count(*)::int n from negocio.pagos_nomina where periodo = 'prima-2026-2'`)) === 1);
+  await db.query(`select negocio.deshacer_pago_nomina($1)`, [PAGO]);
+  check("deshacer el pago quita también el gasto", (await n(`select count(*)::int n from negocio.movimientos_negocio where categoria = 'Nómina'`)) === gastosAntes + 1 && (await n(`select count(*)::int n from negocio.pagos_nomina where id = '${PAGO}'`)) === 0);
+  const PROV = (await u(`select id from negocio.proveedores where negocio_id = $1 limit 1`, [N])).id;
+  await db.query(`update negocio.proveedores set llave_breb = '@elprado', cuenta_banco = 'Bancolombia ahorros 123-456789-01' where id = $1`, [PROV]);
+  check("el proveedor guarda su llave y su cuenta como referencia", (await u(`select llave_breb from negocio.proveedores where id = $1`, [PROV])).llave_breb === "@elprado");
+
+  await como("authenticated", U.admin, "leo@estudio.co");
+  check("el admin ve y gestiona la nómina", (await n(`select count(*)::int n from negocio.empleados`)) === 1);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro no ve salarios ni pagos de nómina", (await n(`select count(*)::int n from negocio.empleados`)) === 0 && (await n(`select count(*)::int n from negocio.pagos_nomina`)) === 0);
+  await falla("la miembro no marca pagos", `select negocio.marcar_pago_nomina('${EMP}', '2026-12-1', 'x', 1)`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador lee la nómina y sus pagos", (await n(`select count(*)::int n from negocio.empleados`)) === 1 && (await n(`select count(*)::int n from negocio.pagos_nomina`)) === 1);
+  check("el contador no edita la nómina (la regla no le deja tocar ninguna fila)", (await db.query(`update negocio.empleados set salario = 1 where id = $1 returning id`, [EMP])).rows.length === 0);
+  await falla("el contador no marca pagos", `select negocio.marcar_pago_nomina('${EMP}', '2026-12-1', 'x', 1)`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve la nómina", (await n(`select count(*)::int n from negocio.empleados`)) === 0 && (await n(`select count(*)::int n from negocio.pagos_nomina`)) === 0);
 }
 
 // ── Otro negocio: aislamiento total ──
