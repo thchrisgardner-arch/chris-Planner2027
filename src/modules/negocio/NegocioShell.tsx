@@ -84,7 +84,7 @@ function Marco({ children }: { children: React.ReactNode }) {
         >
           <div className={cn("mb-8 flex items-center", expandido ? "justify-between gap-2 px-0.5" : "flex-col gap-4")}>
             <Link href="/negocio" aria-label="Inicio del negocio" className="focus-ring min-w-0 rounded-[12px]">
-              {expandido ? <Logo /> : <LogoMark size={40} />}
+              {expandido ? <Logo subtitulo="Business" /> : <LogoMark size={40} />}
             </Link>
             <button
               type="button"
@@ -252,7 +252,7 @@ function Cajon({ abierto, onCerrar, items }: { abierto: boolean; onCerrar: () =>
         )}
       >
         <div className="mb-7 flex items-center justify-between px-1.5">
-          <Logo />
+          <Logo subtitulo="Business" />
           <button onClick={onCerrar} aria-label="Cerrar menú" className="focus-ring grid h-10 w-10 cursor-pointer place-items-center rounded-full bg-card text-fg hover:bg-elev">
             <X size={20} />
           </button>
@@ -351,7 +351,7 @@ function PantallaSimple({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-dvh bg-canvas px-4 py-6 sm:py-10">
       <div className="mx-auto flex max-w-[560px] items-center gap-2">
-        <Logo />
+        <Logo subtitulo="Business" />
         <EtiquetaNegocio />
       </div>
       <div className="mx-auto mt-8 max-w-[560px]">{children}</div>
