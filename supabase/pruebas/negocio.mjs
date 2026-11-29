@@ -526,7 +526,7 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await db.query(`insert into negocio.medios_cobro (negocio_id, tipo, valor, activo) values ($1, 'bold', 'https://checkout.bold.co/xyz', false)`, [N]);
   await falla("el link de una pasarela debe ser https", `insert into negocio.medios_cobro (negocio_id, tipo, valor) values ('${N}', 'wompi', 'javascript:alert(1)')`);
   const TOK = (await uno2(`select negocio.crear_link_cobro($1, 'Logo para Café La Loma', 45000000, $2, negocio.hoy() + 10) as t`, [N, C])).t;
-  check("la dueña crea un link y recibe el token una sola vez", TOK.length === 64 && (await n(`select count(*)::int n from negocio.links_cobro where token_hash = '${TOK}'`)) === 0);
+  check("la dueña crea un link y puede volver a copiarlo", TOK.length === 64 && (await n(`select count(*)::int n from negocio.links_cobro where token = '${TOK}'`)) === 1);
   await falla("un link de $0 no se crea", `select negocio.crear_link_cobro('${N}', 'x', 0)`);
   await falla("un link no vence en el pasado", `select negocio.crear_link_cobro('${N}', 'x', 100, null, negocio.hoy() - 1)`);
   const LINK = (await uno2(`select id from negocio.links_cobro where concepto = 'Logo para Café La Loma'`)).id;

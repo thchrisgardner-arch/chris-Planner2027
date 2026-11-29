@@ -5,8 +5,9 @@
 --
 --  · medios_cobro: cómo le pagan al negocio (llave Bre-B, Nequi, Daviplata y sus links de Mercado Pago,
 --    Wompi o Bold). Los ponen dueño y admin. Poku Poku solo los MUESTRA: la plata va directo al negocio.
---  · links_cobro: un link para cobrar (concepto, monto, vencimiento). En la base solo queda el hash del
---    token. Se marca pagado a mano (el ingreso «Cobros por link» lo crea el servidor) o se anula.
+--  · links_cobro: un link para cobrar (concepto, monto, vencimiento). El token se guarda (lo leen solo
+--    quienes ven dinero) para poder volver a copiarlo y compartirlo: a diferencia de una invitación, el
+--    link no da acceso a nada, solo muestra lo mínimo para pagar. Se marca pagado a mano (el ingreso «Cobros por link» lo crea el servidor) o se anula.
 --  · referencia.ver_link_cobro(token): lo único que ve quien abre el link, SIN sesión: nombre del negocio,
 --    concepto, monto, vencimiento, estado y los medios de pago activos. Nada más del negocio.
 --    Vive en el esquema `referencia` (ya expuesto y con acceso anónimo) para que `negocio` siga cerrado
@@ -32,7 +33,7 @@ create index if not exists medios_cobro_negocio on negocio.medios_cobro (negocio
 create table if not exists negocio.links_cobro (
   id uuid primary key default gen_random_uuid(),
   negocio_id uuid not null references negocio.negocios (id) on delete cascade,
-  token_hash text not null unique,
+  token text not null unique check (char_length(token) >= 32),
   concepto text not null check (char_length(btrim(concepto)) between 1 and 120),
   monto bigint not null check (monto > 0),
   cliente_id uuid references negocio.clientes (id),
@@ -63,7 +64,7 @@ create trigger mismo_negocio before insert or update on negocio.links_cobro for 
 drop trigger if exists proteger on negocio.links_cobro;
 create trigger proteger before update or delete on negocio.links_cobro for each row execute function negocio.proteger_venta();
 
--- ── Crear un link: devuelve el token (solo esta vez; en la base queda su hash) ──
+-- ── Crear un link: devuelve el token ──
 create or replace function negocio.crear_link_cobro(p_negocio uuid, p_concepto text, p_monto bigint, p_cliente uuid default null, p_vence date default null)
 returns text language plpgsql security definer set search_path = negocio as $$
 declare token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
@@ -71,8 +72,8 @@ begin
   if not coalesce(negocio.es_gestor(p_negocio), false) then raise exception 'Solo el dueño o un administrador crean links de cobro.' using errcode = '42501'; end if;
   if coalesce(p_monto, 0) <= 0 then raise exception 'El link debe ser por un valor mayor a cero.' using errcode = '22023'; end if;
   if p_vence is not null and p_vence < negocio.hoy() then raise exception 'El vencimiento no puede ser antes de hoy.' using errcode = '22023'; end if;
-  insert into negocio.links_cobro (negocio_id, token_hash, concepto, monto, cliente_id, vence_en)
-  values (p_negocio, encode(sha256(convert_to(token, 'UTF8')), 'hex'), btrim(p_concepto), p_monto, p_cliente, p_vence);
+  insert into negocio.links_cobro (negocio_id, token, concepto, monto, cliente_id, vence_en)
+  values (p_negocio, token, btrim(p_concepto), p_monto, p_cliente, p_vence);
   return token;
 end $$;
 
@@ -112,7 +113,7 @@ returns table (negocio_nombre text, concepto text, monto bigint, vence_en date, 
 language plpgsql stable security definer set search_path = negocio, referencia as $$
 declare l negocio.links_cobro; n negocio.negocios; est text; ms jsonb;
 begin
-  select * into l from negocio.links_cobro where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex');
+  select * into l from negocio.links_cobro where token = p_token;
   if l.id is null then return; end if;
   select * into n from negocio.negocios where id = l.negocio_id and deleted_at is null;
   if n.id is null then return; end if;
