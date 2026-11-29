@@ -9,7 +9,7 @@ import { puede } from "@/lib/negocio/permisos";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { ROL_NOMBRE } from "@/lib/negocio/tipos";
 import { filasCartera } from "@/lib/negocio/cartera";
-import { Recordatorios, ResumenCartera } from "./cobros/Cobros";
+import { Recordatorios, ResumenCartera, fiadosDeCartera } from "./cobros/Cobros";
 import { hoyNegocio } from "./cobros/piezas";
 import { AlertasCaja, useCaja } from "./caja/Caja";
 import { AvisosTic } from "./caja/Impuestos";
@@ -41,7 +41,7 @@ export function InicioNegocio() {
       {cartera ? (
         <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
           <div className="relative xl:col-span-5">
-            <ResumenCartera filas={filas} compacto className="h-full" />
+            <ResumenCartera filas={filas} fiados={fiadosDeCartera(datos)} compacto className="h-full" />
             <Link href="/negocio/cobros" aria-label="Ver los cobros" className="focus-ring absolute right-5 top-5 grid h-9 w-9 place-items-center rounded-full bg-bg-2 hover:bg-elev sm:right-6 sm:top-6">
               <ArrowUpRight size={18} />
             </Link>

@@ -25,6 +25,8 @@ import {
   type Tramo,
 } from "@/lib/negocio/cartera";
 import { puede } from "@/lib/negocio/permisos";
+import { filasFiado, type FilaFiado } from "@/lib/negocio/fiado";
+import type { DatosNegocio } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
@@ -77,7 +79,7 @@ function Contenido() {
       </PageHeader>
 
       <div className="grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <ResumenCartera filas={filas} className="xl:col-span-7" />
+        <ResumenCartera filas={filas} fiados={fiadosDeCartera(datos)} className="xl:col-span-7" />
         {edita ? <Recordatorios filas={filas} className="xl:col-span-5" /> : null}
       </div>
 
@@ -116,13 +118,25 @@ function Contenido() {
   );
 }
 
-/** «Te deben $850.000. ¿Le escribimos?» + semáforo por tramos */
-export function ResumenCartera({ filas, className, compacto }: { filas: FilaCartera[]; className?: string; compacto?: boolean }) {
+/** Fiados abiertos para sumar a la cartera (si el módulo de fiado está encendido) */
+export function fiadosDeCartera(datos: DatosNegocio | null | undefined): FilaFiado[] {
+  if (!datos?.fiado || !datos.negocio.modulos_activos.fiado) return [];
+  return filasFiado(datos.fiado, datos.cartera?.clientes ?? [], hoyNegocio());
+}
+
+/** «Te deben $850.000. ¿Le escribimos?» + semáforo por tramos. Incluye el fiado (C3) si lo hay. */
+export function ResumenCartera({ filas, fiados = [], className, compacto }: { filas: FilaCartera[]; fiados?: FilaFiado[]; className?: string; compacto?: boolean }) {
   const t = totales(filas);
-  const cop = t.find((x) => x.moneda === "COP");
+  const cobrosCop = t.find((x) => x.moneda === "COP");
+  const deFiado = fiados.reduce((s, f) => s + f.estado.saldo, 0);
+  const fiadoVencido = fiados.filter((f) => f.estado.semaforo === "late").reduce((s, f) => s + f.estado.saldo, 0);
+  const cop = cobrosCop || fiados.length ? { porCobrar: (cobrosCop?.porCobrar ?? 0) + deFiado, vencido: (cobrosCop?.vencido ?? 0) + fiadoVencido } : undefined;
   const otras = t.filter((x) => x.moneda !== "COP");
   const tramos: Tramo[] = ["mora_31_mas", "mora_1_30", "por_vencer", "al_dia"];
-  const porTramo = (tr: Tramo) => filas.filter((f) => f.tramo === tr && f.cobro.moneda === "COP");
+  const porTramo = (tr: Tramo) => [
+    ...filas.filter((f) => f.tramo === tr && f.cobro.moneda === "COP").map((f) => f.saldo),
+    ...fiados.filter((f) => f.estado.tramo === tr).map((f) => f.estado.saldo),
+  ];
   const ESTADO: Record<Tramo, "ok" | "warn" | "late"> = { al_dia: "ok", por_vencer: "warn", mora_1_30: "late", mora_31_mas: "late" };
 
   return (
@@ -139,7 +153,9 @@ export function ResumenCartera({ filas, className, compacto }: { filas: FilaCart
         </p>
       ))}
       <p className="mt-2 text-[13.5px] text-muted">
-        {filas.length ? `${filas.length} ${filas.length === 1 ? "cobro abierto" : "cobros abiertos"}${cop?.vencido ? `, ${formatoMonto(cop.vencido)} ya vencido` : ""}.` : "Nadie te debe nada. ¡Al día!"}
+        {filas.length || fiados.length
+          ? `${[filas.length ? `${filas.length} ${filas.length === 1 ? "cobro abierto" : "cobros abiertos"}` : "", fiados.length ? `${fiados.length} ${fiados.length === 1 ? "fiado" : "fiados"}` : ""].filter(Boolean).join(" y ")}${cop?.vencido ? `, ${formatoMonto(cop.vencido)} ya vencido` : ""}.`
+          : "Nadie te debe nada. ¡Al día!"}
       </p>
       {!compacto && cop ? (
         <ul className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -149,9 +165,9 @@ export function ResumenCartera({ filas, className, compacto }: { filas: FilaCart
               <li key={tr} className="flex items-center justify-between gap-3 rounded-[16px] bg-bg-2 px-3 py-2.5">
                 <EtiquetaEstado estado={ESTADO[tr]}>{TRAMO_NOMBRE[tr]}</EtiquetaEstado>
                 <span className="num text-right text-[14px] font-bold">
-                  {formatoMonto(suyas.reduce((s, f) => s + f.saldo, 0))}
+                  {formatoMonto(suyas.reduce((s, v) => s + v, 0))}
                   <span className="block text-[11.5px] font-normal text-muted">
-                    {suyas.length} {suyas.length === 1 ? "cobro" : "cobros"}
+                    {suyas.length} {suyas.length === 1 ? "pendiente" : "pendientes"}
                   </span>
                 </span>
               </li>
