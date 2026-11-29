@@ -16,7 +16,8 @@ import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
 import { puede, puedeVender } from "@/lib/negocio/permisos";
 import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
-import { MEDIOS_VENTA, RANGOS, filtrarVentas, fraseResumen, horaBogota, porDia, resumenVentas, type FiltroVentas, type Rango } from "@/lib/negocio/ventas";
+import { MEDIOS_VENTA, RANGOS, filtrarVentas, fraseResumen, horaBogota, porDia, resumenVentas, ventasPorVendedor, type FiltroVentas, type Rango } from "@/lib/negocio/ventas";
+import { Avatar } from "../PerfilMiembro";
 import type { CajaParaVender, MostradorVentas, Venta } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
 import { abrirPorUrl, fechaCorta, nombreVisible } from "../comun";
@@ -162,6 +163,8 @@ function ListaCompleta() {
   const nombreDe = (userId: string) => nombreVisible(datos?.miembros.find((mi) => mi.user_id === userId)?.nombre_visible, "Alguien del equipo");
   const vendedores = [...new Set((v?.ventas ?? []).map((x) => x.creado_por))];
   const cuando = RANGOS.find((r) => r.id === f.rango)!.nombre;
+  // Por vendedor: con el mismo filtro pero sin elegir vendedor, para comparar a todo el equipo
+  const porVendedor = useMemo(() => (v ? ventasPorVendedor(filtrarVentas(v.ventas, v.cajas, { ...f, vendedor: "todos" }, hoy)) : []), [v, f, hoy]);
 
   if (!v) return null;
   return (
@@ -193,6 +196,39 @@ function ListaCompleta() {
           </dl>
         </div>
       </section>
+
+      {porVendedor.length > 1 ? (
+        <section className="card animate-in mb-3 p-5 sm:p-6" aria-labelledby="por-vendedor">
+          <h2 id="por-vendedor" className="text-[16px] font-bold">
+            Por vendedor · {cuando.toLowerCase()}
+          </h2>
+          <ul className="mt-3 flex flex-col divide-y divide-line">
+            {porVendedor.map((g) => {
+              const m = datos?.miembros.find((mi) => mi.user_id === g.creado_por);
+              const pct = resumen.total ? Math.round((g.resumen.total / resumen.total) * 100) : 0;
+              return (
+                <li key={g.creado_por}>
+                  <button
+                    type="button"
+                    onClick={() => setF({ ...f, vendedor: f.vendedor === g.creado_por ? "todos" : g.creado_por })}
+                    aria-pressed={f.vendedor === g.creado_por}
+                    className="focus-ring flex w-full cursor-pointer items-center gap-3 rounded-[14px] px-2 py-2.5 text-left hover:bg-bg-2"
+                  >
+                    {m ? <Avatar miembro={m} size={36} /> : null}
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[14.5px] font-medium">{nombreDe(g.creado_por)}</span>
+                      <span className="block text-[12.5px] text-muted">
+                        {g.resumen.cantidad} {g.resumen.cantidad === 1 ? "venta" : "ventas"} · {pct} % del total
+                      </span>
+                    </span>
+                    <span className="num shrink-0 text-[16px] font-bold">{formatoMonto(g.resumen.total)}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented<Rango> value={f.rango} onChange={(rango) => setF({ ...f, rango })} options={RANGOS.map((r) => ({ value: r.id, label: r.nombre }))} />

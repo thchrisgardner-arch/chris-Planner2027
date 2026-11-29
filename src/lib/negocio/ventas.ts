@@ -4,7 +4,7 @@
  */
 import { addDays } from "@/utils/dates";
 import { formatoMonto } from "./cartera";
-import type { CajaVenta, Local, MedioPago, TurnoCaja, Venta } from "./tipos";
+import type { Asignacion, CajaVenta, Local, MedioPago, TurnoCaja, Venta } from "./tipos";
 
 export const MEDIOS_VENTA: { id: MedioPago; nombre: string; frase: string }[] = [
   { id: "efectivo", nombre: "Efectivo", frase: "en efectivo" },
@@ -139,4 +139,36 @@ export function localesConCajas(locales: Local[], cajas: CajaVenta[]): { local: 
   return [...locales]
     .sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es"))
     .map((local) => ({ local, cajas: cajas.filter((c) => c.local_id === local.id).sort((a, b) => a.orden - b.orden || a.nombre.localeCompare(b.nombre, "es")) }));
+}
+
+/* ───────── D5 · Colaboradores por local ───────── */
+
+/** Espejo de negocio.caja_permitida (1012): sin asignaciones, cualquier caja; con asignaciones, solo las suyas */
+export function cajaPermitida(asignaciones: Asignacion[], miembroId: string, caja: Pick<CajaVenta, "id" | "local_id">): boolean {
+  const suyas = asignaciones.filter((a) => a.miembro_id === miembroId);
+  return !suyas.length || suyas.some((a) => a.local_id === caja.local_id && (a.caja_id === null || a.caja_id === caja.id));
+}
+
+/** «Todas las cajas» · «Local principal» · «Local principal: Caja 1 y Caja 2» */
+export function textoAsignaciones(asignaciones: Asignacion[], miembroId: string, locales: Local[], cajas: CajaVenta[]): string {
+  const suyas = asignaciones.filter((a) => a.miembro_id === miembroId);
+  if (!suyas.length) return "Todas las cajas";
+  const unir = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}` : xs[0] ?? "");
+  return locales
+    .filter((l) => suyas.some((a) => a.local_id === l.id))
+    .sort((a, b) => a.orden - b.orden)
+    .map((l) => {
+      const delLocal = suyas.filter((a) => a.local_id === l.id);
+      if (delLocal.some((a) => a.caja_id === null)) return l.nombre;
+      const nombres = cajas.filter((c) => delLocal.some((a) => a.caja_id === c.id)).sort((a, b) => a.orden - b.orden).map((c) => c.nombre);
+      return `${l.nombre}: ${unir(nombres)}`;
+    })
+    .join(" · ");
+}
+
+/** Ventas (sin anuladas) agrupadas por quien vendió, de mayor a menor */
+export function ventasPorVendedor(ventas: Venta[]): { creado_por: string; resumen: ResumenVentas }[] {
+  const grupos = new Map<string, Venta[]>();
+  for (const x of ventas) if (!x.anulada_en) grupos.set(x.creado_por, [...(grupos.get(x.creado_por) ?? []), x]);
+  return [...grupos].map(([creado_por, vs]) => ({ creado_por, resumen: resumenVentas(vs) })).sort((a, b) => b.resumen.total - a.resumen.total);
 }

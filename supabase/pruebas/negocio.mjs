@@ -85,6 +85,9 @@ check("1010 se ejecuta dos veces sin errores", true);
 await correr("1011_negocio_pagos_demo.sql");
 await correr("1011_negocio_pagos_demo.sql");
 check("1011 se ejecuta dos veces sin errores", true);
+await correr("1012_negocio_asignaciones.sql");
+await correr("1012_negocio_asignaciones.sql");
+check("1012 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -644,6 +647,51 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await como("authenticated", U.intruso, "x@otro.co");
   check("otro negocio no ve el historial de demo", (await n(`select count(*)::int n from negocio.simulaciones_pago`)) === 0);
   await falla("otro negocio no simula en uno ajeno", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto) values ('${N}', 'recarga', 1000)`);
+}
+
+// ── D5: colaboradores por local ──
+{
+  const uno5 = async (sql, params) => (await db.query(sql, params)).rows[0];
+  const SOFI = mid("miembro");
+  await como("authenticated", U.duena, "ana@estudio.co");
+  await db.query(`update negocio.miembros set puede_vender = true where id = $1`, [SOFI]);
+  const PRINCIPAL = (await uno5(`select c.id, c.local_id from negocio.cajas c join negocio.locales l on l.id = c.local_id where c.negocio_id = $1 and l.nombre = 'Local principal'`, [N]));
+  const PUESTO = (await uno5(`select id, local_id from negocio.cajas where negocio_id = $1 and nombre = 'Caja del puesto'`, [N]));
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("sin asignaciones, la vendedora ve todas las cajas", (await db.query(`select * from negocio.cajas_para_vender($1)`, [N])).rows.length === 2);
+  await falla("la vendedora no se asigna sola", `insert into negocio.asignaciones (negocio_id, miembro_id, local_id) values ('${N}', '${SOFI}', '${PRINCIPAL.local_id}')`);
+  await como("authenticated", U.duena, "ana@estudio.co");
+  await db.query(`insert into negocio.asignaciones (negocio_id, miembro_id, local_id) values ($1, $2, $3)`, [N, SOFI, PUESTO.local_id]);
+  await falla("la caja asignada debe ser de ese local", `insert into negocio.asignaciones (negocio_id, miembro_id, local_id, caja_id) values ('${N}', '${SOFI}', '${PUESTO.local_id}', '${PRINCIPAL.id}')`);
+  await falla("no se repite la misma asignación", `insert into negocio.asignaciones (negocio_id, miembro_id, local_id) values ('${N}', '${SOFI}', '${PUESTO.local_id}')`);
+  const TP = (await uno5(`select negocio.abrir_caja($1, 0) as id`, [PRINCIPAL.id])).id;
+  check("la dueña abre cualquier caja", !!TP);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  const suyas = (await db.query(`select * from negocio.cajas_para_vender($1)`, [N])).rows;
+  check("con asignación, la vendedora solo ve las cajas de su local", suyas.length === 1 && suyas[0].caja_id === PUESTO.id);
+  check("la vendedora ve su propia asignación", (await n(`select count(*)::int n from negocio.asignaciones`)) === 1);
+  await falla("no abre una caja que no le toca", `select negocio.abrir_caja('${PRINCIPAL.id}', 0)`);
+  await falla("no vende en una caja abierta que no le toca", `insert into negocio.ventas (negocio_id, caja_id, monto) values ('${N}', '${PRINCIPAL.id}', 100)`);
+  await falla("no cierra una caja que no le toca", `select negocio.cerrar_caja('${TP}', 0)`);
+  const FT5 = (await uno5(`select id from negocio.fiados_para_abono($1) limit 1`, [N])).id;
+  await falla("no recibe abonos en el turno de una caja que no le toca", `insert into negocio.abonos_fiado (negocio_id, fiado_id, monto, turno_id) values ('${N}', '${FT5}', 100, '${TP}')`);
+  const TS = (await uno5(`select negocio.abrir_caja($1, 0) as id`, [PUESTO.id])).id;
+  await db.query(`insert into negocio.ventas (negocio_id, caja_id, monto) values ($1, $2, 150000)`, [N, PUESTO.id]);
+  check("abre, vende y cierra en la caja de su local", (await uno5(`select negocio.cerrar_caja($1, 150000) as d`, [TS])).d === null);
+  await como("authenticated", U.admin, "leo@estudio.co");
+  check("el admin ve las asignaciones del equipo", (await n(`select count(*)::int n from negocio.asignaciones`)) === 1);
+  await db.query(`select negocio.cerrar_caja($1, 0)`, [TP]);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador ve las asignaciones", (await n(`select count(*)::int n from negocio.asignaciones`)) === 1);
+  await falla("el contador no asigna", `insert into negocio.asignaciones (negocio_id, miembro_id, local_id) values ('${N}', '${SOFI}', '${PRINCIPAL.local_id}')`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve las asignaciones", (await n(`select count(*)::int n from negocio.asignaciones`)) === 0);
+  await como("authenticated", U.duena, "ana@estudio.co");
+  await db.query(`delete from negocio.asignaciones where miembro_id = $1`, [SOFI]);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("sin asignaciones de nuevo, vuelve a ver todas las cajas", (await db.query(`select * from negocio.cajas_para_vender($1)`, [N])).rows.length === 2);
 }
 
 // ── Otro negocio: aislamiento total ──

@@ -21,6 +21,32 @@ import type { CajaParaVender, CajaVenta, Local } from "@/lib/negocio/tipos";
 import { fechaCorta, nombreVisible, SoloPara } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { ModalAbrirCaja, ModalCerrarCaja } from "./modales";
+import { Avatar } from "../PerfilMiembro";
+import Link from "@/components/Enlace";
+
+/** D5 · Quién tiene asignado este local (los demás vendedores venden en cualquier caja) */
+function Asignados({ localId }: { localId: string }) {
+  const { datos } = useNegocio();
+  const v = datos?.ventas;
+  if (!datos || !v) return null;
+  const ids = new Set(v.asignaciones.filter((a) => a.local_id === localId).map((a) => a.miembro_id));
+  const personas = datos.miembros.filter((m) => ids.has(m.id) && m.activo !== false);
+  if (!personas.length) return null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-[13px]">
+      <span className="text-muted">Venden aquí:</span>
+      {personas.map((m) => (
+        <span key={m.id} className="inline-flex items-center gap-1.5 rounded-full bg-bg-2 py-1 pl-1 pr-3">
+          <Avatar miembro={m} size={24} />
+          {nombreVisible(m.nombre_visible)}
+        </span>
+      ))}
+      <Link href="/negocio/equipo" className="focus-ring rounded-full text-[12.5px] font-medium underline-offset-4 hover:underline">
+        Cambiar en Equipo
+      </Link>
+    </div>
+  );
+}
 
 export function LocalesCajas() {
   return (
@@ -119,6 +145,7 @@ function Contenido() {
                 <FilaCaja key={c.id} caja={c} edita={edita} onAbrir={() => setAbrir(c.id)} onCerrar={() => setCerrar(cajasVenta.find((x) => x.caja_id === c.id) ?? null)} nombreDe={nombreDe} />
               ))}
             </ul>
+            <Asignados localId={l.id} />
             {edita ? (
               <Button size="sm" variant="ghost" className="self-start" onClick={() => setCajaNueva(l)}>
                 <Plus size={15} /> Agregar caja

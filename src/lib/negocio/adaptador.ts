@@ -24,6 +24,7 @@ import type {
   NuevoLinkCobro,
   CambiosPerfil,
   NuevaSimulacion,
+  NuevaAsignacion,
   SimulacionPago,
   NuevoMedioCobro,
   NuevaVenta,
@@ -150,6 +151,9 @@ export interface AdaptadorNegocio {
   registrarSimulacion(negocioId: string, datos: NuevaSimulacion): Promise<SimulacionPago>;
   /** «Anotar como gasto en mi caja»: crea el gasto y lo enlaza a la simulación (contabilidad, no un pago) */
   anotarSimulacionComoGasto(negocioId: string, simulacionId: string, gasto: NuevoMovimiento): Promise<string>;
+
+  /* ── D5 · Colaboradores por local (1012): reemplaza las asignaciones de una persona. Lista vacía = todas las cajas ── */
+  guardarAsignaciones(negocioId: string, miembroId: string, lista: NuevaAsignacion[]): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */

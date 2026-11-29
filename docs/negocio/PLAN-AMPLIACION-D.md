@@ -2,7 +2,7 @@
 
 > **Aprobado el 29 nov 2026** con las propuestas de E1–E5 tal como están (§0).
 >
-> **Estado:** D1 hecha (rama `negocio/d1-ventas`, migración 1008). D2 hecha (rama `negocio/d2-cobrar`, migración 1009). D3 hecha (rama `negocio/d3-panel`, sin migración). D4 hecha (rama `negocio/d4-demo-pagos`, migración 1011). Sigue D5 con tu visto bueno.
+> **Estado:** D1 hecha (rama `negocio/d1-ventas`, migración 1008). D2 hecha (rama `negocio/d2-cobrar`, migración 1009). D3 hecha (rama `negocio/d3-panel`, sin migración). D4 hecha (rama `negocio/d4-demo-pagos`, migración 1011). D5 hecha (rama `negocio/d5-equipo-locales`, migración 1012): el anexo D está completo. Sigue C5 con tu visto bueno.
 > Amplía `PLAN-ARQUITECTURA.md` (N1–N7) y `PLAN-AMPLIACION-C.md` (C1–C6). Todo lo que no se dice aquí sigue igual: esquema `negocio`, patrones RLS A–I, paleta Cobalto solo bajo `[data-espacio="negocio"]` y Personal separado.
 > **Base:** `main` en `02a6c13`. Rama de este anexo: `negocio/d0-plan`.
 

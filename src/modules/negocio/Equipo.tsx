@@ -31,6 +31,7 @@ import { todayISO, addDays } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta, nombreVisible } from "./comun";
 import { Avatar, DetallePerfil, ModalPerfil } from "./PerfilMiembro";
+import { DondeVende } from "./ventas/Asignaciones";
 import {
   EtiquetaEstado,
   PildoraCobalto,
@@ -270,9 +271,9 @@ function FilaMiembro({
               </span>
             </span>
           </div>
-        ) : miembro.rol === "miembro" && miembro.puede_vender ? (
-          <p className="mt-1 text-[12.5px] font-medium">Registra ventas</p>
         ) : null}
+        {miembro.rol === "miembro" && gestiona && miembro.puede_vender ? <DondeVende miembro={miembro} /> : null}
+        {miembro.rol === "miembro" && !gestiona && miembro.puede_vender ? <p className="mt-1 text-[12.5px] font-medium">Registra ventas</p> : null}
       </div>
       {/* En celular los controles bajan a su propia línea para no apretar el nombre */}
       <div className="flex w-full items-center justify-end gap-1 pl-[60px] sm:w-auto sm:pl-0">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fechaBogota, filtrarVentas, fraseResumen, limitesRango, localesConCajas, porDia, resumenVentas, textoDiferencia, turnoAbierto } from "./ventas";
+import { cajaPermitida, fechaBogota, filtrarVentas, fraseResumen, limitesRango, localesConCajas, porDia, resumenVentas, textoAsignaciones, textoDiferencia, turnoAbierto, ventasPorVendedor } from "./ventas";
 import type { CajaVenta, Local, TurnoCaja, Venta } from "./tipos";
 
 const HOY = "2026-11-29";
@@ -107,6 +107,47 @@ describe("cajas y cuadre", () => {
     expect(localesConCajas(locales, cajas).map((x) => [x.local.nombre, x.cajas.map((c) => c.nombre)])).toEqual([
       ["Local principal", ["CajaVenta 1"]],
       ["Puesto del Carnaval", ["CajaVenta del puesto"]],
+    ]);
+  });
+});
+
+describe("D5 · colaboradores por local", () => {
+  const locales = [
+    { id: "l1", negocio_id: "n", nombre: "Local principal", direccion: null, horario: null, activo: true, orden: 0 },
+    { id: "l2", negocio_id: "n", nombre: "Puesto", direccion: null, horario: null, activo: true, orden: 1 },
+  ];
+  const cajasD5 = [
+    { id: "c1", negocio_id: "n", local_id: "l1", nombre: "Caja 1", activa: true, orden: 0 },
+    { id: "c2", negocio_id: "n", local_id: "l1", nombre: "Caja 2", activa: true, orden: 1 },
+    { id: "c3", negocio_id: "n", local_id: "l2", nombre: "Caja del puesto", activa: true, orden: 0 },
+  ];
+  const asig = (miembro_id: string, local_id: string, caja_id: string | null) => ({ id: `${miembro_id}${local_id}${caja_id}`, negocio_id: "n", miembro_id, local_id, caja_id });
+
+  it("sin asignaciones vende en todas; con asignaciones, solo en las suyas", () => {
+    expect(cajasD5.every((c) => cajaPermitida([], "m1", c))).toBe(true);
+    const a = [asig("m1", "l1", null), asig("m2", "l2", "c3")];
+    expect(cajasD5.filter((c) => cajaPermitida(a, "m1", c)).map((c) => c.id)).toEqual(["c1", "c2"]);
+    expect(cajasD5.filter((c) => cajaPermitida(a, "m2", c)).map((c) => c.id)).toEqual(["c3"]);
+    expect(cajasD5.every((c) => cajaPermitida(a, "m3", c))).toBe(true);
+  });
+
+  it("dice en palabras dónde vende cada quien", () => {
+    expect(textoAsignaciones([], "m1", locales, cajasD5)).toBe("Todas las cajas");
+    expect(textoAsignaciones([asig("m1", "l1", null)], "m1", locales, cajasD5)).toBe("Local principal");
+    expect(textoAsignaciones([asig("m1", "l2", "c3"), asig("m1", "l1", "c2"), asig("m1", "l1", "c1")], "m1", locales, cajasD5)).toBe("Local principal: Caja 1 y Caja 2 · Puesto: Caja del puesto");
+  });
+
+  it("agrupa las ventas por vendedor, sin las anuladas, de mayor a menor", () => {
+    const base = { negocio_id: "n", caja_id: "c1", turno_id: null, vendida_en: "2026-11-29T15:00:00Z", medio_pago: "efectivo" as const, tarifa_clave: null, plazo_acreditacion: "inmediato" as const, comision: 0, cliente_id: null, nota: null, motivo_anulacion: null, created_at: "2026-11-29T15:00:00Z" };
+    const vs = [
+      { ...base, id: "1", monto: 100, neto: 100, anulada_en: null, creado_por: "u1" },
+      { ...base, id: "2", monto: 500, neto: 500, anulada_en: null, creado_por: "u2" },
+      { ...base, id: "3", monto: 900, neto: 900, anulada_en: "2026-11-29T16:00:00Z", creado_por: "u1" },
+      { ...base, id: "4", monto: 50, neto: 50, anulada_en: null, creado_por: "u1" },
+    ];
+    expect(ventasPorVendedor(vs).map((g) => [g.creado_por, g.resumen.total, g.resumen.cantidad])).toEqual([
+      ["u2", 500, 1],
+      ["u1", 150, 2],
     ]);
   });
 });

@@ -11,6 +11,7 @@ import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
+import { cajaPermitida } from "./ventas";
 import type { SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
@@ -307,6 +308,8 @@ function ventasTienda(hoy: string): DatosVentas {
       ef("vs6", 38_000_000, addDays(hoy, -11), "12:00", { turno_id: null }),
       ef("vs7", 52_000_000, addDays(hoy, -13), "12:00", { turno_id: null }),
     ],
+    // Yeison vende en el Local principal (cualquiera de sus dos cajas); el puesto del Carnaval no le toca
+    asignaciones: [{ id: "as1", negocio_id: DEMO_TIENDA_ID, miembro_id: `m-${DEMO_TIENDA_ID}-demo-yeison`, local_id: "lo1", caja_id: null }],
   };
 }
 
@@ -342,6 +345,7 @@ function ventasEstudio(id: string): DatosVentas {
     cajas: [{ id: `${id}-ca`, negocio_id: id, local_id: `${id}-lo`, nombre: "Caja 1", activa: true, orden: 0 }],
     turnos: [],
     ventas: [],
+    asignaciones: [],
   };
 }
 
@@ -860,7 +864,9 @@ export const adaptadorDemo: AdaptadorNegocio = {
     if (d.monto > saldoFiadoDemo(fi.id)) throw new ErrorNegocio("El abono es mayor a lo que falta por pagar.");
     const id = `ab-${++secuencia}`;
     const fecha = d.fecha ?? todayISO();
-    if (d.turno_id && !estado.ventas.turnos.some((x) => x.id === d.turno_id && !x.cerrado_en)) throw new ErrorNegocio("Ese turno de caja no está abierto.");
+    const turnoAbono = d.turno_id ? estado.ventas.turnos.find((x) => x.id === d.turno_id && !x.cerrado_en) : null;
+    if (d.turno_id && !turnoAbono) throw new ErrorNegocio("Ese turno de caja no está abierto.");
+    if (turnoAbono) exigirCaja(turnoAbono.caja_id);
     estado.fiado.abonos.push({ id, negocio_id: estado.negocio.id, fiado_id: fi.id, monto: d.monto, fecha, medio_pago: d.medio_pago, turno_id: d.turno_id ?? null, anulado_en: null, motivo_anulacion: null, creado_por: yo().user_id, created_at: new Date().toISOString() });
     // Como el servidor: el abono crea su ingreso «Abonos de fiado» (y el ingreso aparta el bolsillo)
     const cliente = estado.cartera.clientes.find((c) => c.id === fi.cliente_id);
@@ -952,6 +958,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigirVender();
     const caja = estado.ventas.cajas.find((c) => c.id === cajaId);
     if (!caja) throw new ErrorNegocio("Esa caja no existe.");
+    exigirCaja(caja.id);
     if (!caja.activa) throw new ErrorNegocio("Esa caja está desactivada.");
     if (base < 0) throw new ErrorNegocio("La base no puede ser negativa.");
     if (estado.ventas.turnos.some((x) => x.caja_id === cajaId && !x.cerrado_en)) throw new ErrorNegocio("Esa caja ya está abierta.");
@@ -964,6 +971,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigirVender();
     const tu = estado.ventas.turnos.find((x) => x.id === turnoId);
     if (!tu) throw new ErrorNegocio("Ese turno no existe.");
+    exigirCaja(tu.caja_id);
     if (tu.cerrado_en) throw new ErrorNegocio("Esa caja ya está cerrada.");
     if (!(contado >= 0)) throw new ErrorNegocio("Escribe cuánto efectivo contaste.");
     const esperado =
@@ -978,6 +986,7 @@ export const adaptadorDemo: AdaptadorNegocio = {
     exigirVender();
     const caja = estado.ventas.cajas.find((c) => c.id === datos.caja_id);
     if (!caja || !caja.activa) throw new ErrorNegocio("Esa caja no existe o está desactivada.");
+    exigirCaja(caja.id);
     const turno = estado.ventas.turnos.find((x) => x.caja_id === caja.id && !x.cerrado_en);
     if (!turno) throw new ErrorNegocio("La caja está cerrada. Ábrela para vender.");
     if (!(datos.monto > 0)) throw new ErrorNegocio("Escribe el valor de la venta.");
@@ -1007,13 +1016,14 @@ export const adaptadorDemo: AdaptadorNegocio = {
 
   async mostradorVentas() {
     exigirVender();
+    const permitida = (c: CajaVenta) => puede(yo().rol, "editar_dinero") || cajaPermitida(estado.ventas.asignaciones, yo().id, c);
     const quien = yo().user_id;
     const hoy = todayISO();
     const deHoy = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(new Date(iso)) === hoy;
     const { locales, cajas, turnos, ventas } = estado.ventas;
     return {
       cajas: cajas
-        .filter((c) => c.activa)
+        .filter((c) => c.activa && permitida(c))
         .map((c) => {
           const tu = turnos.find((x) => x.caja_id === c.id && !x.cerrado_en);
           const l = locales.find((x) => x.id === c.local_id)!;
@@ -1128,6 +1138,20 @@ export const adaptadorDemo: AdaptadorNegocio = {
     s.movimiento_id = id;
     return id;
   },
+
+  /* ── D5 (como la RLS de 1012: asignan dueño y admin) ── */
+  async guardarAsignaciones(_id, miembroId, lista) {
+    exigir("gestionar_equipo");
+    if (!estado.miembros.some((m) => m.id === miembroId)) throw new ErrorNegocio("Esa persona no está en el equipo.");
+    for (const x of lista) {
+      if (!estado.ventas.locales.some((l) => l.id === x.local_id)) throw new ErrorNegocio("Ese local no existe.");
+      if (x.caja_id && !estado.ventas.cajas.some((c) => c.id === x.caja_id && c.local_id === x.local_id)) throw new ErrorNegocio("Esa caja no es de ese local.");
+    }
+    estado.ventas.asignaciones = [
+      ...estado.ventas.asignaciones.filter((a) => a.miembro_id !== miembroId),
+      ...lista.map((x) => ({ ...x, id: `as-${++secuencia}`, negocio_id: estado.negocio.id, miembro_id: miembroId })),
+    ];
+  },
 };
 
 /** Tienda Doña Rosa: una transferencia de demo de hace dos días, para que el historial no arranque vacío */
@@ -1159,6 +1183,13 @@ function comisionDemo(clave: string | null, monto: number): number {
 }
 
 const movimientoDeAbono = new Map<string, string>();
+
+/** Como negocio.caja_permitida (1012) */
+function exigirCaja(cajaId: string) {
+  const caja = estado.ventas.cajas.find((c) => c.id === cajaId);
+  if (!caja || puede(yo().rol, "editar_dinero")) return;
+  if (!cajaPermitida(estado.ventas.asignaciones, yo().id, caja)) throw new ErrorNegocio("Esa caja no te toca. Pídele al dueño que te la asigne.");
+}
 
 function exigirVender() {
   if (!puedeVender(yo())) throw new ErrorNegocio("Sin permiso para registrar ventas en este negocio");

@@ -6,7 +6,7 @@ import { getSupabase } from "@/lib/supabase";
 import { ErrorNegocio, type AdaptadorNegocio } from "./adaptador";
 import { puede } from "./permisos";
 import { normalizarModulos } from "./modulos";
-import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, VistaInvitacion } from "./tipos";
+import type { ApartadoBolsillo, Caja, Cartera, Cliente, Cobro, ConfigImpuestos, DatosNegocio, FechaTributaria, Finanzas, Movimiento, Invitacion, Miembro, Negocio, PagoCobro, ParametroLegal, CalculoGuardado, TarifaNegocio, AbonoFiado, DatosFiado, Fiado, OpcionCliente, OpcionFiado, CajaVenta, CajaParaVender, DatosVentas, Local, TurnoCaja, Venta, DatosCobrar, LinkCobro, MedioCobro, RecordatorioCobro, ResumenNegocio, SimulacionPago, Asignacion, VistaInvitacion } from "./tipos";
 
 const BUCKET = "negocio";
 const rutaQr = (negocioId: string) => `${negocioId}/qr-cobro`;
@@ -82,17 +82,19 @@ const numOpc = (v: unknown) => (v === null || v === undefined ? null : Number(v)
 async function cargarVentas(negocioId: string): Promise<DatosVentas> {
   const s = await db();
   const desde = new Date(Date.now() - 90 * 864e5).toISOString();
-  const [locales, cajas, turnos, ventas] = await Promise.all([
+  const [locales, cajas, turnos, ventas, asignaciones] = await Promise.all([
     s.from("locales").select("id, negocio_id, nombre, direccion, horario, activo, orden").eq("negocio_id", negocioId).is("deleted_at", null),
     s.from("cajas").select("id, negocio_id, local_id, nombre, activa, orden").eq("negocio_id", negocioId).is("deleted_at", null),
     s.from("turnos_caja").select("id, negocio_id, caja_id, abierto_por, abierto_en, base_efectivo, cerrado_por, cerrado_en, contado_efectivo, esperado_efectivo, diferencia, nota").eq("negocio_id", negocioId).gte("abierto_en", desde).order("abierto_en", { ascending: false }),
     s.from("ventas").select(COLS_VENTA).eq("negocio_id", negocioId).gte("vendida_en", desde).order("vendida_en", { ascending: false }),
+    s.from("asignaciones").select("id, negocio_id, miembro_id, local_id, caja_id").eq("negocio_id", negocioId),
   ]);
   return {
     locales: exigir<Local[]>(locales),
     cajas: exigir<CajaVenta[]>(cajas),
     turnos: exigir<TurnoCaja[]>(turnos).map((t) => ({ ...t, base_efectivo: Number(t.base_efectivo), contado_efectivo: numOpc(t.contado_efectivo), esperado_efectivo: numOpc(t.esperado_efectivo), diferencia: numOpc(t.diferencia) })),
     ventas: exigir<Venta[]>(ventas).map(numVenta),
+    asignaciones: exigir<Asignacion[]>(asignaciones),
   };
 }
 
@@ -540,5 +542,12 @@ export const adaptadorNube: AdaptadorNegocio = {
     const id = await adaptadorNube.crearMovimiento(negocioId, gasto);
     exigir(await (await db()).from("simulaciones_pago").update({ movimiento_id: id }).eq("id", simulacionId));
     return id;
+  },
+
+  /* ── D5 ── */
+  async guardarAsignaciones(negocioId, miembroId, lista) {
+    const s = await db();
+    exigir(await s.from("asignaciones").delete().eq("negocio_id", negocioId).eq("miembro_id", miembroId));
+    if (lista.length) exigir(await s.from("asignaciones").insert(lista.map((x) => ({ ...x, negocio_id: negocioId, miembro_id: miembroId }))));
   },
 };

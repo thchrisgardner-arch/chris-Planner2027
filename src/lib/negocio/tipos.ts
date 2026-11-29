@@ -487,7 +487,20 @@ export interface DatosVentas {
   turnos: TurnoCaja[];
   /** Últimos 90 días */
   ventas: Venta[];
+  /** D5: a qué local o caja va cada vendedor (sin asignaciones, vende en cualquiera) */
+  asignaciones: Asignacion[];
 }
+
+/** D5 · Con caja_id vacío, sirve cualquier caja del local */
+export interface Asignacion {
+  id: string;
+  negocio_id: string;
+  miembro_id: string;
+  local_id: string;
+  caja_id: string | null;
+}
+
+export type NuevaAsignacion = Pick<Asignacion, "local_id" | "caja_id">;
 
 export interface NuevaVenta {
   caja_id: string;
