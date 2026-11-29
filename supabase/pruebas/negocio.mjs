@@ -41,11 +41,14 @@ await db.exec(`
   create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text not null, owner uuid);
   create function storage.foldername(name text) returns text[] language sql immutable as
     $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  create function storage.filename(name text) returns text language sql immutable as
+    $$ select (string_to_array(name, '/'))[array_length(string_to_array(name, '/'), 1)] $$;
   alter table storage.objects enable row level security;
   grant usage on schema storage to anon, authenticated;
   grant all on storage.objects to anon, authenticated;
   grant select on storage.buckets to anon, authenticated;
   grant execute on function storage.foldername(text) to anon, authenticated;
+  grant execute on function storage.filename(text) to anon, authenticated;
 `);
 
 const correr = async (f) => db.exec(readFileSync(join(dir, f), "utf8"));
@@ -76,6 +79,9 @@ check("1008 se ejecuta dos veces sin errores", true);
 await correr("1009_negocio_cobrar.sql");
 await correr("1009_negocio_cobrar.sql");
 check("1009 se ejecuta dos veces sin errores", true);
+await correr("1010_negocio_equipo_perfil.sql");
+await correr("1010_negocio_equipo_perfil.sql");
+check("1010 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -568,6 +574,43 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await como("authenticated", U.intruso, "x@otro.co");
   check("otro negocio no ve los links", (await n(`select count(*)::int n from negocio.links_cobro`)) === 0);
   await falla("otro negocio no crea links en el ajeno", `select negocio.crear_link_cobro('${N}', 'x', 100)`);
+}
+
+// ── Perfil del equipo: foto, cargo, ingreso y edad ──
+{
+  const SOFI = mid("miembro");
+  const LEO = mid("admin");
+  const ANA = mid("dueno");
+  await como("authenticated", U.admin, "leo@estudio.co");
+  await db.query(`update negocio.miembros set cargo = 'Diseñadora junior', fecha_ingreso = '2025-03-10' where id = $1`, [SOFI]);
+  check("el admin pone cargo y fecha de ingreso", (await db.query(`select cargo from negocio.miembros where id = $1`, [SOFI])).rows[0].cargo === "Diseñadora junior");
+  await falla("el admin no toca el perfil del dueño", `update negocio.miembros set cargo = 'Otro' where id = '${ANA}'`);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  await falla("la miembro no se cambia el cargo sola", `update negocio.miembros set cargo = 'Directora' where id = '${SOFI}'`);
+  await db.query(`update negocio.miembros set foto_path = $1 where id = $2`, [`${N}/equipo/${SOFI}.jpg`, SOFI]);
+  check("la miembro pone su propia foto", (await db.query(`select foto_path from negocio.miembros where id = $1`, [SOFI])).rows[0].foto_path.endsWith(`${SOFI}.jpg`));
+  await db.query(`insert into negocio.perfiles_miembro (miembro_id, negocio_id, fecha_nacimiento) values ($1, $2, '1999-06-15')`, [SOFI, N]);
+  check("la miembro guarda su fecha de nacimiento y la ve", (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 1);
+  await falla("la miembro no pone la fecha de nacimiento de otro", `insert into negocio.perfiles_miembro (miembro_id, negocio_id, fecha_nacimiento) values ('${LEO}', '${N}', '1990-01-01')`);
+  await falla("no se acepta una fecha de nacimiento futura", `update negocio.perfiles_miembro set fecha_nacimiento = current_date + 1 where miembro_id = '${SOFI}'`);
+  await db.query(`insert into storage.objects (bucket_id, name) values ('negocio', $1)`, [`${N}/equipo/${SOFI}.jpg`]);
+  check("la miembro sube su foto", (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 1);
+  await falla("la miembro no sube la foto de otro", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/equipo/${LEO}.jpg')`);
+  await falla("la miembro no sube archivos fuera de «equipo»", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/otra/${SOFI}.jpg')`);
+  await como("authenticated", U.admin, "leo@estudio.co");
+  await db.query(`insert into negocio.perfiles_miembro (miembro_id, negocio_id, fecha_nacimiento) values ($1, $2, '1990-01-01')`, [LEO, N]);
+  check("el admin ve las edades del equipo", (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 2);
+  await db.query(`insert into storage.objects (bucket_id, name) values ('negocio', $1)`, [`${N}/equipo/${LEO}.jpg`]);
+  check("todo el equipo ve las fotos", (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 2);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro ve las fotos del equipo pero solo su propia edad", (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 2 && (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 1);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador no ve edades ni fotos del equipo", (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 0 && (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 0);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve nada del perfil", (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 0 && (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 0);
+  await falla("otro negocio no sube fotos al equipo ajeno", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/equipo/${SOFI}.jpg')`);
 }
 
 // ── Otro negocio: aislamiento total ──
