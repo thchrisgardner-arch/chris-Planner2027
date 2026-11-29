@@ -23,6 +23,13 @@
   --char-charcoal-shade: #161616;
   --char-ink: #0a0a0a;
   --char-ink-shade: #000000;
+  /* Cobalto: acento del espacio Negocio (solo se usa dentro de [data-espacio="negocio"]).
+     Texto sobre --char-cobalt: siempre --char-ink (5,32:1). Sobre --char-cobalt-soft: --char-cobalt-ink. */
+  --char-cobalt: #4d7cff;
+  --char-cobalt-shade: #3560e0;
+  --char-cobalt-soft: #dfe8ff;
+  --char-cobalt-soft-shade: #b9cbff;
+  --char-cobalt-ink: #1e3a9e;
   /* Único color nuevo: lágrimas y sudor */
   --char-tear: #9fd3f5;
   /* Sombra en el piso y halo detrás de personajes oscuros (solo en modo oscuro) */
@@ -32,6 +39,10 @@
 :root[data-theme="dark"] {
   --char-floor: rgba(255, 255, 255, 0.1);
   --char-halo: #1a1a1a; /* --surface en oscuro */
+  /* Cobalto en oscuro: el suave baja a azul noche y la tinta sube a claro (9,44:1 entre ellos) */
+  --char-cobalt-soft: #16234d;
+  --char-cobalt-soft-shade: #24397a;
+  --char-cobalt-ink: #b9cbff;
 }
 
 /* ═════════ Rellenos planos ═════════ */

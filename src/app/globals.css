@@ -112,6 +112,39 @@
   --color-dim: #8a8a8a;
 }
 
+/* ═════════ Espacio Negocio (paleta Cobalto) ═════════
+   Misma base visual de Poku Poku; solo cambia el acento. Se activa con data-espacio="negocio"
+   (lo pone el layout de /negocio en <html> y en su contenedor). Personal no cambia ni un píxel.
+   Solo se remapean tokens de INTERFAZ: los --char-* de los personajes quedan intactos.
+   --color-brand-soft es color de texto en el código → cobalt-ink (no cobalt-soft). */
+[data-espacio="negocio"] {
+  --color-brand: var(--char-cobalt);
+  --color-accent: var(--char-cobalt);
+  --color-brand-soft: var(--char-cobalt-ink);
+  --serie-1: var(--char-cobalt);
+
+  /* Semáforo de cartera y estados de cobro: solo para estados, nunca decoración.
+     Siempre con texto o ícono además del color. */
+  --status-ok: #1fa34a;
+  --status-ok-soft: #dcf5e0;
+  --status-ok-ink: #17692a;
+  --status-warn: #f2a900;
+  --status-warn-soft: #ffefc2;
+  --status-warn-ink: #7a5200;
+  --status-late: #ff5a4e;
+  --status-late-soft: #ffe1de;
+  --status-late-ink: #a32018;
+}
+:root[data-theme="dark"][data-espacio="negocio"],
+[data-theme="dark"] [data-espacio="negocio"] {
+  --status-ok-soft: #12331c;
+  --status-ok-ink: #7fdc95;
+  --status-warn-soft: #3a2c05;
+  --status-warn-ink: #ffd36b;
+  --status-late-soft: #3d1512;
+  --status-late-ink: #ff9a92;
+}
+
 html,
 body {
   background: var(--color-canvas);
