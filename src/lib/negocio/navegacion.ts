@@ -1,4 +1,4 @@
-import { Building2, Calculator, Contact, HandCoins, Landmark, Link2, LayoutDashboard, NotebookPen, Package, ReceiptText, Store, Truck, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
+import { Building2, Calculator, Contact, FileText, FolderKanban, HandCoins, Landmark, Link2, LayoutDashboard, NotebookPen, Package, ReceiptText, Store, Timer, Truck, Users, Wallet, Wrench, type LucideIcon } from "lucide-react";
 import { puede, puedeVender, type Accion } from "./permisos";
 import { moduloActivo } from "./modulos";
 import type { Miembro, Modulo, ModulosActivos, Rol } from "./tipos";
@@ -25,6 +25,9 @@ export const NAV_NEGOCIO: ItemNegocio[] = [
   { href: "/negocio/cobrar", label: "Cobrar por link", short: "Links", icon: Link2, permiso: "ver_dinero" },
   { href: "/negocio/fiado", label: "Fiado", icon: NotebookPen, permiso: "ver_dinero", modulo: "fiado", vendedor: true },
   { href: "/negocio/clientes", label: "Clientes", icon: Contact, permiso: "ver_dinero" },
+  { href: "/negocio/cotizaciones", label: "Cotizaciones", icon: FileText, permiso: "editar_dinero", modulo: "servicios" },
+  { href: "/negocio/proyectos", label: "Proyectos", icon: FolderKanban, permiso: "ver_equipo", modulo: "servicios" },
+  { href: "/negocio/horas", label: "Horas", icon: Timer, permiso: "ver_equipo", modulo: "servicios" },
   { href: "/negocio/caja", label: "Caja", icon: Wallet, permiso: "ver_dinero" },
   { href: "/negocio/costos", label: "Costos", icon: Calculator, permiso: "ver_dinero" },
   { href: "/negocio/impuestos", label: "Impuestos", icon: Landmark, permiso: "ver_dinero" },

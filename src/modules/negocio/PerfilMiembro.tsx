@@ -9,6 +9,7 @@ import { Modal } from "@/components/ui/Modal";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
+import { leerMonto } from "@/lib/negocio/cartera";
 import { puede } from "@/lib/negocio/permisos";
 import { edad, tiempoEnEquipo } from "@/lib/negocio/perfil";
 import type { CambiosPerfil, Miembro } from "@/lib/negocio/tipos";
@@ -67,6 +68,10 @@ export function ModalPerfil({ miembro, onClose }: { miembro: Miembro; onClose: (
   const esYo = miembro.id === datos?.yo.id;
   const gestor = puede(datos?.yo.rol, "gestionar_equipo") && (miembro.rol !== "dueno" || esYo);
   const [cargo, setCargo] = useState(miembro.cargo ?? "");
+  // N4: costo por hora para la rentabilidad de los proyectos (solo dueño y admin, con el módulo de proyectos)
+  const conCosto = gestor && !!datos?.proyectos && datos.negocio.modulos_activos.servicios && miembro.rol !== "contador";
+  const costoActual = datos?.proyectos?.costos.find((c) => c.miembro_id === miembro.id)?.costo_hora ?? null;
+  const [costo, setCosto] = useState(costoActual !== null ? String(costoActual / 100) : "");
   const [ingreso, setIngreso] = useState(miembro.fecha_ingreso ?? "");
   const [nacimiento, setNacimiento] = useState(miembro.fecha_nacimiento ?? "");
   const [subiendo, setSubiendo] = useState(false);
@@ -95,8 +100,11 @@ export function ModalPerfil({ miembro, onClose }: { miembro: Miembro; onClose: (
     if (ingreso && ingreso > hoy) return setError("La fecha de ingreso no puede ser en el futuro.");
     const cambios: CambiosPerfil = { fecha_nacimiento: nacimiento || null };
     if (gestor) Object.assign(cambios, { cargo: cargo.trim() || null, fecha_ingreso: ingreso || null });
+    const nuevoCosto = costo.trim() ? leerMonto(costo) : null;
+    if (conCosto && costo.trim() && nuevoCosto === null) return setError("Revisa el costo por hora.");
     try {
       await adaptador.actualizarPerfil(datos.negocio.id, miembro.id, cambios);
+      if (conCosto && nuevoCosto !== costoActual) await adaptador.guardarCostoMiembro(datos.negocio.id, miembro.id, nuevoCosto);
       await recargar();
       toast("Perfil guardado.");
       onClose();
@@ -158,6 +166,11 @@ export function ModalPerfil({ miembro, onClose }: { miembro: Miembro; onClose: (
             <p className="text-[14px]">
               <span className="text-muted">Cargo:</span> {miembro.cargo}
             </p>
+          ) : null}
+          {conCosto ? (
+            <Field label="Costo por hora (opcional)" hint="Sueldo y prestaciones entre las horas del mes. Sirve para saber cuánto te deja cada proyecto. Solo lo ven el dueño y los administradores.">
+              {(id) => <Input id={id} value={costo} onChange={(e) => setCosto(e.target.value)} inputMode="numeric" placeholder="$ 32.000" />}
+            </Field>
           ) : null}
           <Field label="Fecha de nacimiento" hint="Solo la ven el dueño, los administradores y la propia persona.">
             {(id) => <Input id={id} type="date" value={nacimiento} max={hoy} onChange={(e) => setNacimiento(e.target.value)} />}
