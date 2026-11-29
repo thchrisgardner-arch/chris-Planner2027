@@ -29,6 +29,21 @@ La app indica el modo activo en el menú lateral y en Configuración.
 
 Los datos guardados en modo local no se migran solos: expórtalos desde Configuración → *Exportar mis datos (JSON)*.
 
+### Espacio «Mi negocio» (Supabase, esquema `negocio`)
+
+Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase, pero en un esquema aparte (`negocio`), con reglas de acceso por rol. Plan completo: [docs/negocio/PLAN-ARQUITECTURA.md](docs/negocio/PLAN-ARQUITECTURA.md).
+
+1. En **SQL Editor**, ejecutar `supabase/migrations/1001_negocio_base.sql` (se puede ejecutar más de una vez).
+2. **Exponer el esquema a la API** (sin esto la app no ve el negocio):
+   **Project Settings → API → Data API → Exposed schemas** → agregar `negocio` → **Save**.
+3. En **Authentication → Providers**, dejar activo **Email** (enlace mágico) y, si se quiere, **Google**.
+4. En **Authentication → URL Configuration**, agregar a *Redirect URLs* `http://localhost:5229/negocio/entrar` y la URL de producción `…/negocio/entrar`.
+5. Probar las reglas sin nube: `npm run test:db` (incluye las pruebas de roles del negocio).
+
+Las claves van solo en `.env.local` y en las variables del entorno de despliegue, nunca en el código ni en commits. Invitaciones por correo: preparadas pero apagadas hasta tener dominio propio (`NEXT_PUBLIC_NEGOCIO_INVITACION_CORREO=1` para activarlas); hoy se comparten por enlace o WhatsApp.
+
+Demo sin nube ni cuenta: `http://localhost:5229/?demo=1&espacio=negocio` («Estudio Ejemplo», con «Ver como» para probar cada rol).
+
 ## Arquitectura
 
 ```
