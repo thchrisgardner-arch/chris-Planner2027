@@ -33,7 +33,7 @@ Los datos guardados en modo local no se migran solos: expórtalos desde Configur
 
 Personal sigue local. **Mi negocio** se guarda en el mismo proyecto de Supabase, pero en un esquema aparte (`negocio`), con reglas de acceso por rol. Plan completo: [docs/negocio/PLAN-ARQUITECTURA.md](docs/negocio/PLAN-ARQUITECTURA.md).
 
-1. En **SQL Editor**, ejecutar en orden `supabase/migrations/1001_negocio_base.sql` y `1002_negocio_cobros.sql` (se pueden ejecutar más de una vez; 1002 crea el bucket privado `negocio` para el QR de cobro).
+1. En **SQL Editor**, ejecutar en orden `supabase/migrations/1001_negocio_base.sql`, `1002_negocio_cobros.sql` y `1003_negocio_caja.sql` (se pueden ejecutar más de una vez; 1002 crea el bucket privado `negocio` para el QR de cobro).
 2. **Exponer el esquema a la API** (sin esto la app no ve el negocio):
    **Project Settings → API → Data API → Exposed schemas** → agregar `negocio` → **Save**.
 3. En **Authentication → Providers**, dejar activo **Email** (enlace mágico) y, si se quiere, **Google**.

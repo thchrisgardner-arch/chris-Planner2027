@@ -2,6 +2,8 @@
 
 > **Aprobado el 28 nov 2026** con los ajustes de la §11. Base: `main` en `34fa3d0`.
 > Se implementa fase por fase con visto bueno entre cada una. **Después de N3 se detiene** para probar con negocios reales antes de N4.
+>
+> **Estado (28 nov 2026):** N1, N2 y N3 hechas (ramas `negocio/n1-base`, `negocio/n2-cobros`, `negocio/n3-caja`). En pausa para pruebas con negocios reales. Migraciones a ejecutar: 1001, 1002 y 1003.
 
 ---
 

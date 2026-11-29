@@ -11,6 +11,8 @@ import { ROL_NOMBRE } from "@/lib/negocio/tipos";
 import { filasCartera } from "@/lib/negocio/cartera";
 import { Recordatorios, ResumenCartera } from "./cobros/Cobros";
 import { hoyNegocio } from "./cobros/piezas";
+import { AlertasCaja, useCaja } from "./caja/Caja";
+import { AvisosTic } from "./caja/Impuestos";
 import { fechaCorta, nombreVisible } from "./comun";
 import { EtiquetaEstado, PildoraCobalto } from "./ui";
 
@@ -19,6 +21,7 @@ export function InicioNegocio() {
   const { datos } = useNegocio();
   const cartera = datos?.cartera ?? null;
   const filas = useMemo(() => (cartera ? filasCartera(cartera, hoyNegocio()) : []), [cartera]);
+  const caja = useCaja(datos);
   if (!datos) return null;
   const { negocio, yo, miembros, invitaciones } = datos;
   const rol = yo.rol;
@@ -44,6 +47,12 @@ export function InicioNegocio() {
             </Link>
           </div>
           {puede(rol, "editar_dinero") ? <Recordatorios filas={filas} max={3} className="xl:col-span-7" /> : null}
+        </div>
+      ) : null}
+      {caja ? (
+        <div className="mb-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
+          <AlertasCaja alertas={caja.alertas} className="xl:col-span-7" />
+          <AvisosTic fechas={caja.f.fechas} compacto className="xl:col-span-5" />
         </div>
       ) : null}
 

@@ -1,4 +1,4 @@
-import { Building2, Contact, HandCoins, LayoutDashboard, Users, type LucideIcon } from "lucide-react";
+import { Building2, Contact, HandCoins, Landmark, LayoutDashboard, Users, Wallet, type LucideIcon } from "lucide-react";
 import { puede, type Accion } from "./permisos";
 import type { Rol } from "./tipos";
 
@@ -17,6 +17,8 @@ export const NAV_NEGOCIO: ItemNegocio[] = [
   { href: "/negocio", label: "Inicio", icon: LayoutDashboard, exact: true },
   { href: "/negocio/cobros", label: "Cobros", icon: HandCoins, permiso: "ver_dinero" },
   { href: "/negocio/clientes", label: "Clientes", icon: Contact, permiso: "ver_dinero" },
+  { href: "/negocio/caja", label: "Caja", icon: Wallet, permiso: "ver_dinero" },
+  { href: "/negocio/impuestos", label: "Impuestos", icon: Landmark, permiso: "ver_dinero" },
   { href: "/negocio/equipo", label: "Equipo", icon: Users, permiso: "ver_equipo" },
   { href: "/negocio/configuracion", label: "Mi negocio", short: "Negocio", icon: Building2, permiso: "ver_configuracion" },
 ];
