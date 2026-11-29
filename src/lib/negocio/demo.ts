@@ -11,7 +11,7 @@ import { CATEGORIA_SUELDO } from "./caja";
 import { modulosPorTipo } from "./modulos";
 import datosReferencia from "../../../supabase/datos/parametros-legales.json";
 import { codificarLinkDemo } from "./cobrar";
-import type { DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
+import type { SimulacionPago, DatosCobrar, LinkCobro, MedioCobro, CajaVenta, DatosVentas, Local, TurnoCaja, Venta, AbonoFiado, DatosFiado, Fiado, CalculoGuardado, TarifaNegocio, Cartera, Cliente, Cobro, DatosNegocio, Finanzas, Movimiento, Invitacion, Miembro, Negocio, NuevoParametro, ParametroLegal, Rol, RolInvitable } from "./tipos";
 
 const CLAVE_ROL = "poku:negocio-demo-rol";
 export const DEMO_NEGOCIO_ID = "demo-estudio";
@@ -428,7 +428,7 @@ function crearEstado(id: string) {
         },
       ]
     : [];
-  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), borrado: false };
+  if (tienda) return { negocio, miembros, invitaciones: [] as Invitacion[], cartera: carteraTienda(hoy), finanzas: finanzasTienda(hoy), tarifas, calculos, fiado: fiadoTienda(hoy), ventas: ventasTienda(hoy), cobrar: cobrarDemo(id, "Tienda Doña Rosa", hoy), simulaciones: simulacionesTienda(id, hoy), borrado: false };
   const invitaciones: Invitacion[] = [
     {
       id: "inv-1",
@@ -442,7 +442,7 @@ function crearEstado(id: string) {
       created_at: `${addDays(hoy, -2)}T14:00:00.000Z`,
     },
   ];
-  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), borrado: false };
+  return { negocio, miembros, invitaciones, cartera: carteraEjemplo(hoy, id), finanzas: finanzasEjemplo(hoy), tarifas, calculos, fiado: { fiados: [], abonos: [] } as DatosFiado, ventas: ventasEstudio(id), cobrar: cobrarDemo(id, "Estudio Ejemplo", hoy), simulaciones: [] as SimulacionPago[], borrado: false };
 }
 
 function estadosIniciales(): Record<string, EstadoDemo> {
@@ -1099,7 +1099,52 @@ export const adaptadorDemo: AdaptadorNegocio = {
     m.foto_url = null;
     m.foto_path = null;
   },
+
+  /* ── D4 · DEMO (como la RLS de 1011: solo dueño y admin; no toca la caja) ── */
+  async simulacionesPago() {
+    return puede(yo().rol, "editar_dinero") ? structuredClone(estado.simulaciones) : [];
+  },
+
+  async registrarSimulacion(_id, datos) {
+    exigir("editar_dinero");
+    if (!(datos.monto > 0)) throw new ErrorNegocio("El valor debe ser mayor a cero.");
+    const s: SimulacionPago = {
+      ...structuredClone(datos),
+      id: `sim-${++secuencia}`,
+      negocio_id: estado.negocio.id,
+      referencia: `DEMO-${Math.random().toString(36).slice(2, 12).toUpperCase().padEnd(10, "0")}`,
+      movimiento_id: null,
+      created_at: new Date().toISOString(),
+    };
+    estado.simulaciones.unshift(s);
+    return structuredClone(s);
+  },
+
+  async anotarSimulacionComoGasto(negocioId, simulacionId, gasto) {
+    const s = estado.simulaciones.find((x) => x.id === simulacionId);
+    if (!s) throw new ErrorNegocio("No encontramos esa simulación.");
+    if (s.movimiento_id) throw new ErrorNegocio("Ya la anotaste en tu caja.");
+    const id = await adaptadorDemo.crearMovimiento(negocioId, gasto);
+    s.movimiento_id = id;
+    return id;
+  },
 };
+
+/** Tienda Doña Rosa: una transferencia de demo de hace dos días, para que el historial no arranque vacío */
+function simulacionesTienda(negocioId: string, hoy: string): SimulacionPago[] {
+  return [
+    {
+      id: "sim-tienda-1",
+      negocio_id: negocioId,
+      tipo: "transferencia",
+      referencia: "DEMO-7Q2KX9M4TB",
+      monto: 35_000_000,
+      datos: { destino: "llave", llave: "@elprado", tipo_llave: "alfanumerica", titular: "Distribuidora El Prado", concepto: "Pedido de gaseosas" },
+      movimiento_id: null,
+      created_at: `${addDays(hoy, -2)}T15:20:00-05:00`,
+    },
+  ];
+}
 
 const movimientoDeVenta = new Map<string, string>();
 

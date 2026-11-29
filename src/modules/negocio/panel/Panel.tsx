@@ -84,8 +84,8 @@ export function AccesosRapidos() {
     ...(gestor ? [{ href: "/negocio/cobrar?nuevo=1", texto: "Cobrar por link", icono: <Link2 size={20} /> }] : []),
     ...(m.fiado && vende ? [{ href: "/negocio/fiado?nuevo=1", texto: "Nuevo fiado", icono: <NotebookPen size={20} /> }] : []),
     ...(gestor && !m.caja_dia ? [{ href: "/negocio/cobros", texto: "Cobros", icono: <HandCoins size={20} /> }] : []),
-    ...(gestor ? [{ href: "/negocio/transferir", texto: "Transferir", icono: <ArrowLeftRight size={20} />, demo: true, pronto: true }] : []),
-    ...(gestor ? [{ href: "/negocio/recargar", texto: "Recargar", icono: <Smartphone size={20} />, demo: true, pronto: true }] : []),
+    ...(gestor && m.pagos_demo ? [{ href: "/negocio/transferir", texto: "Transferir", icono: <ArrowLeftRight size={20} />, demo: true }] : []),
+    ...(gestor && m.pagos_demo ? [{ href: "/negocio/recargar", texto: "Recargar", icono: <Smartphone size={20} />, demo: true }] : []),
   ];
   if (!accesos.length) return null;
   return (

@@ -82,6 +82,9 @@ check("1009 se ejecuta dos veces sin errores", true);
 await correr("1010_negocio_equipo_perfil.sql");
 await correr("1010_negocio_equipo_perfil.sql");
 check("1010 se ejecuta dos veces sin errores", true);
+await correr("1011_negocio_pagos_demo.sql");
+await correr("1011_negocio_pagos_demo.sql");
+check("1011 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -611,6 +614,36 @@ await falla("otro negocio no abona a un fiado ajeno (ni en su negocio ni en el a
   await como("authenticated", U.intruso, "x@otro.co");
   check("otro negocio no ve nada del perfil", (await n(`select count(*)::int n from negocio.perfiles_miembro`)) === 0 && (await n(`select count(*)::int n from storage.objects where name like '%/equipo/%'`)) === 0);
   await falla("otro negocio no sube fotos al equipo ajeno", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/equipo/${SOFI}.jpg')`);
+}
+
+// ── Recargar y Transferir (demo): historial que no es dinero ──
+{
+  await como("authenticated", U.duena, "ana@estudio.co");
+  check("el negocio nuevo trae «Recargar y Transferir (demo)» encendido", (await db.query(`select modulos_activos->>'pagos_demo' v from negocio.negocios where id = $1`, [N])).rows[0].v === "true");
+  const movAntes = await n(`select count(*)::int n from negocio.movimientos_negocio`);
+  const S = (await db.query(`insert into negocio.simulaciones_pago (negocio_id, tipo, monto, datos) values ($1, 'transferencia', 5000000, '{"llave":"3001234567"}') returning id, referencia`, [N])).rows[0];
+  check("la simulación lleva referencia DEMO", S.referencia.startsWith("DEMO-"));
+  check("simular no crea movimientos en la caja", (await n(`select count(*)::int n from negocio.movimientos_negocio`)) === movAntes);
+  await falla("una simulación no se edita", `update negocio.simulaciones_pago set monto = 1 where id = '${S.id}'`);
+  await falla("no se simula por cero", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto) values ('${N}', 'recarga', 0)`);
+  await falla("solo recarga o transferencia", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto) values ('${N}', 'retiro', 1000)`);
+  const G = (await db.query(`insert into negocio.movimientos_negocio (negocio_id, tipo, categoria, monto, descripcion) values ($1, 'gasto', 'Otros gastos', 5000000, 'Transferencia (demo)') returning id`, [N])).rows[0].id;
+  await db.query(`update negocio.simulaciones_pago set movimiento_id = $1 where id = $2`, [G, S.id]);
+  check("se puede anotar la simulación como gasto", (await db.query(`select movimiento_id from negocio.simulaciones_pago where id = $1`, [S.id])).rows[0].movimiento_id === G);
+  await como("authenticated", U.admin, "leo@estudio.co");
+  await db.query(`insert into negocio.simulaciones_pago (negocio_id, tipo, monto, datos) values ($1, 'recarga', 2000000, '{"operador":"claro"}')`, [N]);
+  check("el admin simula y ve el historial", (await n(`select count(*)::int n from negocio.simulaciones_pago`)) === 2);
+  await falla("nadie simula a nombre de otro", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto, creado_por) values ('${N}', 'recarga', 1000, '${U.duena}')`);
+  await como("authenticated", U.miembro, "sofi@estudio.co");
+  check("la miembro no ve el historial de demo", (await n(`select count(*)::int n from negocio.simulaciones_pago`)) === 0);
+  await falla("la miembro no simula", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto) values ('${N}', 'recarga', 1000)`);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = null, vence_en = now() + interval '10 days' where negocio_id = '${N}';`);
+  await como("authenticated", U.contador, "conta@firma.co");
+  check("el contador no ve el historial de demo", (await n(`select count(*)::int n from negocio.simulaciones_pago`)) === 0);
+  await db.exec(`reset role; update negocio.accesos_contador set revocado_en = now() where negocio_id = '${N}';`);
+  await como("authenticated", U.intruso, "x@otro.co");
+  check("otro negocio no ve el historial de demo", (await n(`select count(*)::int n from negocio.simulaciones_pago`)) === 0);
+  await falla("otro negocio no simula en uno ajeno", `insert into negocio.simulaciones_pago (negocio_id, tipo, monto) values ('${N}', 'recarga', 1000)`);
 }
 
 // ── Otro negocio: aislamiento total ──
