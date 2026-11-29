@@ -34,11 +34,27 @@ await db.exec(`
   grant usage on schema auth to anon, authenticated;
   grant execute on function auth.uid() to anon, authenticated;
 `);
+// Storage mínimo (como el de Supabase: buckets, objects con RLS y foldername)
+await db.exec(`
+  create schema storage;
+  create table storage.buckets (id text primary key, name text not null, public boolean default false, file_size_limit bigint);
+  create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets (id), name text not null, owner uuid);
+  create function storage.foldername(name text) returns text[] language sql immutable as
+    $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated;
+  grant all on storage.objects to anon, authenticated;
+  grant select on storage.buckets to anon, authenticated;
+  grant execute on function storage.foldername(text) to anon, authenticated;
+`);
 
 const correr = async (f) => db.exec(readFileSync(join(dir, f), "utf8"));
 await correr("1001_negocio_base.sql");
 await correr("1001_negocio_base.sql");
 check("1001 se ejecuta dos veces sin errores", true);
+await correr("1002_negocio_cobros.sql");
+await correr("1002_negocio_cobros.sql");
+check("1002 se ejecuta dos veces sin errores", true);
 
 // Usuarios: dueña, admin, miembro, contador, intruso (otro negocio) y alguien sin negocio
 const U = {
@@ -201,6 +217,42 @@ await como("authenticated", U.duena, "ana@estudio.co");
 await db.query(`update negocio.accesos_contador set vence_en = now() + interval '10 days', revocado_en = now() where negocio_id = $1`, [N]);
 await como("authenticated", U.contador, "conta@firma.co");
 check("con el acceso revocado, el contador no ve nada", (await n(`select count(*)::int n from negocio.cobros`)) === 0);
+
+// ── N2: pagos, estado del cobro y QR ──
+await como("authenticated", U.duena, "ana@estudio.co");
+const K = (await db.query(`insert into negocio.cobros (negocio_id, cliente_id, concepto, monto, vence_en, estado) values ($1, $2, 'Logo', 100000, current_date - 5, 'pagado') returning id, estado`, [N, C])).rows[0];
+check("el estado del cobro lo pone el servidor (ignora «pagado» al crear)", K.estado === "pendiente");
+await db.query(`update negocio.cobros set estado = 'pagado' where id = $1`, [K.id]);
+check("tampoco se puede marcar pagado a mano", (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado === "pendiente");
+const p1 = (await db.query(`select negocio.registrar_pago($1, 40000) as id`, [K.id])).rows[0].id;
+const est1 = (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado;
+check("un abono deja el cobro «abonado»", est1 === "abonado");
+const ing = await db.query(`select monto, categoria, cobro_id from negocio.movimientos_negocio where cobro_id = $1`, [K.id]);
+check("el abono crea su ingreso en movimientos", ing.rows.length === 1 && Number(ing.rows[0].monto) === 40000 && ing.rows[0].categoria === "Cobros");
+await falla("no se puede pagar más de lo que falta", `select negocio.registrar_pago('${K.id}', 70000)`);
+await falla("un pago de cero no sirve", `select negocio.registrar_pago('${K.id}', 0)`);
+await db.query(`select negocio.registrar_pago($1, 60000)`, [K.id]);
+check("completar el saldo deja el cobro «pagado»", (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado === "pagado");
+await db.query(`select negocio.deshacer_pago($1)`, [p1]);
+const tras = (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado;
+check("deshacer un pago vuelve a «abonado» y borra su ingreso", tras === "abonado" && (await n(`select count(*)::int n from negocio.movimientos_negocio where cobro_id = '${K.id}'`)) === 1);
+await db.query(`update negocio.cobros set estado = 'anulado' where id = $1`, [K.id]);
+check("anular un cobro sí se respeta", (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado === "anulado");
+await falla("no se registran pagos en un cobro anulado", `select negocio.registrar_pago('${K.id}', 1000)`);
+await db.query(`update negocio.cobros set estado = 'pendiente' where id = $1`, [K.id]);
+check("al quitar la anulación, el estado vuelve a salir de los pagos", (await db.query(`select estado from negocio.cobros where id = $1`, [K.id])).rows[0].estado === "abonado");
+await db.query(`insert into storage.objects (bucket_id, name) values ('negocio', $1)`, [`${N}/qr.png`]);
+check("la dueña sube el QR a la carpeta de su negocio", true);
+await como("authenticated", U.admin, "leo@estudio.co");
+await db.query(`select negocio.registrar_pago($1, 10000)`, [K.id]);
+check("el admin registra pagos", true);
+await como("authenticated", U.miembro, "sofi@estudio.co");
+await falla("el miembro no registra pagos", `select negocio.registrar_pago('${K.id}', 1000)`);
+check("el miembro no ve el QR de cobro", (await n(`select count(*)::int n from storage.objects`)) === 0);
+await falla("el miembro no sube archivos al negocio", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/x.png')`);
+await como("authenticated", U.intruso, "x@otro.co");
+check("otro negocio no ve el QR", (await n(`select count(*)::int n from storage.objects`)) === 0);
+await falla("otro negocio no sube a esta carpeta", `insert into storage.objects (bucket_id, name) values ('negocio', '${N}/intruso.png')`);
 
 // ── Otro negocio: aislamiento total ──
 await como("authenticated", U.intruso, "x@otro.co");
