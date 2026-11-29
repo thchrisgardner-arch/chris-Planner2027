@@ -41,6 +41,8 @@ export function LineaArea({
   formatoLargo = pesosLargos,
   alto = 220,
   etiquetasCada,
+  accion,
+  textoNegativo,
 }: {
   puntos: PuntoLinea[];
   /** Desde aquí la línea es proyección (rayas debajo) */
@@ -54,6 +56,10 @@ export function LineaArea({
   alto?: number;
   /** Cada cuántos puntos se escribe una etiqueta del eje (por defecto, las que quepan) */
   etiquetasCada?: number;
+  /** Algo a la derecha del título (p. ej. el horizonte 30 · 60 · 90 días) */
+  accion?: React.ReactNode;
+  /** Texto en la franja bajo cero («Te faltaría»): el estado nunca va solo por color */
+  textoNegativo?: string;
 }) {
   const id = useId().replace(/:/g, "");
   const [ref, ancho] = useAncho<HTMLDivElement>();
@@ -82,7 +88,8 @@ export function LineaArea({
     indiceHoy !== undefined && indiceHoy >= 0 && indiceHoy < puntos.length
       ? x(indiceHoy)
       : null;
-  const base = y(dominio[0]);
+  // El área va de la línea al cero (debajo de cero, «lo que faltaría»)
+  const base = y(Math.min(Math.max(0, dominio[0]), dominio[1]));
   const area = (p: { x: number; y: number }[]) =>
     p.length > 1
       ? `${caminoLinea(p)} L${p[p.length - 1].x} ${base} L${p[0].x} ${base} Z`
@@ -90,6 +97,9 @@ export function LineaArea({
   const iHoy = hoyX !== null ? (indiceHoy as number) : pts.length - 1;
   const pasado = pts.slice(0, iHoy + 1);
   const futuro = pts.slice(iHoy);
+  const negativas = zonasNegativas(vals).length > 0;
+  // Dónde escribir «te faltaría»: en el punto más bajo, justo encima de la línea (dentro de la franja)
+  const iMin = vals.length ? vals.indexOf(Math.min(...vals)) : null;
   const anclaX = (px: number) =>
     px > ancho - 28 ? "end" : px < izq + 14 ? "start" : "middle";
   const tabla = {
@@ -111,7 +121,13 @@ export function LineaArea({
   };
 
   return (
-    <Grafica espacio={espacio} titulo={titulo} resumen={resumen} tabla={tabla}>
+    <Grafica
+      espacio={espacio}
+      titulo={titulo}
+      resumen={resumen}
+      tabla={tabla}
+      accion={accion}
+    >
       <div ref={ref} className="relative w-full">
         {puntos.length >= 2 ? (
           <svg
@@ -133,23 +149,31 @@ export function LineaArea({
                 />
               </linearGradient>
               <Rayas id={`f-${id}`} />
+              <clipPath id={`s-${id}`}>
+                <rect x={0} y={0} width={ancho} height={Math.max(0, y(0))} />
+              </clipPath>
+              <clipPath id={`b-${id}`}>
+                <rect
+                  x={0}
+                  y={y(0)}
+                  width={ancho}
+                  height={Math.max(0, alto - y(0))}
+                />
+              </clipPath>
             </defs>
-            {/* Franja «te faltaría»: donde la línea cae bajo cero */}
-            {zonasNegativas(vals).map(([a, b]) => (
-              <rect
-                key={`n-${a}`}
-                x={Math.max(izq, x(a) - 4)}
-                y={y(0)}
-                width={Math.max(8, x(b) - x(a) + 8)}
-                height={Math.max(0, alto - abajo - y(0))}
-                rx={6}
+            {/* Franja «te faltaría»: entre el cero y la línea, solo donde cae bajo cero */}
+            {negativas ? (
+              <path
+                d={area(pts)}
+                clipPath={`url(#b-${id})`}
                 style={{ fill: "var(--g-late-suave)" }}
               />
-            ))}
-            {/* Zona futura con rayas */}
+            ) : null}
+            {/* Zona futura con rayas (por encima de cero) */}
             {hoyX !== null && futuro.length > 1 ? (
               <path
                 d={area(futuro)}
+                clipPath={`url(#s-${id})`}
                 style={{ fill: `url(#f-${id})`, opacity: 0.7 }}
               />
             ) : null}
@@ -175,9 +199,24 @@ export function LineaArea({
                 </text>
               </g>
             ))}
+            {textoNegativo && negativas && iMin !== null ? (
+              <text
+                x={pts[iMin].x}
+                y={Math.max(y(0) + 14, pts[iMin].y - 10)}
+                textAnchor={anclaX(pts[iMin].x)}
+                style={{
+                  fill: "var(--g-late-texto)",
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                {textoNegativo}
+              </text>
+            ) : null}
             {pasado.length > 1 ? (
               <path
                 className="graf-aparece"
+                clipPath={`url(#s-${id})`}
                 d={area(pasado)}
                 style={{ fill: `url(#a-${id})` }}
               />

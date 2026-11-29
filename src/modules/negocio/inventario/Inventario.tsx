@@ -25,6 +25,8 @@ import { addDays } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta, nombreVisible } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
+import { BarrasHorizontales } from "@/components/graficas";
+import { filasExistencias } from "@/lib/negocio/graficas";
 import { hoyNegocio } from "../cobros/piezas";
 
 const claseSelect = "focus-ring h-11 w-full cursor-pointer rounded-[14px] bg-bg-2 px-4 text-[15px]";
@@ -58,6 +60,7 @@ function Contenido() {
   const inv = datos?.inventario;
   const productos = useMemo(() => inv?.productos ?? [], [inv]);
   const bajos = useMemo(() => productosPorAcabarse(productos), [productos]);
+  const existencias = useMemo(() => filasExistencias(productos), [productos]);
   const lista = useMemo(() => {
     const q = busqueda.trim().toLocaleLowerCase("es");
     return productos.filter((p) => (verInactivos || p.activo) && (!q || p.nombre.toLocaleLowerCase("es").includes(q)));
@@ -91,6 +94,19 @@ function Contenido() {
         <Cifra etiqueta="Por pedir" valor={String(bajos.length)} />
         <Cifra etiqueta="Vale a costo" valor={formatoKpi(valor)} ayuda={sinCosto ? `${sinCosto} ${sinCosto === 1 ? "producto no tiene" : "productos no tienen"} costo.` : undefined} />
       </div>
+
+      {existencias.length ? (
+        <section className="card animate-in mb-3 p-5 sm:p-6" aria-label="Qué se va a acabar">
+          <BarrasHorizontales
+            espacio="negocio"
+            titulo="¿Qué se va a acabar?"
+            nombreReferencia="El mínimo de cada producto"
+            resumen={bajos.length ? `${bajos.length} ${bajos.length === 1 ? "producto está" : "productos están"} en el mínimo o agotados: ${bajos.map((p) => p.nombre).join(", ")}` : "Todo está por encima del mínimo"}
+            filas={existencias}
+          />
+          <p className="mt-2 text-[12px] text-muted">Cada barra se mide contra el mínimo de ese producto. Los que no tienen mínimo no salen aquí.</p>
+        </section>
+      ) : null}
 
       {productos.length ? (
         <section className="card animate-in p-2 sm:p-3" aria-labelledby="lista-productos">

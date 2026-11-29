@@ -310,6 +310,18 @@ function ventasTienda(hoy: string): DatosVentas {
       ef("vs5", 44_000_000, addDays(hoy, -9), "12:00", { turno_id: null }),
       ef("vs6", 38_000_000, addDays(hoy, -11), "12:00", { turno_id: null }),
       ef("vs7", 52_000_000, addDays(hoy, -13), "12:00", { turno_id: null }),
+      // Más historia (para las gráficas: la semana completa, el rango por día y las franjas horarias)
+      ...([
+        [-2, 31_000_000, "17:40", "efectivo"], [-2, 9_000_000, "19:30", "nequi"],
+        [-4, 18_500_000, "10:15", "efectivo"], [-4, 6_000_000, "16:00", "breb"],
+        [-6, 14_000_000, "08:30", "efectivo"], [-6, 5_500_000, "13:00", "nequi"],
+        [-8, 22_000_000, "11:00", "efectivo"], [-10, 27_000_000, "18:00", "efectivo"], [-12, 16_000_000, "09:30", "nequi"],
+        [-14, 41_000_000, "12:30", "efectivo"], [-14, 12_000_000, "19:45", "tarjeta"], [-15, 19_000_000, "17:00", "efectivo"],
+        [-16, 35_000_000, "18:20", "efectivo"], [-17, 24_000_000, "10:00", "nequi"], [-18, 28_000_000, "16:40", "efectivo"],
+        [-19, 15_000_000, "09:10", "efectivo"], [-20, 13_000_000, "12:15", "breb"], [-21, 47_000_000, "13:30", "efectivo"],
+        [-22, 21_000_000, "11:20", "efectivo"], [-23, 33_000_000, "18:50", "nequi"], [-24, 26_000_000, "17:15", "efectivo"],
+        [-25, 17_000_000, "08:45", "efectivo"], [-26, 20_000_000, "15:30", "tarjeta"], [-27, 12_000_000, "10:40", "efectivo"],
+      ] as const).map(([d, monto, hora, medio], i) => ef(`vh${i + 1}`, monto, addDays(hoy, d), hora, { turno_id: null, medio_pago: medio })),
     ],
     // Yeison vende en el Local principal (cualquiera de sus dos cajas); el puesto del Carnaval no le toca
     asignaciones: [{ id: "as1", negocio_id: DEMO_TIENDA_ID, miembro_id: `m-${DEMO_TIENDA_ID}-demo-yeison`, local_id: "lo1", caja_id: null }],
@@ -1513,6 +1525,18 @@ function proyectosEstudio(id: string, hoy: string): DatosProyectos {
   const horas = [
     hora(1, "demo-sofi", "pj1", 20, 240, "Bocetos"), hora(2, "demo-sofi", "pj1", 18, 180, "Bocetos, segunda ronda"), hora(3, "demo-ana", "pj1", 17, 90, "Revisión con el cliente"),
     hora(4, "demo-sofi", "pj1", 6, 300, "Manual de marca"), hora(5, "demo-leo", "pj2", 9, 360, "Mapa del sitio"), hora(6, "demo-leo", "pj2", 4, 150, "Textos"), hora(7, "demo-ana", "pj2", 2, 60, "Llamada de arranque"),
+    // Hoy, con cronómetro (para «¿Quién está en qué hoy?»)
+    ...([
+      [8, "demo-ana", "pj1", "08:00", "09:30", "Revisión de bocetos"],
+      [9, "demo-sofi", "pj1", "08:30", "11:00", "Piezas para redes"],
+      [10, "demo-leo", "pj2", "09:00", "10:30", "Maqueta del inicio"],
+      [11, "demo-ana", "pj2", "14:00", "15:00", "Llamada con la clínica"],
+      [12, "demo-leo", "pj2", "11:00", null, "Textos del sitio"],
+    ] as const).map(([i, miembro, proyecto_id, ini, fin, nota]) => {
+      const inicio = new Date(`${hoy}T${ini}:00-05:00`).toISOString();
+      const cierre = fin ? new Date(`${hoy}T${fin}:00-05:00`).toISOString() : null;
+      return { id: `rh${i}`, negocio_id: id, miembro_id: m(miembro), proyecto_id, inicio, fin: cierre, minutos: cierre ? Math.round((Date.parse(cierre) - Date.parse(inicio)) / 60000) : 0, nota, origen: "cronometro" as const, created_at: inicio };
+    }),
   ];
   const costos = [
     { miembro_id: m("demo-ana"), costo_hora: 9_000_000 },

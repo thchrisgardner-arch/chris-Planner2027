@@ -19,6 +19,8 @@ import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
+import { MedidorSegmentado } from "@/components/graficas";
+import { estimadoImpuestos } from "@/lib/negocio/graficas";
 import { AVISO_CONTADOR } from "./Caja";
 
 export function Impuestos() {
@@ -43,6 +45,7 @@ function Contenido() {
   if (!datos || !f) return null;
   const edita = puede(datos.yo.rol, "editar_dinero");
   const bolsillo = saldoBolsillo(f, hoy);
+  const estimado = estimadoImpuestos(f, datos.ventas?.ventas ?? [], hoy);
   const apartados = [...f.bolsillo].sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, 5);
   const anios = [...new Set([anio, anio + 1, ...f.fechas.map((x) => x.anio)])].sort();
   const delAnio = f.fechas.filter((x) => x.anio === anioVista).sort((a, b) => a.fecha.localeCompare(b.fecha));
@@ -79,6 +82,19 @@ function Contenido() {
           <p className="figure mt-5 whitespace-nowrap text-[32px] sm:text-[48px]" title={formatoMonto(bolsillo)}>
             {formatoKpi(bolsillo)}
           </p>
+          {estimado > 0 ? (
+            <div className="mt-4">
+              <MedidorSegmentado
+                espacio="negocio"
+                valor={bolsillo}
+                maximo={estimado}
+                ancho={220}
+                etiqueta={`de lo estimado a pagar (${formatoMonto(estimado)})`}
+                resumen={`Llevas apartado ${formatoMonto(bolsillo)} de ${formatoMonto(estimado)} estimados: el ${f.config.porcentaje_apartar} % de lo que entró este año`}
+              />
+              <p className="mt-1 text-[12px] text-muted">Estimado: el {f.config.porcentaje_apartar} % de lo que entró este año (ingresos y ventas). Lo real te lo dice tu contador.</p>
+            </div>
+          ) : null}
           <p className="mt-2 text-[13.5px] text-muted">
             {f.config.porcentaje_apartar > 0 ? `Apartas el ${f.config.porcentaje_apartar} % de cada ingreso.` : "Todavía no apartas nada de tus ingresos."} Es un bolsillo virtual: el dinero sigue en tus cuentas, pero la caja no lo cuenta como disponible.
           </p>

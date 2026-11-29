@@ -32,6 +32,9 @@ import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta, nombreVisible } from "./comun";
 import { Avatar, DetallePerfil, ModalPerfil } from "./PerfilMiembro";
 import { DondeVende } from "./ventas/Asignaciones";
+import { Diferido, LineaTiempoCarriles } from "@/components/graficas";
+import { carrilesHoy, horaDecimal } from "@/lib/negocio/graficas";
+import { hoyNegocio } from "./cobros/piezas";
 import {
   EtiquetaEstado,
   PildoraCobalto,
@@ -94,6 +97,8 @@ function EquipoContenido() {
         </ul>
       </section>
 
+      {negocio.modulos_activos.servicios && puede(yo.rol, "ver_equipo") && datos.proyectos ? <QuienEstaEnQue /> : null}
+
       {gestiona ? (
         <section className="mt-6" aria-labelledby="pendientes">
           <h2 id="pendientes" className="mb-3 text-[16px] font-bold">
@@ -120,6 +125,38 @@ function EquipoContenido() {
 
       {invitar ? <ModalInvitar onClose={() => setInvitar(false)} /> : null}
     </>
+  );
+}
+
+/** ¿Quién está en qué hoy? Las horas registradas con cronómetro, por persona */
+function QuienEstaEnQue() {
+  const { datos } = useNegocio();
+  const hoy = hoyNegocio();
+  const [ahora] = useState(() => horaDecimal(new Date().toISOString()));
+  if (!datos?.proyectos) return null;
+  const { carriles, bloques, desde, hasta } = carrilesHoy(datos.miembros, datos.proyectos.horas, datos.proyectos.proyectos, hoy, ahora);
+  const corriendo = bloques.filter((b) => b.tono === "proyectado");
+  const nombre = (id: string) => carriles.find((c) => c.id === id)?.nombre ?? "Alguien";
+  return (
+    <Diferido alto={260} className="mt-3">
+      <section className="card animate-in p-5 sm:p-6" aria-label="Quién está en qué hoy">
+        <LineaTiempoCarriles
+          espacio="negocio"
+          titulo="¿Quién está en qué hoy?"
+          resumen={
+            bloques.length
+              ? `Hoy hay ${bloques.length} ${bloques.length === 1 ? "registro" : "registros"} de horas${corriendo.length ? `; ahora mismo: ${corriendo.map((b) => `${nombre(b.carril)} en ${b.texto}`).join(", ")}` : ""}`
+              : "Hoy nadie ha registrado horas todavía"
+          }
+          carriles={carriles}
+          bloques={bloques}
+          desde={desde}
+          hasta={hasta}
+          ahora={ahora}
+        />
+        <p className="mt-2 text-[12px] text-muted">{bloques.length ? "Con rayas, el cronómetro que sigue corriendo. Las horas sin hora de inicio no salen aquí." : "Cuando alguien prenda el cronómetro en «Horas», sale aquí."}</p>
+      </section>
+    </Diferido>
   );
 }
 

@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { req, type Parametros } from "@/lib/calculadoras/comun";
 import { calcularPrecio } from "@/lib/calculadoras/precio";
+import { BarraApilada } from "@/components/graficas";
 import { GuardarEnNegocio, type FnGuardar } from "./Guardar";
 import { CampoNumero, CampoPesos, Cifra, Detalle, ErrorEntrada, MarcoCalculadora, fmtPesos, useCalculo } from "./piezas";
 
@@ -38,6 +39,19 @@ export function CalcPrecio({ P, onGuardar, pie }: { P: Parametros; onGuardar?: F
                 { etiqueta: "Tu ganancia", valor: fmtPesos(r.ganancia), fuerte: true },
               ]}
             />
+            <div className="mt-4">
+              <BarraApilada
+                espacio="negocio"
+                titulo="¿A dónde va cada venta?"
+                resumen={`De ${fmtPesos(r.precioConIva)}: ${fmtPesos(costo)} es costo y ${fmtPesos(r.ganancia)} te queda de ganancia${r.iva > 0 ? `, ${fmtPesos(r.iva)} de IVA` : ""}${r.comision > 0 ? `, ${fmtPesos(r.comision)} de comisión` : ""}`}
+                partes={[
+                  { etiqueta: "Costo", valor: costo, tono: "tinta" as const },
+                  { etiqueta: "Ganancia", valor: r.ganancia, tono: "acento" as const },
+                  ...(r.iva > 0 ? [{ etiqueta: "IVA", valor: r.iva, tono: "destacar" as const }] : []),
+                  ...(r.comision > 0 ? [{ etiqueta: "Comisión", valor: r.comision, tono: "acento-suave" as const }] : []),
+                ]}
+              />
+            </div>
           </>
         )
       }

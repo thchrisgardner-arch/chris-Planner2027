@@ -137,12 +137,13 @@ export function useAncho<T extends HTMLElement>(inicial = 320): [React.RefObject
 
 /** Globo con el valor (tooltip) sobre un punto */
 export function Globo({ x, y, ancho, children }: { x: number; y: number; ancho: number; children: React.ReactNode }) {
-  // Que no se salga por los lados
-  const izquierda = Math.min(Math.max(x, 56), ancho - 56);
+  // Que no se salga por los lados: cerca de un borde se alinea a ese lado, sin moverse del punto
+  const lado = x > ancho - 64 ? "der" : x < 64 ? "izq" : "centro";
+  const mover = lado === "der" ? "translate(calc(-100% + 14px), -100%)" : lado === "izq" ? "translate(-14px, -100%)" : "translate(-50%, -100%)";
   return (
     <div
-      className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full whitespace-nowrap rounded-[12px] px-2.5 py-1.5 text-[12.5px] font-bold shadow-sm"
-      style={{ left: izquierda, top: y - 8, background: "var(--g-tinta)", color: "var(--g-fondo)" }}
+      className="pointer-events-none absolute z-10 whitespace-nowrap rounded-[12px] px-2.5 py-1.5 text-[12.5px] font-bold shadow-sm"
+      style={{ left: x, top: y - 8, transform: mover, background: "var(--g-tinta)", color: "var(--g-fondo)" }}
       role="status"
     >
       {children}

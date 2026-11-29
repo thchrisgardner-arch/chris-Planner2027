@@ -22,7 +22,8 @@ import { hoyNegocio } from "./cobros/piezas";
 import { useCaja } from "./caja/Caja";
 import { ActividadReciente } from "./panel/Panel";
 import { BarraCaptura } from "./captura/BarraCaptura";
-import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
+import { BarrasPastilla, pesosLargos, TarjetaProtagonista } from "@/components/graficas";
+import { mejorDia, pesos, semanaVentas, ultimosDias, type DiaSemana } from "@/lib/negocio/graficas";
 
 export function InicioNegocio() {
   const { datos } = useNegocio();
@@ -101,46 +102,83 @@ function Protagonista() {
   ].filter((a): a is NonNullable<typeof a> => !!a);
   if (!principal && !meDeben && !acciones.length) return null;
 
-  return (
-    <section className="card animate-in mb-3 grid grid-cols-1 gap-5 p-5 sm:p-6 md:grid-cols-[1fr_auto]" aria-label="Cómo vas hoy">
-      <div className="flex flex-wrap gap-x-10 gap-y-4">
-        {principal ? (
-          <div className="min-w-0">
-            <p className="text-[14px] font-bold">{principal.etiqueta}</p>
-            <p className="figure mt-2 whitespace-nowrap text-[40px] font-bold leading-none sm:text-[52px]" title={formatoMonto(principal.valor)}>
-              {formatoKpi(principal.valor)}
-            </p>
-            {principal.ayuda ? <p className="mt-2 text-[13px] text-muted">{principal.ayuda}</p> : null}
-          </div>
-        ) : null}
+  // Con ventas a la vista (dueño o administrador con caja del día): la semana al lado de la tarjeta
+  const semana = hoyVentas && ventas && veDinero ? semanaVentas(ventas, hoy) : null;
+
+  const pie =
+    meDeben || acciones.length ? (
+      <div className="mt-5 flex flex-wrap items-end justify-between gap-4 border-t pt-4" style={{ borderColor: "color-mix(in srgb, var(--char-ink) 18%, transparent)" }}>
         {meDeben ? (
           <Link href="/negocio/me-deben" className="focus-ring group min-w-0 rounded-[16px]">
             <p className="flex items-center gap-1 text-[14px] font-bold">
-              Me deben <ArrowUpRight size={15} className="opacity-60 group-hover:opacity-100" aria-hidden />
+              Me deben <ArrowUpRight size={15} className="opacity-70 group-hover:opacity-100" aria-hidden />
             </p>
-            <p className="figure mt-2 whitespace-nowrap text-[40px] font-bold leading-none sm:text-[52px]" title={formatoMonto(meDeben.total)}>
+            <p className="figure mt-1 whitespace-nowrap text-[30px] font-bold leading-none" title={formatoMonto(meDeben.total)}>
               {formatoKpi(meDeben.total)}
             </p>
-            <p className={cn("mt-2 text-[13px]", meDeben.vencido ? "font-medium" : "text-muted")}>{meDeben.vencido ? `${formatoMonto(meDeben.vencido)} ya vencido` : "Nada vencido"}</p>
+            <p className="mt-1.5 text-[13px] font-medium">{meDeben.vencido ? `${formatoMonto(meDeben.vencido)} ya vencido` : "Nada vencido"}</p>
           </Link>
+        ) : (
+          <span />
+        )}
+        {acciones.length ? (
+          <div className="flex flex-wrap gap-2">
+            {acciones.map((a) => (
+              <Link
+                key={a.href}
+                href={a.href}
+                className="focus-ring inline-flex h-12 items-center justify-center gap-2 rounded-full px-6 text-[15px] font-bold transition-opacity hover:opacity-90"
+                // Sobre el degradado: el principal en tinta, el otro en la superficie de la tarjeta
+                style={a.principal ? { background: "var(--char-ink)", color: "var(--char-white)" } : { background: "var(--color-card)", color: "var(--color-fg)" }}
+              >
+                {a.icono} {a.texto}
+              </Link>
+            ))}
+          </div>
         ) : null}
       </div>
-      {acciones.length ? (
-        <div className="flex flex-row gap-2 md:min-w-[168px] md:flex-col md:justify-center">
-          {acciones.map((a) =>
-            a.principal ? (
-              <Link key={a.href} href={a.href} className={cn(claseBotonCobalto, "h-12 flex-1 px-6 text-[15px] md:flex-none")} style={estiloBotonCobalto}>
-                {a.icono} {a.texto}
-              </Link>
-            ) : (
-              <Link key={a.href} href={a.href} className="focus-ring inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-full bg-elev px-6 text-[15px] font-medium hover:bg-line-strong md:flex-none">
-                {a.icono} {a.texto}
-              </Link>
-            ),
-          )}
-        </div>
-      ) : null}
+    ) : null;
+
+  return (
+    <section className={cn("mb-3 grid grid-cols-1 gap-3", semana && "lg:grid-cols-2")} aria-label="Cómo vas hoy">
+      {principal ? (
+        <TarjetaProtagonista
+          espacio="negocio"
+          titulo={principal.etiqueta}
+          valor={pesos(principal.valor)}
+          variacion={hoyVentas ? hoyVentas.variacionPct : null}
+          contra="el mismo día de la semana pasada"
+          ayuda={hoyVentas ? undefined : principal.ayuda ?? undefined}
+          sparkline={hoyVentas && ventas ? ultimosDias(ventas, hoy, 7) : undefined}
+          pie={pie}
+        />
+      ) : (
+        <section className="card p-5 sm:p-6">{pie}</section>
+      )}
+      {semana ? <SemanaInicio dias={semana.dias} indiceHoy={semana.indiceHoy} /> : null}
     </section>
+  );
+}
+
+/** ¿Cómo va la semana? Hoy en cobalto; los días que faltan con rayas (el promedio de ese día) */
+function SemanaInicio({ dias, indiceHoy }: { dias: DiaSemana[]; indiceHoy: number }) {
+  const mejor = mejorDia(dias);
+  const total = dias.filter((d) => !d.proyectado).reduce((s, d) => s + d.valor, 0);
+  const faltan = dias.some((d) => d.proyectado);
+  return (
+    <div className="card animate-in p-5 sm:p-6">
+      <BarrasPastilla
+        espacio="negocio"
+        titulo="¿Cómo va la semana?"
+        resumen={`Esta semana llevas ${pesosLargos(total)}${mejor ? `; el mejor día fue el ${mejor.split(" (")[0]}` : ""}${faltan ? ". Los días que faltan muestran el promedio de ese día." : "."}`}
+        datos={dias}
+        seleccionado={indiceHoy}
+        alto={196}
+      />
+      <p className="mt-1 text-[12.5px] text-muted">
+        Llevas <span className="font-bold text-fg">{pesosLargos(total)}</span> esta semana{faltan ? " · con rayas, lo que sueles vender los días que faltan" : ""}.
+      </p>
+    </div>
   );
 }
 

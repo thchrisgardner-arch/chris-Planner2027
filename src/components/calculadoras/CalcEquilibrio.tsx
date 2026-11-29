@@ -3,6 +3,8 @@
 /** 3 · Punto de equilibrio (Cima). Funciona sin login (lista para la web). */
 import { useState } from "react";
 import { calcularEquilibrio } from "@/lib/calculadoras/equilibrio";
+import { LineaArea } from "@/components/graficas";
+import { curvaEquilibrio } from "@/lib/calculadoras/equilibrio";
 import { GuardarEnNegocio, type FnGuardar } from "./Guardar";
 import { CampoNumero, CampoPesos, Cifra, Detalle, ErrorEntrada, MarcoCalculadora, fmtNumero, fmtPesos, useCalculo } from "./piezas";
 
@@ -32,6 +34,17 @@ export function CalcEquilibrio({ onGuardar, pie, gastosFijosIniciales }: { onGua
                 { etiqueta: "Unidades al día", valor: fmtNumero(r.unidadesDia), fuerte: true },
               ]}
             />
+            <div className="mt-4">
+              <LineaArea
+                espacio="negocio"
+                titulo="Lo que te queda según lo que vendas"
+                resumen={`Con menos de ${fmtNumero(r.unidadesMes)} unidades al mes pierdes plata; desde ahí, cada unidad te deja ${fmtPesos(r.contribucion)}`}
+                puntos={curvaEquilibrio(gastos, r.contribucion, r.unidadesMes).map((p) => ({ etiqueta: fmtNumero(p.unidades), valor: p.ganancia, detalle: `Vendiendo ${fmtNumero(p.unidades)} al mes` }))}
+                marcadores={[{ indice: 10, texto: "Punto de equilibrio" }]}
+                textoNegativo="Pierdes"
+                alto={200}
+              />
+            </div>
           </>
         )
       }

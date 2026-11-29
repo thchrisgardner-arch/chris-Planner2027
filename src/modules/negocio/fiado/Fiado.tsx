@@ -17,6 +17,8 @@ import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
 import { puede, puedeVender } from "@/lib/negocio/permisos";
 import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
+import { ProgresoCuotas } from "@/components/graficas";
+import { pesos } from "@/lib/negocio/graficas";
 import { cuotasFiado, disponibleTope, fiadosPorCliente, filasFiado, totalesFiado, type ClienteFiado, type FilaFiado } from "@/lib/negocio/fiado";
 import type { AbonoFiado, Fiado, Mostrador } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
@@ -198,14 +200,17 @@ function DetalleFiado({ fila, edita, onAbonar, onRecordar }: { fila: FilaFiado; 
         {estado.proxima && fiado.frecuencia !== "libre" ? ` · cuota de ${formatoMonto(estado.proxima.monto)} el ${fechaCorta(estado.proxima.fecha)}` : ""}
       </p>
       {cuotas.length ? (
-        <div className="mt-3 flex gap-1" aria-label={`${estado.cuotasPagadas} de ${cuotas.length} cuotas pagadas`}>
-          {cuotas.map((c) => (
-            <span
-              key={c.numero}
-              className="h-2 flex-1 rounded-full"
-              style={{ background: c.numero <= estado.cuotasPagadas ? "var(--char-cobalt)" : c.fecha < hoyNegocio() ? "var(--status-late)" : "var(--color-line-strong)" }}
-            />
-          ))}
+        <div className="mt-3">
+          <ProgresoCuotas
+            espacio="negocio"
+            alto={12}
+            resumen={`${fiado.concepto}: ${estado.texto}`}
+            cuotas={cuotas.map((c) => ({
+              estado: c.numero <= estado.cuotasPagadas ? "pagada" : c.fecha < hoyNegocio() ? "atrasada" : "pendiente",
+              monto: pesos(c.monto),
+              fecha: fechaCorta(c.fecha),
+            }))}
+          />
         </div>
       ) : null}
 

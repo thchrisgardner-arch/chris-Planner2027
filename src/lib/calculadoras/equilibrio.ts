@@ -33,3 +33,15 @@ export function calcularEquilibrio(e: EntradaEquilibrio): ResultadoEquilibrio {
   const unidadesDia = Math.ceil(unidadesMes / e.diasAlMes);
   return { contribucion, unidadesMes, ventasMes: unidadesMes * e.precio, unidadesDia, ventasDia: unidadesDia * e.precio };
 }
+
+/**
+ * Para la gráfica: lo que te queda en el mes (ganancia o pérdida) vendiendo de 0 al doble del punto de
+ * equilibrio, en `pasos` tramos iguales. El punto del medio es el equilibrio (ganancia ≈ 0).
+ */
+export function curvaEquilibrio(gastosFijos: number, contribucion: number, unidadesEquilibrio: number, pasos = 20): { unidades: number; ganancia: number }[] {
+  const tope = Math.max(2, unidadesEquilibrio * 2);
+  return Array.from({ length: pasos + 1 }, (_, i) => {
+    const unidades = Math.round((tope * i) / pasos);
+    return { unidades, ganancia: unidades * contribucion - gastosFijos };
+  });
+}

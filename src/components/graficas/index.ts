@@ -14,3 +14,8 @@ export { ProgresoCuotas, type CuotaProgreso } from "./ProgresoCuotas";
 export { Sparkline } from "./Sparkline";
 export { Grafica, Insignia, PastillasPeriodo, type EspacioGrafica } from "./piezas";
 export * from "./calculos";
+export { MapaCalor, intensidadCelda } from "./MapaCalor";
+export { BarrasHorizontales, topeHorizontal, type FilaHorizontal } from "./BarrasHorizontales";
+export { TiraCalendario, type DiaTira, type EventoTira } from "./TiraCalendario";
+export { Diferido } from "./Diferido";
+export { fondoTono } from "./BarraApilada";

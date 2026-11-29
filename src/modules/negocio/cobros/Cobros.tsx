@@ -30,6 +30,8 @@ import { cn } from "@/utils/cn";
 import { EncabezadoSeccion, SoloPara, abrirPorUrl, fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { FilaCobro, ModalCobrar, ModalCobro, hoyNegocio } from "./piezas";
+import { BarraApilada, MedidorSegmentado, type TonoParte } from "@/components/graficas";
+import { pesos } from "@/lib/negocio/graficas";
 
 type Filtro = "abiertos" | "vencidos" | "pronto" | "al_dia" | "pagados";
 
@@ -143,8 +145,20 @@ export function ResumenCartera({ filas, fiados = [], className, compacto }: { fi
   ];
   const ESTADO: Record<Tramo, "ok" | "warn" | "late"> = { al_dia: "ok", por_vencer: "warn", mora_1_30: "late", mora_31_mas: "late" };
 
+  // Semáforo en pesos: lo que está al día (incluye lo que vence pronto) frente a lo vencido
+  const sumaTramo = (tr: Tramo) => porTramo(tr).reduce((s, v) => s + v, 0);
+  const partes = tramos
+    .slice()
+    .reverse()
+    .map((tr) => ({ etiqueta: TRAMO_NOMBRE[tr], valor: pesos(sumaTramo(tr)), tono: ESTADO[tr] as TonoParte, n: porTramo(tr).length }));
+  const totalSemaforo = partes.reduce((s, p) => s + p.valor, 0);
+  const alDia = partes.filter((p) => p.tono !== "late").reduce((s, p) => s + p.valor, 0);
+  const pctAlDia = totalSemaforo > 0 ? Math.round((alDia / totalSemaforo) * 100) : 0;
+
   return (
     <section className={cn("card animate-in p-5 sm:p-6", className)} aria-labelledby="resumen-cartera">
+      <div className={cn(!compacto && cop && totalSemaforo > 0 && "grid grid-cols-1 gap-x-8 gap-y-4 md:grid-cols-[minmax(0,1fr)_auto]")}>
+      <div className="min-w-0">
       <h2 id="resumen-cartera" className="text-[16px] font-bold">
         Te deben
       </h2>
@@ -161,24 +175,29 @@ export function ResumenCartera({ filas, fiados = [], className, compacto }: { fi
           ? `${[filas.length ? `${filas.length} ${filas.length === 1 ? "cobro abierto" : "cobros abiertos"}` : "", fiados.length ? `${fiados.length} ${fiados.length === 1 ? "fiado" : "fiados"}` : ""].filter(Boolean).join(" y ")}${cop?.vencido ? `, ${formatoMonto(cop.vencido)} ya vencido` : ""}.`
           : "Nadie te debe nada. ¡Al día!"}
       </p>
-      {!compacto && cop ? (
-        <ul className="mt-5 grid grid-cols-1 gap-2 sm:grid-cols-2">
-          {tramos.map((tr) => {
-            const suyas = porTramo(tr);
-            return (
-              <li key={tr} className="flex items-center justify-between gap-3 rounded-[16px] bg-bg-2 px-3 py-2.5">
-                <EtiquetaEstado estado={ESTADO[tr]}>{TRAMO_NOMBRE[tr]}</EtiquetaEstado>
-                <span className="num text-right text-[14px] font-bold">
-                  {formatoMonto(suyas.reduce((s, v) => s + v, 0))}
-                  <span className="block text-[11.5px] font-normal text-muted">
-                    {suyas.length} {suyas.length === 1 ? "pendiente" : "pendientes"}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
-        </ul>
+      {!compacto && cop && totalSemaforo > 0 ? (
+        <div className="mt-5">
+          <BarraApilada
+            espacio="negocio"
+            titulo="¿Cuánto está en riesgo?"
+            resumen={`De lo que te deben, ${pctAlDia} % está al día y ${100 - pctAlDia} % ya está vencido`}
+            partes={partes.filter((p) => p.valor > 0)}
+          />
+        </div>
       ) : null}
+      </div>
+      {!compacto && cop && totalSemaforo > 0 ? (
+        <MedidorSegmentado
+          espacio="negocio"
+          valor={alDia}
+          maximo={totalSemaforo}
+          ancho={220}
+          etiqueta="de la cartera está al día"
+          resumen={`${pctAlDia} % de la cartera está al día`}
+          className="self-center"
+        />
+      ) : null}
+      </div>
     </section>
   );
 }

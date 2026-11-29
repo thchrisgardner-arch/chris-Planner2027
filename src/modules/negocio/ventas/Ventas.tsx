@@ -18,13 +18,69 @@ import { puede, puedeVender } from "@/lib/negocio/permisos";
 import { formatoKpi, formatoMonto } from "@/lib/negocio/cartera";
 import { MEDIOS_VENTA, RANGOS, filtrarVentas, fraseResumen, horaBogota, porDia, resumenVentas, ventasPorVendedor, type FiltroVentas, type Rango } from "@/lib/negocio/ventas";
 import { Avatar } from "../PerfilMiembro";
-import type { CajaParaVender, MostradorVentas, Venta } from "@/lib/negocio/tipos";
+import type { CajaParaVender, MedioPago, MostradorVentas, Venta } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
 import { abrirPorUrl, fechaCorta, nombreVisible } from "../comun";
 import { claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
 import { ModalAbrirCaja, ModalCerrarCaja, ModalDetalleVenta, ModalVenta } from "./modales";
 import { ModalCerrarDia } from "./CerrarDia";
+import { BarraApilada, BarrasRango, Diferido, MapaCalor, pesosLargos, type TonoParte } from "@/components/graficas";
+import { calorFranjas, FRANJAS, porMedio, rangoPorDiaSemana } from "@/lib/negocio/graficas";
+
+/** Cada medio con su tono (fijo: el color sigue al medio, no a su puesto) */
+const TONO_MEDIO: Partial<Record<MedioPago, TonoParte>> = { efectivo: "tinta", nequi: "acento", breb: "destacar", tarjeta: "acento-suave" };
+
+/** ¿Qué días y horas vendo más? Últimas 4 semanas: el rango de cada día y el mapa por franja */
+function CuandoVendoMas({ ventas, hoy }: { ventas: Venta[]; hoy: string }) {
+  const rangos = useMemo(() => rangoPorDiaSemana(ventas, hoy, 4), [ventas, hoy]);
+  const calor = useMemo(() => calorFranjas(ventas, hoy, 28), [ventas, hoy]);
+  const conDatos = rangos.filter((r) => r.dias > 0 && r.max > 0);
+  const mejor = conDatos.length ? conDatos.reduce((a, b) => (b.medio > a.medio ? b : a)) : null;
+  let celda: { f: number; d: number } | null = null;
+  calor.forEach((fila, i) => fila.forEach((x, j) => { if (x > 0 && (!celda || x > calor[celda.f][celda.d])) celda = { f: i, d: j }; }));
+  const pico = celda as { f: number; d: number } | null;
+  const DIAS = ["lun", "mar", "mié", "jue", "vie", "sáb", "dom"];
+  const DIAS_LARGOS = ["lunes", "martes", "miércoles", "jueves", "viernes", "sábados", "domingos"];
+  return (
+    <section className="card animate-in p-5 sm:p-6" aria-labelledby="cuando-vendo">
+      <h2 id="cuando-vendo" className="text-[16px] font-bold">
+        ¿Qué días y horas vendo más?
+      </h2>
+      <p className="mt-1 text-[13px] text-muted">
+        Últimas 4 semanas.
+        {mejor ? (
+          <>
+            {" "}
+            Los <span className="font-bold text-fg">{DIAS_LARGOS[DIAS.indexOf(mejor.etiqueta)]}</span> vendes en promedio {pesosLargos(mejor.medio)}.
+            {pico ? (
+              <>
+                {" "}
+                Tu franja más fuerte: <span className="font-bold text-fg">{FRANJAS[pico.f].nombre.toLowerCase()}</span> ({FRANJAS[pico.f].horas}).
+              </>
+            ) : null}
+          </>
+        ) : null}
+      </p>
+      <div className="mt-4 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <BarrasRango
+          espacio="negocio"
+          titulo="Lo que vendes cada día"
+          resumen={mejor ? `El mejor día suele ser el ${mejor.detalle}: entre ${pesosLargos(mejor.min)} y ${pesosLargos(mejor.max)}` : "Todavía no hay ventas de las últimas 4 semanas"}
+          datos={conDatos.length ? rangos.map((r) => ({ etiqueta: r.etiqueta, min: r.min, max: r.max, medio: r.medio, detalle: r.detalle })) : []}
+        />
+        <MapaCalor
+          espacio="negocio"
+          titulo="Por franja del día"
+          resumen={pico ? `Franja más fuerte: ${FRANJAS[pico.f].nombre.toLowerCase()} de los ${DIAS_LARGOS[pico.d]}` : "Todavía no hay ventas de las últimas 4 semanas"}
+          filas={FRANJAS.map((x) => x.nombre)}
+          columnas={DIAS}
+          valores={calor}
+        />
+      </div>
+    </section>
+  );
+}
 
 export function VentasPantalla() {
   const { datos } = useNegocio();
@@ -185,6 +241,7 @@ function ListaCompleta() {
   const porVendedor = useMemo(() => (v ? ventasPorVendedor(filtrarVentas(v.ventas, v.cajas, { ...f, vendedor: "todos" }, hoy)) : []), [v, f, hoy]);
 
   if (!v) return null;
+  const medios = porMedio(filtradas, "0000-01-01", "9999-12-31");
   return (
     <>
       <section className="card animate-in mb-3 p-5 sm:p-6" aria-labelledby="resumen-ventas">
@@ -213,6 +270,16 @@ function ListaCompleta() {
             ))}
           </dl>
         </div>
+        {medios.length ? (
+          <div className="mt-5">
+            <BarraApilada
+              espacio="negocio"
+              titulo="¿Cómo me pagan?"
+              resumen={`Cómo te pagaron ${cuando.toLowerCase()}: ${medios.map((m) => `${m.etiqueta} ${Math.round((m.valor / Math.max(1, medios.reduce((s, x) => s + x.valor, 0))) * 100)} %`).join(", ")}`}
+              partes={medios.map((m) => ({ etiqueta: m.etiqueta, valor: m.valor, tono: TONO_MEDIO[m.medio] ?? "gris" }))}
+            />
+          </div>
+        ) : null}
       </section>
 
       {multi && porVendedor.length > 1 ? (
@@ -247,6 +314,10 @@ function ListaCompleta() {
           </ul>
         </section>
       ) : null}
+
+      <Diferido alto={420} className="mb-3">
+        <CuandoVendoMas ventas={v.ventas} hoy={hoy} />
+      </Diferido>
 
       <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented<Rango> value={f.rango} onChange={(rango) => setF({ ...f, rango })} options={RANGOS.map((r) => ({ value: r.id, label: r.nombre }))} />

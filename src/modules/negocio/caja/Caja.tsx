@@ -162,13 +162,11 @@ function Contenido() {
 
       <div className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
         <section className="card animate-in p-5 sm:p-6 xl:col-span-8" aria-labelledby="proyeccion">
-          <h2 id="proyeccion" className="text-[16px] font-bold">
+          <h2 id="proyeccion" className="sr-only">
             Caja proyectada
           </h2>
-          <p className="mt-1 text-[13px] text-muted">Disponible día a día con tus cobros, gastos fijos y programados. Pasa el cursor para ver cada día.</p>
-          <div className="mt-4">
-            <GraficaCaja puntos={caja.puntos} />
-          </div>
+          <GraficaCaja puntos={caja.puntos} />
+          <p className="mt-1 text-[12.5px] text-muted">Disponible día a día con tus cobros, gastos fijos y programados. Los puntos son los pagos grandes; pasa el cursor para ver cada día.</p>
         </section>
         <AlertasCaja alertas={caja.alertas} className="xl:col-span-4" />
       </div>

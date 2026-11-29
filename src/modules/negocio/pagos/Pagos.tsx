@@ -7,6 +7,8 @@
  * Gestionan dueño y admin; el contador solo lee.
  */
 import { useMemo, useState } from "react";
+import { fondoTono, TiraCalendario } from "@/components/graficas";
+import { diasTira, pesos } from "@/lib/negocio/graficas";
 import { Check, Copy, Download, ExternalLink, Gift, Pencil, Plus, RotateCcw, Trash2, Truck, UserRound } from "lucide-react";
 import Link from "@/components/Enlace";
 import { Asistente } from "@/components/asistentes/Asistente";
@@ -69,6 +71,8 @@ function Contenido() {
   if (!datos || !p) return null;
   const pendientes = planeados.filter((x) => !x.pagado);
   const quincena = pendientes.filter((x) => x.fecha <= addDiasTexto(hoy, 15)).reduce((s, x) => s + x.monto, 0);
+  const enQuincena = pendientes.filter((x) => x.fecha <= addDiasTexto(hoy, 14));
+  const atrasados = enQuincena.filter((x) => x.fecha < hoy);
   const nominaDoble = datos.finanzas?.movimientos.some((m) => m.es_fijo && m.tipo === "gasto" && m.categoria === "Nómina");
   const porDia = new Map<string, PagoPlaneado[]>();
   for (const x of planeados) porDia.set(x.fecha, [...(porDia.get(x.fecha) ?? []), x]);
@@ -121,6 +125,39 @@ function Contenido() {
         <Cifra etiqueta="Nómina al mes" valor={formatoKpi(p.empleados.filter((e) => e.activo).reduce((s, e) => s + e.costo_mensual, 0))} ayuda="Lo que te cuesta, con prestaciones y aportes" />
         {prima ? <Cifra etiqueta={prima.nombre} valor={formatoKpi(prima.total)} ayuda={`Págala a más tardar ${textoDia(prima.fecha, hoy)}`} /> : <Cifra etiqueta="Personas en la nómina" valor={String(p.empleados.length)} />}
       </div>
+
+      {pendientes.length ? (
+        <section className="card animate-in mb-3 p-5 sm:p-6" aria-label="Esta quincena">
+          <TiraCalendario
+            espacio="negocio"
+            titulo="¿Qué viene esta quincena?"
+            resumen={`En los próximos 15 días pagas ${formatoMonto(quincena)} en ${enQuincena.length} ${enQuincena.length === 1 ? "pago" : "pagos"}${atrasados.length ? `, y tienes ${atrasados.length} atrasado${atrasados.length === 1 ? "" : "s"}` : ""}`}
+            hoy={hoy}
+            dias={diasTira(hoy, 15)}
+            eventos={enQuincena.map((x) => ({
+              // Lo atrasado se muestra hoy, en el tono de «vencido» y con la palabra
+              fecha: x.fecha < hoy ? hoy : x.fecha,
+              texto: x.fecha < hoy ? `Atrasado: ${x.quien}` : x.quien,
+              monto: pesos(x.monto),
+              tono: x.fecha < hoy ? "late" : x.tipo === "proveedor" ? "acento" : x.tipo === "prima" ? "acento-suave" : "tinta",
+            }))}
+          />
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-muted">
+            {(
+              [
+                ["tinta", "Nómina"],
+                ["acento-suave", "Prima"],
+                ["acento", "Proveedores"],
+                ["late", "Atrasado"],
+              ] as const
+            ).map(([tono, texto]) => (
+              <li key={tono} className="graf inline-flex items-center gap-1.5" data-graf="negocio">
+                <span className="h-2.5 w-2.5 rounded-full" style={{ background: fondoTono(tono), boxShadow: "inset 0 0 0 1px var(--g-gris)" }} aria-hidden /> {texto}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="card animate-in mb-3 p-5 sm:p-6" aria-labelledby="lo-que-viene">
         <h2 id="lo-que-viene" className="mb-3 text-[17px] font-bold">

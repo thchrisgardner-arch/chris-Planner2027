@@ -26,6 +26,7 @@ export function TarjetaProtagonista({
   invertir = false,
   className,
   children,
+  pie,
 }: {
   titulo: string;
   /** Pesos (o la unidad que diga `formato`) */
@@ -43,6 +44,8 @@ export function TarjetaProtagonista({
   className?: string;
   /** Botones u otra cifra a la derecha */
   children?: React.ReactNode;
+  /** Algo debajo, a todo el ancho (otra cifra, botones) */
+  pie?: React.ReactNode;
 }) {
   const v = textoVariacion(variacion);
   const resumen = `${titulo}: ${formatoLargo(valor)}${v ? `, ${v.replace("↗", "sube").replace("↘", "baja")} frente a ${contra}` : ""}.`;
@@ -63,6 +66,7 @@ export function TarjetaProtagonista({
         {sparkline && sparkline.length > 1 ? <Sparkline valores={sparkline} ancho={140} alto={48} tono="texto-acento" /> : null}
         {children}
       </div>
+      {pie}
     </section>
   );
 }
