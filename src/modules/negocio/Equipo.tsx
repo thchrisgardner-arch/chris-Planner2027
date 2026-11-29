@@ -30,6 +30,7 @@ import {
 import { todayISO, addDays } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { SoloPara, fechaCorta, nombreVisible } from "./comun";
+import { Avatar, DetallePerfil, ModalPerfil } from "./PerfilMiembro";
 import {
   EtiquetaEstado,
   PildoraCobalto,
@@ -134,7 +135,10 @@ function FilaMiembro({
   const { confirm, toast } = useFeedback();
   const [editandoNombre, setEditandoNombre] = useState(false);
   const [nombre, setNombre] = useState(miembro.nombre_visible ?? "");
+  const [perfil, setPerfil] = useState(false);
   const editableRol = gestiona && !esYo && miembro.rol !== "dueno";
+  // El perfil lo editan dueño y admin (no el del dueño) y cada quien el suyo
+  const editaPerfil = esYo || (gestiona && miembro.rol !== "dueno");
 
   const cambiarRol = async (rol: RolInvitable) => {
     try {
@@ -191,10 +195,14 @@ function FilaMiembro({
 
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-[18px] p-3 hover:bg-bg-2">
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-elev text-[15px] font-medium">
-        {nombreVisible(miembro.nombre_visible).charAt(0).toUpperCase()}
-      </span>
-      <div className="min-w-0 flex-1 basis-[calc(100%-52px)] sm:basis-auto">
+      {editaPerfil ? (
+        <button type="button" onClick={() => setPerfil(true)} className="focus-ring shrink-0 cursor-pointer rounded-full" aria-label={esYo ? "Editar tu perfil y tu foto" : `Editar el perfil de ${nombreVisible(miembro.nombre_visible)}`}>
+          <Avatar miembro={miembro} size={48} />
+        </button>
+      ) : (
+        <Avatar miembro={miembro} size={48} />
+      )}
+      <div className="min-w-0 flex-1 basis-[calc(100%-60px)] sm:basis-auto">
         {editandoNombre ? (
           <form
             className="flex flex-wrap items-center gap-2"
@@ -241,9 +249,13 @@ function FilaMiembro({
             ) : null}
           </p>
         )}
-        <p className="text-[12.5px] text-muted">
-          En el equipo desde el {fechaCorta(miembro.unido_en)}
-        </p>
+        <DetallePerfil miembro={miembro} />
+        {editaPerfil ? (
+          <button type="button" onClick={() => setPerfil(true)} className="focus-ring mt-0.5 cursor-pointer rounded-full text-[12.5px] font-medium underline-offset-4 hover:underline">
+            {esYo ? "Editar mi perfil" : "Editar perfil"}
+          </button>
+        ) : null}
+        {perfil ? <ModalPerfil miembro={miembro} onClose={() => setPerfil(false)} /> : null}
         {miembro.rol === "miembro" && gestiona ? (
           <div className="mt-2 flex items-center gap-2.5">
             <Switch
@@ -263,7 +275,7 @@ function FilaMiembro({
         ) : null}
       </div>
       {/* En celular los controles bajan a su propia línea para no apretar el nombre */}
-      <div className="flex w-full items-center justify-end gap-1 pl-[52px] sm:w-auto sm:pl-0">
+      <div className="flex w-full items-center justify-end gap-1 pl-[60px] sm:w-auto sm:pl-0">
         {editableRol ? (
           <label className="flex items-center gap-2">
             <span className="sr-only">

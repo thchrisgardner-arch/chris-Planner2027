@@ -66,6 +66,22 @@ export interface Miembro {
   /** Miembro de mostrador que puede registrar ventas (lo activan dueño o admin) */
   puede_vender: boolean;
   unido_en: string;
+  /* ── Perfil (1010) ── */
+  /** Ruta de la foto en Storage (<negocio>/equipo/<miembro>.jpg) */
+  foto_path?: string | null;
+  /** URL temporal para mostrar la foto (la arma el adaptador) */
+  foto_url?: string | null;
+  cargo?: string | null;
+  /** De aquí sale el tiempo en el equipo (si no hay, se usa la fecha en que entró a la app) */
+  fecha_ingreso?: string | null;
+  /** Solo la reciben dueño, admin y la propia persona (perfiles_miembro, RLS) */
+  fecha_nacimiento?: string | null;
+}
+
+export interface CambiosPerfil {
+  cargo?: string | null;
+  fecha_ingreso?: string | null;
+  fecha_nacimiento?: string | null;
 }
 
 export interface Invitacion {

@@ -22,21 +22,25 @@ export interface PersonaDemo {
   userId: string;
   nombre: string;
   puede_vender?: boolean;
+  cargo?: string;
+  /** Días desde que entró */
+  antiguedad?: number;
+  nacimiento?: string;
 }
 
 /** Personas de cada negocio del demo: una por rol, para recorrer la app con «Ver como» */
 export const DEMO_PERSONAS_POR_NEGOCIO: Record<string, PersonaDemo[]> = {
   [DEMO_NEGOCIO_ID]: [
-    { rol: "dueno", userId: "demo-ana", nombre: "Ana" },
-    { rol: "admin", userId: "demo-leo", nombre: "Leo" },
-    { rol: "miembro", userId: "demo-sofi", nombre: "Sofi" },
-    { rol: "contador", userId: "demo-camilo", nombre: "Camilo" },
+    { rol: "dueno", userId: "demo-ana", nombre: "Ana", cargo: "Directora creativa", antiguedad: 1460, nacimiento: "1988-04-12" },
+    { rol: "admin", userId: "demo-leo", nombre: "Leo", cargo: "Productor", antiguedad: 640, nacimiento: "1992-09-03" },
+    { rol: "miembro", userId: "demo-sofi", nombre: "Sofi", cargo: "Diseñadora junior", antiguedad: 260, nacimiento: "2001-01-20" },
+    { rol: "contador", userId: "demo-camilo", nombre: "Camilo", cargo: "Contador externo", antiguedad: 120 },
   ],
   [DEMO_TIENDA_ID]: [
-    { rol: "dueno", userId: "demo-rosa", nombre: "Rosa" },
-    { rol: "admin", userId: "demo-marta", nombre: "Marta" },
-    { rol: "miembro", userId: "demo-yeison", nombre: "Yeison", puede_vender: true },
-    { rol: "contador", userId: "demo-camilo", nombre: "Camilo" },
+    { rol: "dueno", userId: "demo-rosa", nombre: "Rosa", cargo: "Dueña", antiguedad: 4380, nacimiento: "1973-07-25" },
+    { rol: "admin", userId: "demo-marta", nombre: "Marta", cargo: "Administradora", antiguedad: 1100, nacimiento: "1996-02-14" },
+    { rol: "miembro", userId: "demo-yeison", nombre: "Yeison", puede_vender: true, cargo: "Vendedor de mostrador", antiguedad: 75, nacimiento: "2003-10-08" },
+    { rol: "contador", userId: "demo-camilo", nombre: "Camilo", cargo: "Contador externo", antiguedad: 120 },
   ],
 };
 
@@ -404,6 +408,11 @@ function crearEstado(id: string) {
     activo: true,
     puede_vender: !!p.puede_vender,
     unido_en: `${addDays(hoy, -120 + i * 20)}T15:00:00.000Z`,
+    cargo: p.cargo ?? null,
+    fecha_ingreso: p.antiguedad ? addDays(hoy, -p.antiguedad) : null,
+    fecha_nacimiento: p.nacimiento ?? null,
+    foto_path: null,
+    foto_url: null,
   }));
   const tarifas: TarifaNegocio[] = [];
   const calculos: CalculoGuardado[] = tienda
@@ -523,7 +532,11 @@ export const adaptadorDemo: AdaptadorNegocio = {
       negocio: { ...estado.negocio },
       yo: { ...yo() },
       // Como la RLS: el contador no ve el equipo; las invitaciones solo las ven dueño y admin
-      miembros: r === "contador" ? [{ ...yo() }] : estado.miembros.filter((m) => m.activo).map((m) => ({ ...m })),
+      miembros: (r === "contador" ? [yo()] : estado.miembros.filter((m) => m.activo)).map((m) => ({
+        ...m,
+        fecha_nacimiento: puede(r, "gestionar_equipo") || m.id === yo().id ? (m.fecha_nacimiento ?? null) : null,
+        foto_url: r === "contador" ? null : (m.foto_url ?? null),
+      })),
       invitaciones: puede(r, "gestionar_equipo") ? estado.invitaciones.map((i) => ({ ...i })) : [],
       // Como la RLS: la cartera solo para quien ve dinero; los recordatorios, solo dueño y admin
       cartera: puede(r, "ver_dinero")
@@ -1049,6 +1062,42 @@ export const adaptadorDemo: AdaptadorNegocio = {
     if (!l) throw new ErrorNegocio("El link no existe.");
     if (l.estado !== "activo") throw new ErrorNegocio("Este link ya está pagado o anulado.");
     Object.assign(l, { estado: "anulado", anulado_en: new Date().toISOString() });
+  },
+
+  /* ── Perfil del equipo (como 1010) ── */
+  async actualizarPerfil(_id, miembroId, c) {
+    const m = estado.miembros.find((x) => x.id === miembroId);
+    if (!m) throw new ErrorNegocio("Esa persona no está en el equipo.");
+    const gestor = puede(yo().rol, "gestionar_equipo");
+    const esYo = m.id === yo().id;
+    if (m.rol === "dueno" && !esYo) throw new ErrorNegocio("Solo el dueño puede editar su perfil, y sigue siendo dueño.");
+    if (("cargo" in c || "fecha_ingreso" in c) && !gestor) throw new ErrorNegocio("Solo el dueño o un administrador cambian el cargo y la fecha de ingreso.");
+    if ("fecha_nacimiento" in c && !gestor && !esYo) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    if (c.fecha_nacimiento && c.fecha_nacimiento > todayISO()) throw new ErrorNegocio("La fecha de nacimiento no puede ser en el futuro.");
+    if ("cargo" in c) m.cargo = c.cargo?.trim() || null;
+    if ("fecha_ingreso" in c) m.fecha_ingreso = c.fecha_ingreso || null;
+    if ("fecha_nacimiento" in c) m.fecha_nacimiento = c.fecha_nacimiento || null;
+  },
+
+  async subirFotoMiembro(_id, miembroId, foto) {
+    const m = estado.miembros.find((x) => x.id === miembroId);
+    if (!m) throw new ErrorNegocio("Esa persona no está en el equipo.");
+    if (!puede(yo().rol, "gestionar_equipo") && m.id !== yo().id) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    m.foto_url = await new Promise<string>((ok, mal) => {
+      const r = new FileReader();
+      r.onload = () => ok(String(r.result));
+      r.onerror = () => mal(new ErrorNegocio("No se pudo leer la foto."));
+      r.readAsDataURL(foto);
+    });
+    m.foto_path = `demo/equipo/${m.id}.jpg`;
+  },
+
+  async quitarFotoMiembro(_id, miembroId) {
+    const m = estado.miembros.find((x) => x.id === miembroId);
+    if (!m) return;
+    if (!puede(yo().rol, "gestionar_equipo") && m.id !== yo().id) throw new ErrorNegocio("No tienes permiso para hacer esto en este negocio.");
+    m.foto_url = null;
+    m.foto_path = null;
   },
 };
 

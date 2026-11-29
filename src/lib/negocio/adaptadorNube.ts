@@ -106,6 +106,24 @@ async function cargarCobrar(negocioId: string): Promise<DatosCobrar> {
   return { medios: exigir<MedioCobro[]>(medios), links: exigir<LinkCobro[]>(links).map((l) => ({ ...l, monto: Number(l.monto) })) };
 }
 
+/**
+ * Suma al equipo su perfil: la fecha de nacimiento (la RLS solo la entrega a dueño, admin y la propia
+ * persona) y una URL temporal de la foto (las fotos las ve el equipo, no el contador).
+ */
+async function conPerfil(negocioId: string, miembros: Miembro[], verFotos: boolean): Promise<Miembro[]> {
+  const perfiles = await (await db()).from("perfiles_miembro").select("miembro_id, fecha_nacimiento").eq("negocio_id", negocioId);
+  const nacimiento = new Map(((perfiles.data ?? []) as { miembro_id: string; fecha_nacimiento: string | null }[]).map((p) => [p.miembro_id, p.fecha_nacimiento]));
+  const conFoto = verFotos ? miembros.filter((m) => m.foto_path) : [];
+  const urls = new Map<string, string>();
+  if (conFoto.length) {
+    const { data } = await (await getSupabase()).storage.from(BUCKET).createSignedUrls(conFoto.map((m) => m.foto_path!), 3600);
+    for (const u of data ?? []) if (u.path && u.signedUrl) urls.set(u.path, u.signedUrl);
+  }
+  return miembros.map((m) => ({ ...m, fecha_nacimiento: nacimiento.get(m.id) ?? null, foto_url: m.foto_path ? (urls.get(m.foto_path) ?? null) : null }));
+}
+
+const rutaFoto = (negocioId: string, miembroId: string) => `${negocioId}/equipo/${miembroId}.jpg`;
+
 async function db() {
   return (await getSupabase()).schema("negocio");
 }
@@ -144,9 +162,11 @@ export const adaptadorNube: AdaptadorNegocio = {
     if (!sesion) throw new ErrorNegocio("AUTH_REQUIRED");
     const fila = exigir<Negocio>(await s.from("negocios").select("*").eq("id", negocioId).single());
     const negocio: Negocio = { ...fila, tipo_venta: fila.tipo_venta ?? "servicios", modulos_activos: normalizarModulos(fila.modulos_activos, fila.tipo_venta ?? "servicios") };
-    const miembros = exigir<Miembro[]>(await s.from("miembros").select("*").eq("negocio_id", negocioId).is("deleted_at", null).order("unido_en"));
-    const yo = miembros.find((m) => m.user_id === sesion.userId);
-    if (!yo) throw new ErrorNegocio("No eres parte de este negocio.");
+    const miembrosBase = exigir<Miembro[]>(await s.from("miembros").select("*").eq("negocio_id", negocioId).is("deleted_at", null).order("unido_en"));
+    const yoBase = miembrosBase.find((m) => m.user_id === sesion.userId);
+    if (!yoBase) throw new ErrorNegocio("No eres parte de este negocio.");
+    const miembros = await conPerfil(negocioId, miembrosBase, yoBase.rol !== "contador");
+    const yo = miembros.find((m) => m.id === yoBase.id)!;
     // La RLS solo entrega invitaciones a dueño y administradores; a los demás les llega una lista vacía
     const invitaciones = exigir<Invitacion[]>(
       await s.from("invitaciones").select("id, negocio_id, rol, correo, vence_en, contador_vence_en, aceptada_en, revocada_en, created_at").eq("negocio_id", negocioId).order("created_at", { ascending: false }),
@@ -483,5 +503,27 @@ export const adaptadorNube: AdaptadorNegocio = {
 
   async anularLinkCobro(linkId) {
     exigir(await (await db()).rpc("anular_link_cobro", { p_link: linkId }));
+  },
+
+  /* ── Perfil del equipo ── */
+  async actualizarPerfil(negocioId, miembroId, c) {
+    const s = await db();
+    const enMiembro: Record<string, unknown> = {};
+    if ("cargo" in c) enMiembro.cargo = c.cargo?.trim() || null;
+    if ("fecha_ingreso" in c) enMiembro.fecha_ingreso = c.fecha_ingreso || null;
+    if (Object.keys(enMiembro).length) exigir(await s.from("miembros").update(enMiembro).eq("id", miembroId));
+    if ("fecha_nacimiento" in c) exigir(await s.from("perfiles_miembro").upsert({ miembro_id: miembroId, negocio_id: negocioId, fecha_nacimiento: c.fecha_nacimiento || null }, { onConflict: "miembro_id" }));
+  },
+
+  async subirFotoMiembro(negocioId, miembroId, foto) {
+    const ruta = rutaFoto(negocioId, miembroId);
+    const { error } = await (await getSupabase()).storage.from(BUCKET).upload(ruta, foto, { upsert: true, contentType: "image/jpeg" });
+    if (error) throw new ErrorNegocio(error.message);
+    exigir(await (await db()).from("miembros").update({ foto_path: ruta }).eq("id", miembroId));
+  },
+
+  async quitarFotoMiembro(negocioId, miembroId) {
+    await (await getSupabase()).storage.from(BUCKET).remove([rutaFoto(negocioId, miembroId)]);
+    exigir(await (await db()).from("miembros").update({ foto_path: null }).eq("id", miembroId));
   },
 };

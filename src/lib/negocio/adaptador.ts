@@ -22,6 +22,7 @@ import type {
   Local,
   MostradorVentas,
   NuevoLinkCobro,
+  CambiosPerfil,
   NuevoMedioCobro,
   NuevaVenta,
   NuevoLocal,
@@ -136,6 +137,11 @@ export interface AdaptadorNegocio {
   crearLinkCobro(negocioId: string, datos: NuevoLinkCobro): Promise<string>;
   marcarLinkPagado(linkId: string, medio: MedioPago): Promise<void>;
   anularLinkCobro(linkId: string): Promise<void>;
+
+  /* ── Perfil del equipo (1010): cargo e ingreso los ponen dueño o admin; foto y nacimiento, también la persona ── */
+  actualizarPerfil(negocioId: string, miembroId: string, cambios: CambiosPerfil): Promise<void>;
+  subirFotoMiembro(negocioId: string, miembroId: string, foto: Blob): Promise<void>;
+  quitarFotoMiembro(negocioId: string, miembroId: string): Promise<void>;
 }
 
 /** Error de permisos o de reglas del negocio, con un mensaje listo para mostrar */
@@ -146,6 +152,7 @@ export function mensajeDeError(e: unknown): string {
   const msg = e instanceof Error ? e.message : typeof e === "object" && e && "message" in e ? String((e as { message: unknown }).message) : "";
   if (/row-level security|permission denied|42501/i.test(msg)) return "No tienes permiso para hacer esto en este negocio.";
   if (/schema must be one of/i.test(msg)) return "Falta exponer los esquemas «negocio» y «referencia» en Supabase (ver README).";
+  if (/cargo y la fecha de ingreso|editar su perfil/i.test(msg)) return msg.replace(/^.*?(Solo)/, "$1") + ".";
   if (/link de cobro|valor mayor a cero|vencimiento no puede|ya está pagado o anulado|link no existe/i.test(msg)) return msg;
   if (/caja está cerrada|ya está abierta|ya está cerrada|caja no existe|desactivada|ya está anulada|por qué la anulas|efectivo contaste|turno de caja no está abierto|base no puede/i.test(msg)) return msg;
   if (/pasa el tope|no se edita ni se borra|mayor a lo que falta|ya está pagado o anulado|Anula primero|por qué lo anulas|Sin permiso para registrar ventas/i.test(msg)) return msg;
