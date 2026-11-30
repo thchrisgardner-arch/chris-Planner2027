@@ -1,0 +1,34 @@
+{
+  "appId": "co.pokupoku.negocio",
+  "productName": "Poku Poku Negocio",
+  "extraMetadata": {
+    "name": "poku-poku-negocio",
+    "productName": "Poku Poku Negocio",
+    "main": "main-negocio.js",
+    "description": "Poku Poku Negocio para Windows: ventas, caja, cobros, pagos, inventario y equipo."
+  },
+  "directories": {
+    "output": "dist",
+    "buildResources": "build"
+  },
+  "files": [
+    "main-negocio.js",
+    "app.js",
+    "sin-conexion.html",
+    "build/icon-negocio.png"
+  ],
+  "win": {
+    "target": [
+      "nsis"
+    ],
+    "icon": "build/icon-negocio.png"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Poku Poku Negocio",
+    "artifactName": "Poku-Poku-Negocio-Instalador-${version}.${ext}"
+  }
+}
