@@ -12,13 +12,15 @@ export const habitoDeEntreno = (habits: Habit[]) => habits.find((h) => PALABRAS.
 type Grupo = "pecho" | "espalda" | "hombro" | "brazos" | "pierna" | "core";
 
 const EJERCICIOS: Record<Lugar, Record<Grupo, string[]>> = {
+  // Máquinas y equipos de un gimnasio tipo Smart Fit (peso integrado, Smith, poleas y mancuernas).
+  // El orden importa: las sesiones eligen por posición (pierna 0 = sentadilla, 1 = prensa, 2 = femoral…).
   gym: {
-    pecho: ["Press de banca", "Press inclinado con mancuernas", "Aperturas en máquina"],
-    espalda: ["Jalón al pecho", "Remo con barra", "Remo en polea baja"],
-    hombro: ["Press militar con mancuernas", "Elevaciones laterales", "Face pull"],
-    brazos: ["Curl con barra", "Extensión de tríceps en polea"],
-    pierna: ["Sentadilla con barra", "Prensa de piernas", "Peso muerto rumano", "Extensión de cuádriceps", "Curl femoral", "Elevación de talones"],
-    core: ["Plancha", "Elevación de piernas colgado", "Rueda abdominal"],
+    pecho: ["Press de pecho en máquina", "Press inclinado en máquina Smith", "Peck deck (aperturas)"],
+    espalda: ["Jalón al pecho en polea", "Remo sentado en máquina", "Remo en polea baja"],
+    hombro: ["Press de hombro en máquina", "Elevaciones laterales con mancuernas", "Deltoide posterior en peck deck"],
+    brazos: ["Curl de bíceps en polea", "Extensión de tríceps en polea"],
+    pierna: ["Sentadilla en máquina Smith", "Prensa 45°", "Curl femoral acostado", "Extensión de cuádriceps", "Abductores en máquina", "Pantorrilla en máquina"],
+    core: ["Abdominales en máquina", "Plancha", "Hiperextensiones en banco romano"],
   },
   casa: {
     pecho: ["Flexiones", "Flexiones inclinadas en silla", "Flexiones con pausa"],

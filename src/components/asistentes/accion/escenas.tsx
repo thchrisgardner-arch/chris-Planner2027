@@ -1,419 +1,663 @@
 /**
- * Las escenas de Brote: una por cada ejercicio de la rutina (gimnasio y casa) y dos hábitos
- * (tomar agua y leer). Cada una define sus poses clave, sus implementos y su fondo.
- * Coordenadas: 240 × 180, piso en y = 168 (ver motor.tsx).
+ * Escenas de Brote: una por cada ejercicio de la rutina y dos hábitos (tomar agua y leer).
+ * Gimnasio: máquinas y equipos de un gimnasio tipo Smart Fit. Casa: con lo que hay en casa.
+ * Las máquinas se arman desde los puntos del cuerpo (cadera, espalda, hombros) para que el asiento
+ * quede bajo la cadera y el respaldo detrás de la espalda. Coordenadas: 240 × 180, piso en y = 168.
  */
-import { BOCA, hombroEn, puntoEn, type Escena, type P, type Pose } from "./motor";
+import { anclar, cadera, hombro, punto, RIG_BOCA, RIG_ESPALDA, type Escena, type P, type Pose } from "./motor";
 import {
-  Agarre,
   Almohadilla,
   Asiento,
   Banco,
+  BancoRomano,
   Barra,
-  BarraFija,
-  BarraPolea,
+  Bloque,
   Botella,
   Colchoneta,
   Cuerda,
   DiscoLado,
   Escalon,
+  Hombreras,
   Hoja,
   Libro,
   Mancuerna,
+  Manija,
   Marco,
   Mesa,
   Mochila,
   Piso,
-  PlacaPrensa,
+  PlacasArriba,
+  Plataforma,
+  Polea,
+  RespaldoFrente,
   Respaldo,
-  RuedaAbdominal,
+  Rodillo,
   Silla,
-  TorrePolea,
+  Smith,
+  Torre,
   Vaso,
 } from "./equipo";
 
-const K = 0.58;
-/** De pie, en el centro */
-const PIE: P = [120, 123];
-/** Sentadilla: más bajo y aplastado (los pies siguen en el piso) */
-const AGACHADO = { c: [120, 129.6] as P, s: [1.06, 0.86] as const };
-const pies = (x0 = 108, x1 = 132, y = 166) => ({ pI: [x0, y] as P, pD: [x1, y] as P });
+type S = readonly [number, number];
+const CADERA: P = [90, 178];
+const PISO = 166;
+/** De pie, en el centro (pies en el piso con las piernas rectas) */
+const DE_PIE: P = [120, 100];
+/** Sentado con la cadera en (x, y) */
+const sentado = (x: number, y: number, rot = 0): P => anclar(CADERA, [x, y], rot);
 const mas = (p: P, dx: number, dy: number): P => [p[0] + dx, p[1] + dy];
-const h = (c: P, rot = 0, i: 0 | 1 = 1) => hombroEn(c, rot, i, K);
+const medio = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+const cad = (c: P, rot = 0, s?: S): P => medio(cadera(c, rot, 0, s), cadera(c, rot, 1, s));
+const pies = (x0 = 106, x1 = 134, y = PISO) => ({ pI: [x0, y] as P, pD: [x1, y] as P });
 
-/* ═════════ Gimnasio ═════════ */
+/* ═════════════ Gimnasio (Smart Fit) ═════════════ */
 
-const pressBanca: Escena = (() => {
-  // Boca arriba sobre el caparazón (giro +90: cabeza a la derecha, caparazón abajo)
-  const c: P = [126, 74];
-  const sh = h(c, 90, 0);
-  const a = mas(sh, 2, -14);
-  const b = mas(sh, 2, -36);
+/** Press de pecho en máquina: sentado mirando a la derecha, empuja las manijas hacia adelante */
+const pressPecho: Escena = (() => {
+  const c = sentado(100, 136);
+  const sh = hombro(c, 0, 1);
+  const a = mas(sh, 10, 6);
+  const b = mas(sh, 36, 2);
   return {
-    nombre: "Brote haciendo press de banca",
+    nombre: "Brote haciendo press de pecho en máquina",
     dur: 2.4,
-    brazoAtras: "D",
-    sombra: false,
-    fondo: <Banco y={128} />,
-    props: { barra: <DiscoLado /> },
-    boca: "aprieta",
-    sudor: true,
-    poses: [
-      { c, rot: 90, mI: a, mD: a, q: { barra: a }, pI: [84, 72], pD: [80, 82] },
-      { c, rot: 90, mI: b, mD: b, q: { barra: b }, pI: [84, 72], pD: [80, 82], ojos: "esfuerzo" },
-    ],
-  };
-})();
-
-const pressInclinado: Escena = (() => {
-  // Recostado en el respaldo que sube a la derecha (caparazón contra el respaldo)
-  const c: P = [140, 96];
-  const sh = h(c, 38, 0);
-  const a = mas(sh, -4, -12);
-  const b = mas(sh, -8, -40);
-  return {
-    nombre: "Brote haciendo press inclinado con mancuernas",
-    dur: 2.4,
-    brazoAtras: "D",
-    sombra: false,
+    brazoAtras: "I",
+    piernaAtras: "I",
+    rodillas: "der",
+    codos: "abajo",
     fondo: (
       <g>
-        <rect x="106" y="138" width="6" height="30" fill="var(--char-gray-shade)" />
-        <rect x="70" y="132" width="54" height="9" rx="4.5" fill="var(--char-gray-light-shade)" />
-        <rect x="118" y="128" width="78" height="9" rx="4.5" fill="var(--char-gray-light-shade)" transform="rotate(-52 118 132)" />
-        <rect x="150" y="120" width="6" height="48" fill="var(--char-gray-shade)" />
+        <Torre x={212} />
+        <Respaldo x={66} y0={62} y1={136} />
+        <Asiento x={98} y={136} ancho={50} />
+        <rect x="118" y="156" width="30" height="5" rx="2.5" fill="var(--char-gray)" />
       </g>
     ),
-    props: { m: <Mancuerna /> },
+    palancas: [{ desde: [150, 26], mano: "D", tipo: "brazo" }],
+    props: { m: <Manija vertical />, pl: <PlacasArriba /> },
+    propsAtras: ["pl"],
     boca: "aprieta",
     poses: [
-      { c, rot: 38, mI: a, mD: a, q: { m: a }, pI: [84, 166], pD: [94, 166] },
-      { c, rot: 38, mI: b, mD: b, q: { m: b }, pI: [84, 166], pD: [94, 166], ojos: "esfuerzo" },
+      { c, mI: a, mD: a, pI: [124, 154], pD: [130, 154], q: { m: a, pl: [212, 128] } },
+      { c, mI: b, mD: b, pI: [124, 154], pD: [130, 154], q: { m: b, pl: [212, 112] }, ojos: "esfuerzo" },
     ],
   };
 })();
 
-const aperturas: Escena = {
-  nombre: "Brote haciendo aperturas en máquina",
-  dur: 2.6,
-  fondo: (
-    <g>
-      <Marco x0={34} x1={206} y={40} />
-      <Respaldo x={120} y0={70} y1={150} />
-      <Asiento x={120} y={148} ancho={60} />
-    </g>
-  ),
-  props: { aI: <Almohadilla />, aD: <Almohadilla /> },
-  boca: "aprieta",
-  poses: [
-    { c: [120, 121], mI: [58, 110], mD: [182, 110], q: { aI: [58, 110], aD: [182, 110] }, ...pies() },
-    { c: [120, 121], mI: [110, 108], mD: [130, 108], q: { aI: [110, 108], aD: [130, 108] }, ...pies(), ojos: "esfuerzo" },
-  ],
-};
-
-const jalon: Escena = {
-  nombre: "Brote haciendo jalón al pecho",
-  dur: 2.6,
-  fondo: (
-    <g>
-      <Marco x0={34} x1={206} y={8} />
-      <Asiento x={120} y={150} ancho={56} />
-    </g>
-  ),
-  cables: [{ desde: [120, 8], mano: "M" }],
-  props: { b: <BarraPolea ancho={92} /> },
-  poses: [
-    { c: [120, 121], mI: [88, 36], mD: [152, 36], q: { b: [120, 36] }, ...pies() },
-    { c: [120, 121], mI: [94, 100], mD: [146, 100], q: { b: [120, 100] }, ...pies(), ojos: "esfuerzo" },
-  ],
-};
-
-const remoBarra: Escena = {
-  nombre: "Brote haciendo remo con barra",
-  dur: 2.4,
-  fondo: <Piso />,
-  props: { b: <Barra ancho={104} /> },
-  boca: "aprieta",
-  poses: [
-    { c: [120, 128], s: [1.04, 0.92], mI: [98, 160], mD: [142, 160], q: { b: [120, 160] }, ...pies(102, 138) },
-    { c: [120, 128], s: [1.04, 0.92], mI: [100, 138], mD: [140, 138], q: { b: [120, 138] }, ...pies(102, 138), ojos: "esfuerzo" },
-  ],
-};
-
-const remoPolea: Escena = {
-  nombre: "Brote haciendo remo en polea baja",
-  dur: 2.6,
-  fondo: (
-    <g>
-      <TorrePolea x={22} arriba={false} />
-      <Asiento x={150} y={150} ancho={54} />
-    </g>
-  ),
-  cables: [{ desde: [22, 150], mano: "M" }],
-  props: { g: <Agarre /> },
-  poses: [
-    { c: [146, 122], rot: -12, mI: [94, 140], mD: [100, 144], q: { g: [97, 142] }, pI: [110, 166], pD: [120, 166] },
-    { c: [148, 121], rot: 4, mI: [124, 140], mD: [130, 144], q: { g: [127, 142] }, pI: [110, 166], pD: [120, 166], ojos: "esfuerzo" },
-  ],
-};
-
-const pressMilitar: Escena = {
-  nombre: "Brote haciendo press militar con mancuernas",
-  dur: 2.4,
-  fondo: <Piso />,
-  props: { mI: <Mancuerna />, mD: <Mancuerna /> },
-  poses: [
-    { c: PIE, mI: [84, 102], mD: [156, 102], q: { mI: [84, 102], mD: [156, 102] } },
-    { c: PIE, mI: [98, 50], mD: [142, 50], q: { mI: [98, 50], mD: [142, 50] }, ojos: "esfuerzo" },
-  ],
-};
-
-const laterales = (nombre: string, objeto: "mancuerna" | "botella"): Escena => ({
-  nombre,
-  dur: 2.4,
-  fondo: <Piso />,
-  props: objeto === "mancuerna" ? { mI: <Mancuerna vertical />, mD: <Mancuerna vertical /> } : { mI: <Botella />, mD: <Botella /> },
-  poses: [
-    { c: PIE, mI: [84, 152], mD: [156, 152], q: { mI: [84, 152], mD: [156, 152] } },
-    { c: PIE, mI: [50, 120], mD: [190, 120], q: { mI: [50, 120, objeto === "botella" ? -60 : 0], mD: [190, 120, objeto === "botella" ? 60 : 0] }, ojos: "esfuerzo" },
-  ],
-});
-
-const facePull: Escena = {
-  nombre: "Brote haciendo face pull",
-  dur: 2.4,
-  fondo: <TorrePolea x={120} arriba />,
-  cables: [{ desde: [120, 14], mano: "M" }],
-  props: { r: <Cuerda /> },
-  poses: [
-    { c: PIE, mI: [112, 70], mD: [128, 70], q: { r: [120, 64] } },
-    { c: PIE, mI: [86, 96], mD: [154, 96], q: { r: [120, 92] }, ojos: "esfuerzo" },
-  ],
-};
-
-const curlBarra: Escena = {
-  nombre: "Brote haciendo curl con barra",
-  dur: 2.2,
-  fondo: <Piso />,
-  props: { b: <Barra ancho={100} /> },
-  poses: [
-    { c: PIE, mI: [98, 154], mD: [142, 154], q: { b: [120, 154] } },
-    { c: PIE, mI: [102, 122], mD: [138, 122], q: { b: [120, 122] }, ojos: "esfuerzo" },
-  ],
-};
-
-const triceps: Escena = {
-  nombre: "Brote haciendo extensión de tríceps en polea",
-  dur: 2.2,
-  fondo: <TorrePolea x={120} arriba />,
-  cables: [{ desde: [120, 14], mano: "M" }],
-  props: { r: <BarraPolea ancho={34} /> },
-  poses: [
-    { c: PIE, mI: [108, 118], mD: [132, 118], q: { r: [120, 118] } },
-    { c: PIE, mI: [110, 154], mD: [130, 154], q: { r: [120, 154] }, ojos: "esfuerzo" },
-  ],
-};
-
-const sentadillaBarra: Escena = {
-  nombre: "Brote haciendo sentadilla con barra",
-  dur: 2.6,
-  fondo: <Piso />,
-  props: { b: <Barra ancho={116} /> },
-  boca: "aprieta",
-  sudor: true,
-  poses: [
-    { c: PIE, mI: [92, 86], mD: [148, 86], q: { b: [120, 84] }, ...pies(100, 140) },
-    { ...AGACHADO, mI: [90, 98], mD: [150, 98], q: { b: [120, 96] }, ...pies(96, 144), ojos: "esfuerzo" },
-  ],
-};
-
-const prensa: Escena = (() => {
-  // Recostado en el respaldo (sube a la derecha) y empujando la plataforma hacia arriba a la izquierda
-  const c: P = [150, 108];
+/** Press inclinado en máquina Smith: recostado, la barra sube y baja por los rieles */
+const pressSmith: Escena = (() => {
+  const rot = 40;
+  const c: P = [130, 106];
+  const sh = hombro(c, rot, 0);
+  const h = cad(c, rot);
+  const esp = punto(RIG_ESPALDA, c, rot);
+  const a = mas(sh, 0, -8);
+  const b = mas(sh, 0, -34);
   return {
-    nombre: "Brote haciendo prensa de piernas",
+    nombre: "Brote haciendo press inclinado en máquina Smith",
     dur: 2.6,
-    sombra: false,
     brazoAtras: "D",
+    piernaAtras: "D",
+    rodillas: "izq",
+    sombra: false,
     fondo: (
       <g>
-        <rect x="130" y="132" width="86" height="12" rx="6" fill="var(--char-gray-light-shade)" transform="rotate(-50 130 138)" />
-        <rect x="112" y="140" width="56" height="8" rx="4" fill="var(--char-gray-light-shade)" />
-        <rect x="138" y="148" width="6" height="20" fill="var(--char-gray-shade)" />
-        <rect x="30" y="60" width="5" height="108" rx="2" fill="var(--char-gray)" />
-        <rect x="30" y="60" width="60" height="5" rx="2" fill="var(--char-gray)" />
+        <rect x={a[0] - 2.5} y="14" width="5" height="154" rx="2" fill="var(--char-gray-light-shade)" />
+        <rect x={esp[0] - 6} y={esp[1] - 4} width="84" height="11" rx="5.5" fill="var(--char-charcoal)" transform={`rotate(-50 ${esp[0] - 6} ${esp[1]})`} />
+        <rect x={h[0] - 26} y={h[1] + 4} width="44" height="9" rx="4.5" fill="var(--char-charcoal)" />
+        <rect x={h[0] - 3} y={h[1] + 12} width="6" height={168 - h[1] - 12} fill="var(--char-gray-light-shade)" />
         <Piso />
       </g>
     ),
-    props: { pl: <g transform="scale(-1 1)"><PlacaPrensa /></g> },
+    props: { b: <DiscoLado /> },
+    boca: "aprieta",
+    poses: [
+      { c, rot, mI: a, mD: a, ...pies(h[0] - 26, h[0] - 20), q: { b: a } },
+      { c, rot, mI: b, mD: b, ...pies(h[0] - 26, h[0] - 20), q: { b: b }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Peck deck y deltoide posterior: sentado de frente, las almohadillas se cierran o se abren */
+const peckDeck = (nombre: string, abrir: boolean): Escena => {
+  const c = sentado(120, 136);
+  const shI = hombro(c, 0, 0);
+  const shD = hombro(c, 0, 1);
+  const abiertas = { mI: mas(shI, -34, 2), mD: mas(shD, 34, 2) };
+  const cerradas = { mI: mas(shI, 18, -4), mD: mas(shD, -18, -4) };
+  const pose = (m: { mI: P; mD: P }, esfuerzo: boolean): Pose => ({ c, ...m, ...pies(106, 134), q: { aI: m.mI, aD: m.mD }, ojos: esfuerzo ? "esfuerzo" : undefined });
+  return {
+    nombre,
+    dur: 2.6,
+    fondo: (
+      <g>
+        <Marco x0={30} x1={210} y={26} />
+        <RespaldoFrente x={120} y0={60} y1={136} />
+        <Asiento x={120} y={136} ancho={58} />
+      </g>
+    ),
+    palancas: [
+      { desde: [60, 30], mano: "I", tipo: "brazo" },
+      { desde: [180, 30], mano: "D", tipo: "brazo" },
+    ],
+    props: { aI: <Almohadilla />, aD: <Almohadilla /> },
+    poses: abrir ? [pose(cerradas, false), pose(abiertas, true)] : [pose(abiertas, false), pose(cerradas, true)],
+  };
+};
+
+/** Jalón al pecho en polea: sentado de frente, baja la barra hasta el pecho */
+const jalon: Escena = (() => {
+  const c = sentado(120, 136);
+  const shI = hombro(c, 0, 0);
+  const shD = hombro(c, 0, 1);
+  const arriba = { mI: mas(shI, -6, -36), mD: mas(shD, 6, -36) };
+  const abajo = { mI: mas(shI, 4, 2), mD: mas(shD, -4, 2) };
+  return {
+    nombre: "Brote haciendo jalón al pecho en polea",
+    dur: 2.6,
+    codos: "abajo",
+    fondo: (
+      <g>
+        <Marco x0={30} x1={210} y={6} />
+        <Asiento x={120} y={136} ancho={56} />
+        <rect x="96" y="128" width="48" height="8" rx="4" fill="var(--char-charcoal)" />
+      </g>
+    ),
+    palancas: [{ desde: [120, 8], mano: "M" }],
+    props: { b: <Barra ancho={96} discos={false} /> },
+    poses: [
+      { c, ...arriba, ...pies(108, 132), q: { b: medio(arriba.mI, arriba.mD) } },
+      { c, ...abajo, ...pies(108, 132), q: { b: medio(abajo.mI, abajo.mD) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Remo sentado en máquina: pecho contra el apoyo, tira de las manijas hacia el cuerpo */
+const remoMaquina: Escena = (() => {
+  const c = sentado(96, 136);
+  const sh = hombro(c, 0, 1);
+  const a = mas(sh, 36, 4);
+  const b = mas(sh, 6, 8);
+  return {
+    nombre: "Brote haciendo remo sentado en máquina",
+    dur: 2.6,
+    brazoAtras: "I",
+    piernaAtras: "I",
+    rodillas: "der",
+    codos: "izq",
+    fondo: (
+      <g>
+        <Torre x={214} />
+        <Asiento x={94} y={136} ancho={48} />
+        <rect x="126" y="86" width="10" height="44" rx="5" fill="var(--char-charcoal)" />
+        <rect x="129" y="128" width="5" height="40" fill="var(--char-gray-light-shade)" />
+      </g>
+    ),
+    palancas: [{ desde: [178, 150], mano: "D", tipo: "brazo" }],
+    props: { m: <Manija vertical />, pl: <PlacasArriba /> },
+    propsAtras: ["pl"],
+    poses: [
+      { c, mI: a, mD: a, pI: [114, 160], pD: [120, 160], q: { m: a, pl: [214, 128] } },
+      { c, mI: b, mD: b, pI: [114, 160], pD: [120, 160], q: { m: b, pl: [214, 112] }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Remo en polea baja: sentado con las piernas al frente, tira del cable hacia el abdomen */
+const remoPolea: Escena = (() => {
+  const h: P = [84, 150];
+  const cA = sentado(h[0], h[1], 14);
+  const cB = sentado(h[0], h[1], -4);
+  const ma = mas(hombro(cA, 14, 1), 26, 6);
+  const mb = mas(hombro(cB, -4, 1), 6, 12);
+  return {
+    nombre: "Brote haciendo remo en polea baja",
+    dur: 2.6,
+    brazoAtras: "I",
+    piernaAtras: "I",
+    rodillas: "arriba",
+    codos: "izq",
+    fondo: (
+      <g>
+        <Polea x={218} arriba={false} />
+        <rect x="40" y="150" width="70" height="8" rx="4" fill="var(--char-charcoal)" />
+        <rect x="70" y="158" width="6" height="10" fill="var(--char-gray-light-shade)" />
+        <rect x="140" y="134" width="8" height="34" rx="3" fill="var(--char-gray)" transform="rotate(-20 144 168)" />
+      </g>
+    ),
+    palancas: [{ desde: [218, 160], mano: "M" }],
+    props: { m: <Manija /> },
+    poses: [
+      { c: cA, rot: 14, mI: ma, mD: ma, pI: [138, 150], pD: [144, 146], q: { m: ma } },
+      { c: cB, rot: -4, mI: mb, mD: mb, pI: [138, 150], pD: [144, 146], q: { m: mb }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Press de hombro en máquina: sentado de frente, sube las manijas por encima de la cabeza */
+const pressHombro: Escena = (() => {
+  const c = sentado(120, 136);
+  const shI = hombro(c, 0, 0);
+  const shD = hombro(c, 0, 1);
+  const a = { mI: mas(shI, -8, -10), mD: mas(shD, 8, -10) };
+  const b = { mI: mas(shI, 4, -38), mD: mas(shD, -4, -38) };
+  return {
+    nombre: "Brote haciendo press de hombro en máquina",
+    dur: 2.4,
+    codos: "abajo",
+    fondo: (
+      <g>
+        <Marco x0={34} x1={206} y={20} />
+        <RespaldoFrente x={120} y0={58} y1={136} />
+        <Asiento x={120} y={136} ancho={58} />
+      </g>
+    ),
+    props: { hI: <Manija vertical />, hD: <Manija vertical /> },
+    palancas: [
+      { desde: [52, 120], mano: "I", tipo: "brazo" },
+      { desde: [188, 120], mano: "D", tipo: "brazo" },
+    ],
+    poses: [
+      { c, ...a, ...pies(108, 132), q: { hI: a.mI, hD: a.mD } },
+      { c, ...b, ...pies(108, 132), q: { hI: b.mI, hD: b.mD }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Elevaciones laterales (mancuernas o botellas): de pie, sube los brazos a los lados */
+const laterales = (nombre: string, objeto: "mancuerna" | "botella"): Escena => {
+  const shI = hombro(DE_PIE, 0, 0);
+  const shD = hombro(DE_PIE, 0, 1);
+  const abajo = { mI: mas(shI, -4, 36), mD: mas(shD, 4, 36) };
+  const arriba = { mI: mas(shI, -37, 0), mD: mas(shD, 37, 0) };
+  const giro = objeto === "botella" ? 60 : 0;
+  return {
+    nombre,
+    dur: 2.4,
+    fondo: <Piso />,
+    codos: "afuera",
+    props: objeto === "mancuerna" ? { mI: <Mancuerna vertical />, mD: <Mancuerna vertical /> } : { mI: <Botella />, mD: <Botella /> },
+    poses: [
+      { c: DE_PIE, ...abajo, ...pies(), q: { mI: abajo.mI, mD: abajo.mD } },
+      { c: DE_PIE, ...arriba, ...pies(), q: { mI: [arriba.mI[0], arriba.mI[1], -giro], mD: [arriba.mD[0], arriba.mD[1], giro] }, ojos: "esfuerzo" },
+    ],
+  };
+};
+
+/** Curl de bíceps en polea: de pie frente a la polea baja, sube la barra doblando los codos */
+const curlPolea: Escena = (() => {
+  const shI = hombro(DE_PIE, 0, 0);
+  const shD = hombro(DE_PIE, 0, 1);
+  const abajo = { mI: mas(shI, 10, 34), mD: mas(shD, -10, 34) };
+  const arriba = { mI: mas(shI, 12, 4), mD: mas(shD, -12, 4) };
+  return {
+    nombre: "Brote haciendo curl de bíceps en polea",
+    dur: 2.2,
+    codos: "abajo",
+    fondo: <Polea x={120} arriba={false} />,
+    palancas: [{ desde: [120, 160], mano: "M" }],
+    props: { b: <Barra ancho={50} discos={false} /> },
+    poses: [
+      { c: DE_PIE, ...abajo, ...pies(), q: { b: medio(abajo.mI, abajo.mD) } },
+      { c: DE_PIE, ...arriba, ...pies(), q: { b: medio(arriba.mI, arriba.mD) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Extensión de tríceps en polea alta: los codos quietos, la cuerda baja */
+const triceps: Escena = (() => {
+  const shI = hombro(DE_PIE, 0, 0);
+  const shD = hombro(DE_PIE, 0, 1);
+  const arriba = { mI: mas(shI, 18, 4), mD: mas(shD, -18, 4) };
+  const abajo = { mI: mas(shI, 16, 36), mD: mas(shD, -16, 36) };
+  return {
+    nombre: "Brote haciendo extensión de tríceps en polea",
+    dur: 2.2,
+    codos: "abajo",
+    fondo: <Polea x={120} arriba />,
+    palancas: [{ desde: [120, 12], mano: "M" }],
+    props: { r: <Cuerda /> },
+    poses: [
+      { c: DE_PIE, ...arriba, ...pies(), q: { r: medio(arriba.mI, arriba.mD) } },
+      { c: DE_PIE, ...abajo, ...pies(), q: { r: medio(abajo.mI, abajo.mD) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Sentadilla en máquina Smith: barra sobre la espalda, baja doblando las rodillas */
+const sentadillaSmith: Escena = (() => {
+  const arriba = DE_PIE;
+  const abajo: P = [120, 114];
+  const s: S = [1.04, 0.94];
+  const barra = (c: P, ss?: S) => punto([90, 66], c, 0, ss);
+  const manos = (c: P, ss?: S) => ({ mI: mas(barra(c, ss), -38, 0), mD: mas(barra(c, ss), 38, 0) });
+  return {
+    nombre: "Brote haciendo sentadilla en máquina Smith",
+    dur: 2.6,
+    codos: "abajo",
+    rodillas: "afuera",
+    fondo: <Smith />,
+    props: { b: <Barra ancho={124} /> },
+    propsAtras: ["b"],
     boca: "aprieta",
     sudor: true,
     poses: [
-      { c, rot: 50, mI: [126, 146], mD: [134, 148], pI: [102, 112], pD: [96, 104], q: { pl: [88, 106] } },
-      { c, rot: 50, mI: [126, 146], mD: [134, 148], pI: [74, 86], pD: [68, 78], q: { pl: [60, 80] }, ojos: "esfuerzo" },
+      { c: arriba, ...manos(arriba), ...pies(100, 140), q: { b: barra(arriba) } },
+      { c: abajo, s, ...manos(abajo, s), ...pies(100, 140), q: { b: barra(abajo, s) }, ojos: "esfuerzo" },
     ],
   };
 })();
 
-const pesoMuertoRumano: Escena = {
-  nombre: "Brote haciendo peso muerto rumano",
-  dur: 2.8,
-  fondo: <Piso />,
-  props: { b: <Barra ancho={104} /> },
-  boca: "aprieta",
-  poses: [
-    { c: PIE, mI: [100, 152], mD: [140, 152], q: { b: [120, 152] }, ...pies(110, 130) },
-    { c: [120, 130], s: [1.03, 0.9], mI: [102, 164], mD: [138, 164], q: { b: [120, 162] }, ...pies(110, 130), ojos: "esfuerzo" },
-  ],
-};
-
-const extensionCuadriceps: Escena = {
-  nombre: "Brote haciendo extensión de cuádriceps",
-  dur: 2.4,
-  fondo: (
-    <g>
-      <Respaldo x={112} y0={74} y1={146} />
-      <Asiento x={116} y={146} ancho={64} />
-    </g>
-  ),
-  props: { a: <Almohadilla vertical={false} largo={22} /> },
-  poses: [
-    { c: [114, 119], mI: [88, 150], mD: [144, 150], pI: [130, 166], pD: [140, 166], q: { a: [140, 158] } },
-    { c: [114, 119], mI: [88, 150], mD: [144, 150], pI: [168, 140], pD: [176, 134], q: { a: [176, 128] }, ojos: "esfuerzo" },
-  ],
-};
-
-const curlFemoral: Escena = (() => {
-  // Boca abajo en el banco (giro −90: cabeza a la izquierda, caparazón arriba)
-  const c: P = [108, 97];
+/** Prensa 45°: recostado, empuja la plataforma por el riel inclinado */
+const prensa: Escena = (() => {
+  // Recostado (caparazón abajo, sobre el respaldo); las piernas empujan la plataforma por el riel,
+  // que sube un poco hacia la izquierda, así las piernas se ven completas fuera del cuerpo
+  const rot = 22;
+  const c = anclar(CADERA, [142, 130], rot);
+  const h = cad(c, rot);
+  const ang = -14; // inclinación del riel (grados; sube a la izquierda)
+  const a = (ang * Math.PI) / 180;
+  const dir: P = [-Math.cos(a), Math.sin(a)];
+  const fA = mas(h, dir[0] * 18, dir[1] * 18);
+  const fB = mas(h, dir[0] * 31, dir[1] * 31);
+  const placa = (f: P): readonly [number, number, number] => [f[0] - 5, f[1] - 1, -ang];
+  // La mano en la manija del costado (no cruza el cuerpo)
+  const mano = mas(h, -8, -16);
   return {
-    nombre: "Brote haciendo curl femoral",
-    dur: 2.4,
-    fondo: <Banco x0={44} x1={184} y={128} />,
-    props: { a: <Almohadilla vertical={false} largo={20} /> },
+    nombre: "Brote haciendo prensa 45°",
+    dur: 2.8,
+    sombra: false,
     brazoAtras: "D",
+    piernaAtras: "D",
+    piernasDelante: true,
+    rodillas: "arriba",
+    fondo: (
+      <g>
+        {/* Riel de la plataforma */}
+        <rect x="18" y={h[1] - 3} width={h[0] - 18} height="6" rx="3" fill="var(--char-gray-light-shade)" transform={`rotate(${-ang} ${h[0]} ${h[1]})`} />
+        {/* Respaldo bajo el caparazón y su base */}
+        <rect x={c[0] - 46} y={c[1] + 30} width="96" height="12" rx="6" fill="var(--char-charcoal)" transform={`rotate(${rot - 90} ${c[0]} ${c[1]})`} />
+        <rect x={c[0] - 3} y={c[1] + 36} width="6" height={168 - c[1] - 36} fill="var(--char-gray-light-shade)" />
+        <rect x={c[0] - 40} y="164" width="80" height="5" rx="2.5" fill="var(--char-gray)" />
+        <Piso />
+      </g>
+    ),
+    props: { p: <Plataforma />, m: <Manija vertical /> },
+    boca: "aprieta",
+    sudor: true,
     poses: [
-      { c, rot: -90, mI: [62, 132], mD: [68, 132], pI: [160, 122], pD: [168, 116], q: { a: [168, 112] } },
-      { c, rot: -90, mI: [62, 132], mD: [68, 132], pI: [150, 86], pD: [144, 80], q: { a: [146, 76] }, ojos: "esfuerzo" },
+      { c, rot, mI: mano, mD: mano, pI: fA, pD: mas(fA, 2, 5), q: { p: placa(fA), m: mano } },
+      { c, rot, mI: mano, mD: mano, pI: fB, pD: mas(fB, 2, 5), q: { p: placa(fB), m: mano }, ojos: "esfuerzo" },
     ],
   };
 })();
 
-const talones: Escena = {
-  nombre: "Brote haciendo elevación de talones",
-  dur: 1.8,
-  fondo: <Escalon />,
-  poses: [
-    { c: [120, 117], mI: [88, 141], mD: [152, 141], pI: [108, 159], pD: [132, 159] },
-    { c: [120, 108], mI: [88, 132], mD: [152, 132], pI: [108, 153], pD: [132, 153], ojos: "esfuerzo" },
-  ],
-};
+/** Curl femoral acostado: boca abajo en el banco, dobla las rodillas llevando el rodillo arriba */
+const curlFemoral: Escena = (() => {
+  const rot = -90;
+  const c: P = [96, 98];
+  const h = cad(c, rot);
+  return {
+    nombre: "Brote haciendo curl femoral acostado",
+    dur: 2.4,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    rodillas: "abajo",
+    fondo: (
+      <g>
+        <Banco x0={40} x1={180} y={126} />
+        <Torre x={214} />
+      </g>
+    ),
+    palancas: [{ desde: [206, 18], mano: "pM" }],
+    props: { r: <Rodillo />, m: <Manija /> },
+    poses: [
+      { c, rot, mI: [52, 130], mD: [58, 130], pI: mas(h, 32, 0), pD: mas(h, 32, -2), q: { r: mas(h, 33, -6), m: [55, 132] } },
+      { c, rot, mI: [52, 130], mD: [58, 130], pI: mas(h, 14, -28), pD: mas(h, 14, -30), q: { r: mas(h, 18, -34), m: [55, 132] }, ojos: "esfuerzo" },
+    ],
+  };
+})();
 
+/** Extensión de cuádriceps: sentado de lado, estira las piernas levantando el rodillo */
+const extension: Escena = (() => {
+  const c = sentado(100, 136);
+  const h = cad(c);
+  const abajo = mas(h, 18, 26);
+  const arriba = mas(h, 32, -2);
+  return {
+    nombre: "Brote haciendo extensión de cuádriceps",
+    dur: 2.4,
+    brazoAtras: "I",
+    piernaAtras: "I",
+    rodillas: "arriba",
+    codos: "abajo",
+    fondo: (
+      <g>
+        <Torre x={214} />
+        <Respaldo x={66} y0={62} y1={136} />
+        <Asiento x={100} y={136} ancho={52} />
+      </g>
+    ),
+    props: { r: <Rodillo /> },
+    poses: [
+      { c, mI: mas(h, -6, 6), mD: mas(h, 2, 8), pI: abajo, pD: mas(abajo, 4, 0), q: { r: mas(abajo, 4, -7) } },
+      { c, mI: mas(h, -6, 6), mD: mas(h, 2, 8), pI: arriba, pD: mas(arriba, 4, 0), q: { r: mas(arriba, 4, -7) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Abductores en máquina: sentado de frente, abre las rodillas contra las almohadillas */
+const abductores: Escena = (() => {
+  const c = sentado(120, 134);
+  const shI = hombro(c, 0, 0);
+  const shD = hombro(c, 0, 1);
+  const juntas = { pI: [112, 150] as P, pD: [128, 150] as P };
+  const abiertas = { pI: [86, 148] as P, pD: [154, 148] as P };
+  return {
+    nombre: "Brote haciendo abductores en máquina",
+    dur: 2.4,
+    rodillas: "afuera",
+    fondo: (
+      <g>
+        <RespaldoFrente x={120} y0={60} y1={134} />
+        <Asiento x={120} y={134} ancho={64} />
+        <rect x="70" y="156" width="100" height="5" rx="2.5" fill="var(--char-gray)" />
+      </g>
+    ),
+    props: { aI: <Almohadilla largo={18} />, aD: <Almohadilla largo={18} /> },
+    poses: [
+      { c, mI: mas(shI, -6, 30), mD: mas(shD, 6, 30), ...juntas, q: { aI: mas(juntas.pI, -6, -8), aD: mas(juntas.pD, 6, -8) } },
+      { c, mI: mas(shI, -6, 30), mD: mas(shD, 6, 30), ...abiertas, q: { aI: mas(abiertas.pI, -6, -8), aD: mas(abiertas.pD, 6, -8) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
+
+/** Pantorrilla en máquina: hombros bajo las hombreras, sube en puntas de pie */
+const pantorrilla: Escena = (() => {
+  const abajo: P = [120, 94];
+  const arriba: P = [120, 87];
+  const hom = (c: P) => punto([90, 104], c);
+  const pose = (c: P, dy: number, esfuerzo: boolean): Pose => ({
+    c,
+    mI: mas(hombro(c, 0, 0), 6, -12),
+    mD: mas(hombro(c, 0, 1), -6, -12),
+    pI: [106, 158 - dy],
+    pD: [134, 158 - dy],
+    q: { h: mas(hom(c), 0, -12) },
+    ojos: esfuerzo ? "esfuerzo" : undefined,
+  });
+  return {
+    nombre: "Brote haciendo pantorrilla en máquina",
+    dur: 1.8,
+    codos: "afuera",
+    fondo: (
+      <g>
+        <Marco x0={56} x1={184} y={10} />
+        <Bloque />
+      </g>
+    ),
+    props: { h: <Hombreras /> },
+    propsAtras: ["h"],
+    poses: [pose(abajo, 0, false), pose(arriba, 6, true)],
+  };
+})();
+
+/** Abdominales en máquina: sentado, encoge el tronco hacia adelante con las manijas en los hombros */
+const abdominalesMaquina: Escena = (() => {
+  const h: P = [100, 136];
+  const pose = (rot: number, esfuerzo: boolean): Pose => {
+    const c = sentado(h[0], h[1], rot);
+    const sh = hombro(c, rot, 1);
+    return { c, rot, mI: mas(sh, 4, -10), mD: mas(sh, 4, -10), pI: [126, 158], pD: [132, 158], q: { m: mas(sh, 6, -12) }, ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return {
+    nombre: "Brote haciendo abdominales en máquina",
+    dur: 2.4,
+    brazoAtras: "I",
+    piernaAtras: "I",
+    rodillas: "der",
+    codos: "abajo",
+    fondo: (
+      <g>
+        <Torre x={214} />
+        <Asiento x={100} y={136} ancho={50} />
+        <rect x="120" y="150" width="20" height="9" rx="4.5" fill="var(--char-charcoal)" />
+      </g>
+    ),
+    palancas: [{ desde: [104, 30], mano: "D", tipo: "brazo" }],
+    props: { m: <Manija /> },
+    boca: "aprieta",
+    poses: [pose(0, false), pose(24, true)],
+  };
+})();
+
+/** Plancha: boca abajo apoyado en los antebrazos, el cuerpo recto */
 const plancha: Escena = (() => {
-  const c: P = [116, 132];
-  const sh = h(c, -90, 0);
+  const rot = -84;
+  const c: P = [104, 128];
+  const sh = hombro(c, rot, 0);
+  const pose = (dy: number): Pose => ({ c: mas(c, 0, dy), rot, mI: [sh[0] - 14, 164], mD: [sh[0] - 8, 164], pI: [182, 164], pD: [188, 164] });
   return {
     nombre: "Brote haciendo plancha",
     dur: 1.6,
     fondo: <Colchoneta />,
     brazoAtras: "D",
+    piernaAtras: "D",
+    codos: "abajo",
+    rodillas: "abajo",
     ojos: "esfuerzo",
     boca: "aprieta",
     sudor: true,
-    poses: [
-      { c, rot: -90, mI: mas(sh, -8, 4), mD: mas(sh, -2, 4), pI: [170, 164], pD: [178, 164] },
-      { c: mas(c, 0, -1.2), rot: -91, mI: mas(sh, -8, 4), mD: mas(sh, -2, 4), pI: [170, 164], pD: [178, 164] },
-    ],
+    poses: [pose(0), pose(-1.2)],
   };
 })();
 
-const piernasColgado: Escena = {
-  nombre: "Brote haciendo elevación de piernas colgado",
-  dur: 2.6,
-  sombra: false,
-  fondo: <BarraFija y={30} />,
-  boca: "aprieta",
-  poses: [
-    { c: [120, 92], mI: [96, 30], mD: [144, 30], pI: [108, 136], pD: [132, 136] },
-    { c: [120, 90], s: [1.03, 0.93], mI: [96, 30], mD: [144, 30], pI: [108, 112], pD: [132, 112], ojos: "esfuerzo" },
-  ],
-};
+/** Hiperextensiones en banco romano: la cadera en el apoyo, baja el tronco y sube hasta quedar recto */
+const hiperextensiones: Escena = (() => {
+  const h: P = [130, 110];
+  const pose = (rot: number, esfuerzo: boolean): Pose => {
+    const c = anclar(CADERA, h, rot);
+    const shI = hombro(c, rot, 0);
+    return { c, rot, mI: mas(shI, 6, 4), mD: mas(shI, 10, 6), pI: [172, 146], pD: [176, 148], ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return {
+    nombre: "Brote haciendo hiperextensiones en banco romano",
+    dur: 2.6,
+    sombra: false,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    rodillas: "abajo",
+    fondo: <BancoRomano />,
+    poses: [pose(-140, false), pose(-50, true)],
+  };
+})();
 
-const rueda: Escena = {
-  nombre: "Brote haciendo rueda abdominal",
-  dur: 3,
-  fondo: <Colchoneta />,
-  props: { r: <RuedaAbdominal /> },
-  brazoAtras: "I",
-  boca: "aprieta",
-  poses: [
-    { c: [150, 124], rot: -18, mI: [126, 157], mD: [130, 157], pI: [172, 164], pD: [180, 164], q: { r: [128, 157] } },
-    { c: [128, 136], rot: -72, mI: [66, 157], mD: [70, 157], pI: [172, 164], pD: [180, 164], q: { r: [68, 157] }, ojos: "esfuerzo" },
-  ],
-};
+/* ═════════════ Casa ═════════════ */
 
-/* ═════════ Casa ═════════ */
-
+/** Flexiones: manos en el piso, cuerpo recto, baja y sube */
 const flexionesPoses = (): Pose[] => {
-  const a: P = [118, 126];
-  const b: P = [118, 133];
-  return [
-    { c: a, rot: -82, mI: [114, 165], mD: [122, 165], pI: [172, 165], pD: [180, 165] },
-    { c: b, rot: -86, mI: [114, 165], mD: [122, 165], pI: [172, 165], pD: [180, 165], ojos: "esfuerzo" },
-  ];
+  const pose = (c: P, rot: number, esfuerzo: boolean): Pose => {
+    const sh = hombro(c, rot, 0);
+    return { c, rot, mI: [sh[0] - 4, 164], mD: [sh[0] + 2, 164], pI: [184, 164], pD: [190, 164], ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return [pose([104, 116], -76, false), pose([104, 128], -82, true)];
 };
-const flexiones: Escena = { nombre: "Brote haciendo flexiones", dur: 2, fondo: <Colchoneta />, brazoAtras: "D", boca: "aprieta", poses: flexionesPoses() };
+const flexiones: Escena = { nombre: "Brote haciendo flexiones", dur: 2, fondo: <Colchoneta />, brazoAtras: "D", piernaAtras: "D", codos: "der", rodillas: "abajo", boca: "aprieta", poses: flexionesPoses() };
 const flexionesPausa: Escena = {
   nombre: "Brote haciendo flexiones con pausa abajo",
   dur: 3.2,
   fondo: <Colchoneta />,
   brazoAtras: "D",
+  piernaAtras: "D",
+  codos: "der",
+  rodillas: "abajo",
   boca: "aprieta",
   sudor: true,
-  poses: [flexionesPoses()[0], flexionesPoses()[1], { ...flexionesPoses()[1], c: [118, 133.5] }],
+  poses: [flexionesPoses()[0], flexionesPoses()[1], { ...flexionesPoses()[1], c: [104, 128.6] }],
 };
 
-const flexionesSilla: Escena = {
-  nombre: "Brote haciendo flexiones inclinadas en una silla",
-  dur: 2.2,
-  fondo: <Silla x={68} y={124} respaldo="izq" />,
-  brazoAtras: "D",
-  poses: [
-    { c: [126, 110], rot: -55, mI: [74, 122], mD: [82, 122], pI: [176, 166], pD: [184, 166] },
-    { c: [118, 117], rot: -60, mI: [74, 122], mD: [82, 122], pI: [176, 166], pD: [184, 166], ojos: "esfuerzo" },
-  ],
-};
+const flexionesSilla: Escena = (() => {
+  const pose = (c: P, rot: number, esfuerzo: boolean): Pose => ({ c, rot, mI: [58, 122], mD: [64, 122], pI: [184, 166], pD: [190, 166], ojos: esfuerzo ? "esfuerzo" : undefined });
+  return {
+    nombre: "Brote haciendo flexiones inclinadas en una silla",
+    dur: 2.2,
+    fondo: <Silla x={54} y={124} respaldo="izq" />,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    codos: "der",
+    rodillas: "abajo",
+    poses: [pose([110, 104], -62, false), pose([100, 110], -66, true)],
+  };
+})();
 
-const remoMochila: Escena = {
-  nombre: "Brote haciendo remo con mochila",
-  dur: 2.4,
-  fondo: <Silla x={70} y={132} respaldo="izq" />,
-  props: { m: <Mochila /> },
-  poses: [
-    { c: [126, 124], rot: -24, mI: [76, 130], mD: [150, 160], q: { m: [150, 160] }, pI: [118, 166], pD: [146, 166] },
-    { c: [126, 124], rot: -24, mI: [76, 130], mD: [146, 132], q: { m: [146, 134] }, pI: [118, 166], pD: [146, 166], ojos: "esfuerzo" },
-  ],
-};
+const remoMochila: Escena = (() => {
+  const rot = -40;
+  const c: P = [126, 104];
+  const sh = hombro(c, rot, 1);
+  return {
+    nombre: "Brote haciendo remo con mochila",
+    dur: 2.4,
+    fondo: <Silla x={58} y={128} respaldo="izq" />,
+    props: { m: <Mochila /> },
+    brazoAtras: "I",
+    codos: "der",
+    rodillas: "izq",
+    poses: [
+      { c, rot, mI: [66, 126], mD: mas(sh, 4, 36), pI: [112, 166], pD: [150, 166], q: { m: mas(sh, 4, 40) } },
+      { c, rot, mI: [66, 126], mD: mas(sh, 12, 8), pI: [112, 166], pD: [150, 166], q: { m: mas(sh, 12, 12) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
 
-const superman: Escena = {
-  nombre: "Brote haciendo superman",
-  dur: 2.4,
-  fondo: <Colchoneta />,
-  brazoAtras: "D",
-  poses: [
-    { c: [122, 135], rot: -90, mI: [58, 158], mD: [52, 154], pI: [184, 162], pD: [190, 160] },
-    { c: [122, 133], rot: -90, mI: [56, 130], mD: [50, 126], pI: [180, 144], pD: [186, 140], ojos: "esfuerzo" },
-  ],
-};
+const superman: Escena = (() => {
+  const rot = -90;
+  const c: P = [116, 136];
+  const sh = hombro(c, rot, 0);
+  const h = cad(c, rot);
+  return {
+    nombre: "Brote haciendo superman",
+    dur: 2.4,
+    fondo: <Colchoneta />,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    codos: "arriba",
+    rodillas: "abajo",
+    poses: [
+      { c, rot, mI: mas(sh, -36, 2), mD: mas(sh, -34, 0), pI: mas(h, 32, 4), pD: mas(h, 32, 2) },
+      { c: mas(c, 0, -2), rot, mI: mas(sh, -34, -16), mD: mas(sh, -32, -18), pI: mas(h, 30, -14), pD: mas(h, 30, -16), ojos: "esfuerzo" },
+    ],
+  };
+})();
 
 const remoMesa: Escena = (() => {
-  // Boca arriba bajo la mesa, en diagonal (cabeza arriba a la derecha, caparazón abajo)
   const mano: P = [140, 66];
   return {
     nombre: "Brote haciendo remo invertido bajo una mesa",
     dur: 2.6,
     sombra: false,
     brazoAtras: "D",
+    piernaAtras: "D",
+    rodillas: "arriba",
     fondo: (
       <g>
         <Mesa x0={96} x1={214} y={56} />
@@ -422,211 +666,314 @@ const remoMesa: Escena = (() => {
     ),
     boca: "aprieta",
     poses: [
-      { c: [108, 124], rot: 62, mI: mano, mD: mas(mano, 6, 0), pI: [36, 165], pD: [44, 165] },
-      { c: [118, 102], rot: 56, mI: mano, mD: mas(mano, 6, 0), pI: [36, 165], pD: [44, 165], ojos: "esfuerzo" },
+      { c: [122, 120], rot: 64, mI: mano, mD: mas(mano, 6, 0), pI: [34, 165], pD: [42, 165] },
+      { c: [128, 98], rot: 58, mI: mano, mD: mas(mano, 6, 0), pI: [34, 165], pD: [42, 165], ojos: "esfuerzo" },
     ],
   };
 })();
 
-const pica: Escena = {
-  nombre: "Brote haciendo flexiones pica",
-  dur: 2.4,
-  fondo: <Colchoneta />,
-  brazoAtras: "D",
-  poses: [
-    { c: [118, 112], rot: -140, mI: [76, 165], mD: [84, 165], pI: [168, 165], pD: [176, 165] },
-    { c: [112, 124], rot: -150, mI: [76, 165], mD: [84, 165], pI: [168, 165], pD: [176, 165], ojos: "esfuerzo" },
-  ],
-};
+const pica: Escena = (() => {
+  const pose = (c: P, rot: number, esfuerzo: boolean): Pose => ({ c, rot, mI: [62, 164], mD: [68, 164], pI: [176, 164], pD: [182, 164], ojos: esfuerzo ? "esfuerzo" : undefined });
+  return {
+    nombre: "Brote haciendo flexiones pica",
+    dur: 2.4,
+    fondo: <Colchoneta />,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    codos: "der",
+    rodillas: "abajo",
+    poses: [pose([112, 98], -130, false), pose([104, 110], -140, true)],
+  };
+})();
 
 const ytw: Escena = (() => {
-  // Boca abajo: los brazos (desde el hombro de arriba) pasan por Y, T y W
-  const c: P = [120, 135];
-  const sh = h(c, -90, 1);
+  const rot = -90;
+  const c: P = [116, 136];
+  const sh = hombro(c, rot, 1);
+  const h = cad(c, rot);
+  const base = { c, rot, pI: mas(h, 32, 4), pD: mas(h, 32, 2) };
   return {
     nombre: "Brote haciendo Y-T-W en el piso",
     dur: 3.6,
     fondo: <Colchoneta />,
     brazoAtras: "I",
+    piernaAtras: "D",
+    codos: "arriba",
+    rodillas: "abajo",
     poses: [
-      { c, rot: -90, mI: mas(sh, -50, -12), mD: mas(sh, -50, -12), pI: [182, 162], pD: [188, 160] },
-      { c, rot: -90, mI: mas(sh, -2, -36), mD: mas(sh, -2, -36), pI: [182, 162], pD: [188, 160] },
-      { c, rot: -90, mI: mas(sh, -24, -20), mD: mas(sh, -24, -20), pI: [182, 162], pD: [188, 160], ojos: "esfuerzo" },
+      { ...base, mI: mas(sh, -34, -14), mD: mas(sh, -34, -14) },
+      { ...base, mI: mas(sh, -2, -37), mD: mas(sh, -2, -37) },
+      { ...base, mI: mas(sh, -22, -10), mD: mas(sh, -22, -10), ojos: "esfuerzo" },
     ],
   };
 })();
 
-const curlMochila: Escena = {
-  nombre: "Brote haciendo curl con mochila",
-  dur: 2.2,
-  fondo: <Piso />,
-  props: { m: <Mochila /> },
-  poses: [
-    { c: PIE, mI: [112, 150], mD: [128, 150], q: { m: [120, 160] } },
-    { c: PIE, mI: [112, 120], mD: [128, 120], q: { m: [120, 130] }, ojos: "esfuerzo" },
-  ],
-};
+const curlMochila: Escena = (() => {
+  const shI = hombro(DE_PIE, 0, 0);
+  const shD = hombro(DE_PIE, 0, 1);
+  const abajo = { mI: mas(shI, 16, 34), mD: mas(shD, -16, 34) };
+  const arriba = { mI: mas(shI, 16, 4), mD: mas(shD, -16, 4) };
+  return {
+    nombre: "Brote haciendo curl con mochila",
+    dur: 2.2,
+    codos: "abajo",
+    fondo: <Piso />,
+    props: { m: <Mochila /> },
+    poses: [
+      { c: DE_PIE, ...abajo, ...pies(), q: { m: mas(medio(abajo.mI, abajo.mD), 0, 8) } },
+      { c: DE_PIE, ...arriba, ...pies(), q: { m: mas(medio(arriba.mI, arriba.mD), 0, 8) }, ojos: "esfuerzo" },
+    ],
+  };
+})();
 
-const fondosSilla: Escena = {
-  nombre: "Brote haciendo fondos en una silla",
-  dur: 2.4,
-  sombra: false,
-  fondo: <Silla x={120} y={124} respaldo="der" />,
-  poses: [
-    { c: [120, 104], mI: [94, 124], mD: [146, 124], pI: [86, 166], pD: [154, 166] },
-    { c: [120, 120], s: [1.04, 0.94], mI: [94, 124], mD: [146, 124], pI: [86, 166], pD: [154, 166], ojos: "esfuerzo" },
-  ],
-};
+/** Fondos en silla: manos atrás en el borde, piernas al frente, baja y sube la cadera */
+const fondosSilla: Escena = (() => {
+  const pose = (dy: number, esfuerzo: boolean): Pose => ({
+    c: [96, 92 + dy],
+    mI: [72, 124],
+    mD: [76, 124],
+    pI: [168, 166],
+    pD: [174, 166],
+    ojos: esfuerzo ? "esfuerzo" : undefined,
+  });
+  return {
+    nombre: "Brote haciendo fondos en una silla",
+    dur: 2.4,
+    sombra: false,
+    fondo: <Silla x={64} y={124} respaldo="izq" />,
+    brazoAtras: "D",
+    piernaAtras: "I",
+    codos: "izq",
+    rodillas: "arriba",
+    poses: [pose(0, false), pose(18, true)],
+  };
+})();
 
-const sentadilla: Escena = {
-  nombre: "Brote haciendo sentadillas",
-  dur: 2.4,
-  fondo: <Piso />,
-  poses: [
-    { c: PIE, mI: [88, 150], mD: [152, 150], ...pies(102, 138) },
-    { ...AGACHADO, mI: [96, 116], mD: [144, 116], ...pies(98, 142), ojos: "esfuerzo" },
-  ],
-};
+/** Sentadilla: brazos al frente, baja doblando las rodillas */
+const sentadilla: Escena = (() => {
+  const abajo: P = [120, 116];
+  const s: S = [1.04, 0.94];
+  return {
+    nombre: "Brote haciendo sentadillas",
+    dur: 2.4,
+    fondo: <Piso />,
+    codos: "afuera",
+    rodillas: "afuera",
+    poses: [
+      { c: DE_PIE, mI: mas(hombro(DE_PIE, 0, 0), -4, 34), mD: mas(hombro(DE_PIE, 0, 1), 4, 34), ...pies(100, 140) },
+      { c: abajo, s, mI: mas(hombro(abajo, 0, 0, s), 14, 6), mD: mas(hombro(abajo, 0, 1, s), -14, 6), ...pies(100, 140), ojos: "esfuerzo" },
+    ],
+  };
+})();
 
-const zancadas: Escena = {
-  nombre: "Brote haciendo zancadas",
-  dur: 2.6,
-  fondo: <Piso />,
-  poses: [
-    { c: PIE, mI: [92, 134], mD: [148, 134], pI: [84, 166], pD: [158, 166] },
-    { c: [120, 131], s: [1.04, 0.88], mI: [92, 140], mD: [148, 140], pI: [80, 166], pD: [162, 166], ojos: "esfuerzo" },
-  ],
-};
+/** Zancadas: un pie adelante y otro atrás, baja doblando las dos rodillas */
+const zancadas: Escena = (() => {
+  const arriba: P = [118, 100];
+  const abajo: P = [118, 114];
+  const manos = (c: P) => ({ mI: mas(hombro(c, 0, 0), 4, 26), mD: mas(hombro(c, 0, 1), -4, 26) });
+  return {
+    nombre: "Brote haciendo zancadas",
+    dur: 2.6,
+    fondo: <Piso />,
+    codos: "afuera",
+    rodillas: "der",
+    piernaAtras: "I",
+    poses: [
+      { c: arriba, ...manos(arriba), pI: [92, 166], pD: [146, 166] },
+      { c: abajo, ...manos(abajo), pI: [86, 166], pD: [150, 166], ojos: "esfuerzo" },
+    ],
+  };
+})();
 
-const puenteGluteo: Escena = {
-  // Boca arriba (cabeza a la derecha); la cadera (a la izquierda) sube
-  nombre: "Brote haciendo puente de glúteo",
-  dur: 2.4,
-  sombra: false,
-  fondo: <Colchoneta />,
-  brazoAtras: "D",
-  boca: "aprieta",
-  poses: [
-    // Los brazos quedan apoyados a lo largo del cuerpo (el de adelante, sobre la panza)
-    { c: [128, 110], rot: 90, mI: mas(h([128, 110], 90, 0), 20, 6), mD: [142, 165], pI: [70, 164], pD: [78, 164] },
-    { c: [120, 98], rot: 112, mI: mas(h([120, 98], 112, 0), 20, 8), mD: [142, 165], pI: [70, 164], pD: [78, 164], ojos: "esfuerzo" },
-  ],
-};
+/** Puente de glúteo: boca arriba, rodillas dobladas, sube la cadera */
+const puenteGluteo: Escena = (() => {
+  // Los hombros quedan en el piso (a la derecha) y la cadera sube
+  const shPiso: P = [150, 150];
+  const pose = (rot: number, esfuerzo: boolean): Pose => {
+    const c = anclar([140, 104], shPiso, rot);
+    return { c, rot, mI: mas(shPiso, -8, 14), mD: mas(shPiso, -2, 14), pI: [72, 164], pD: [80, 164], ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return {
+    nombre: "Brote haciendo puente de glúteo",
+    dur: 2.4,
+    sombra: false,
+    fondo: <Colchoneta />,
+    brazoAtras: "D",
+    piernaAtras: "D",
+    rodillas: "arriba",
+    boca: "aprieta",
+    poses: [pose(90, false), pose(118, true)],
+  };
+})();
 
-const bulgara: Escena = {
-  nombre: "Brote haciendo sentadilla búlgara en una silla",
-  dur: 2.6,
-  fondo: <Silla x={196} y={126} respaldo="der" />,
-  poses: [
-    { c: [128, 120], mI: [100, 134], mD: [156, 134], pI: [96, 166], pD: [182, 124] },
-    { c: [124, 132], s: [1.04, 0.88], mI: [98, 144], mD: [152, 144], pI: [96, 166], pD: [180, 124], ojos: "esfuerzo" },
-  ],
-};
+/** Sentadilla búlgara: pie de atrás sobre la silla, baja con la pierna de adelante */
+const bulgara: Escena = (() => {
+  const arriba: P = [118, 100];
+  const abajo: P = [116, 114];
+  const manos = (c: P) => ({ mI: mas(hombro(c, 0, 0), 4, 26), mD: mas(hombro(c, 0, 1), -4, 26) });
+  return {
+    nombre: "Brote haciendo sentadilla búlgara en una silla",
+    dur: 2.6,
+    fondo: <Silla x={194} y={126} respaldo="der" />,
+    codos: "afuera",
+    rodillas: "izq",
+    piernaAtras: "D",
+    poses: [
+      { c: arriba, ...manos(arriba), pI: [92, 166], pD: [176, 124] },
+      { c: abajo, ...manos(abajo), pI: [90, 166], pD: [174, 124], ojos: "esfuerzo" },
+    ],
+  };
+})();
 
-const pesoMuertoUna: Escena = {
-  nombre: "Brote haciendo peso muerto a una pierna",
-  dur: 2.8,
-  fondo: <Piso />,
-  props: { m: <Mancuerna vertical /> },
-  poses: [
-    { c: PIE, mI: [88, 150], mD: [152, 150], pI: [112, 166], pD: [130, 166], q: { m: [88, 154] } },
-    { c: [110, 126], rot: -58, mI: [86, 162], mD: [100, 158], pI: [112, 166], pD: [176, 128], q: { m: [86, 160] }, ojos: "esfuerzo" },
-  ],
-};
-
-const crunchBici: Escena = {
-  nombre: "Brote haciendo crunch bicicleta",
+/** Elevación de talones (casa): sobre un escalón, sube y baja */
+const talones: Escena = {
+  nombre: "Brote haciendo elevación de talones",
   dur: 1.8,
-  sombra: false,
-  fondo: <Colchoneta />,
-  brazoAtras: "D",
-  boca: "aprieta",
-  sudor: true,
+  fondo: <Escalon />,
+  codos: "afuera",
   poses: [
-    { c: [126, 110], rot: 84, mI: [164, 96], mD: [170, 90], pI: [88, 80], pD: [44, 128] },
-    { c: [126, 110], rot: 96, mI: [164, 104], mD: [170, 98], pI: [44, 128], pD: [88, 80], ojos: "esfuerzo" },
+    { c: [120, 94], mI: mas(hombro([120, 94], 0, 0), 2, 30), mD: mas(hombro([120, 94], 0, 1), -2, 30), pI: [106, 158], pD: [134, 158] },
+    { c: [120, 87], mI: mas(hombro([120, 87], 0, 0), 2, 30), mD: mas(hombro([120, 87], 0, 1), -2, 30), pI: [106, 152], pD: [134, 152], ojos: "esfuerzo" },
   ],
 };
 
+/** Peso muerto a una pierna: se inclina hacia adelante y la otra pierna sube atrás */
+const pesoMuertoUna: Escena = (() => {
+  const h: P = [118, 134];
+  const pose = (rot: number, piernaAtras: P, esfuerzo: boolean): Pose => {
+    const c = anclar(CADERA, h, rot);
+    const sh = hombro(c, rot, 0);
+    const m = mas(sh, -2, 34);
+    return { c, rot, mI: m, mD: mas(m, 4, 0), pI: [112, 166], pD: piernaAtras, q: { m: mas(m, 2, 6) }, ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return {
+    nombre: "Brote haciendo peso muerto a una pierna",
+    dur: 2.8,
+    fondo: <Piso />,
+    props: { m: <Mancuerna vertical /> },
+    brazoAtras: "D",
+    rodillas: "izq",
+    poses: [pose(0, [126, 166], false), pose(-62, [160, 120], true)],
+  };
+})();
+
+/** Crunch bicicleta: boca arriba, piernas pedaleando y el tronco gira */
+const crunchBici: Escena = (() => {
+  const c: P = [128, 112];
+  const h = cad(c, 90);
+  const pose = (rot: number, adelante: 0 | 1, esfuerzo: boolean): Pose => {
+    const doblada = mas(h, -14, -20);
+    const estirada = mas(h, -32, 6);
+    const sh = hombro(c, rot, 0);
+    return { c, rot, mI: mas(sh, 10, -8), mD: mas(sh, 14, -4), pI: adelante === 0 ? doblada : estirada, pD: adelante === 0 ? estirada : doblada, ojos: esfuerzo ? "esfuerzo" : undefined };
+  };
+  return {
+    nombre: "Brote haciendo crunch bicicleta",
+    dur: 1.8,
+    sombra: false,
+    fondo: <Colchoneta />,
+    brazoAtras: "D",
+    rodillas: "arriba",
+    codos: "arriba",
+    boca: "aprieta",
+    sudor: true,
+    poses: [pose(84, 0, false), pose(96, 1, true)],
+  };
+})();
+
+/** Dead bug: boca arriba, brazos y piernas arriba; estira el brazo y la pierna contrarios */
 const deadBug: Escena = (() => {
-  // Boca arriba: brazos y piernas arriba; se estiran el brazo y la pierna contrarios
-  const c: P = [124, 110];
-  const sh = h(c, 90, 0);
-  const brazoArriba = mas(sh, 0, -34);
+  const c: P = [126, 112];
+  const rot = 90;
+  const sh = hombro(c, rot, 0);
+  const h = cad(c, rot);
+  const brazoArriba = mas(sh, 0, -36);
+  const piernaArriba = mas(h, -10, -26);
+  const base = { c, rot, mI: brazoArriba, mD: mas(brazoArriba, 6, 0), pI: piernaArriba, pD: mas(piernaArriba, 6, 2) };
   return {
     nombre: "Brote haciendo dead bug",
     dur: 2.6,
     sombra: false,
     fondo: <Colchoneta />,
+    rodillas: "arriba",
+    codos: "der",
     poses: [
-      { c, rot: 90, mI: brazoArriba, mD: mas(brazoArriba, 8, 2), pI: [86, 70], pD: [94, 76] },
-      { c, rot: 90, mI: [172, 70], mD: mas(brazoArriba, 8, 2), pI: [86, 70], pD: [40, 124], ojos: "esfuerzo" },
-      { c, rot: 90, mI: brazoArriba, mD: mas(brazoArriba, 8, 2), pI: [86, 70], pD: [94, 76] },
-      { c, rot: 90, mI: brazoArriba, mD: [176, 76], pI: [40, 120], pD: [94, 76], ojos: "esfuerzo" },
+      base,
+      { ...base, mI: mas(sh, 36, -6), pD: mas(h, -32, 6), ojos: "esfuerzo" },
+      base,
+      { ...base, mD: mas(sh, 36, -2), pI: mas(h, -32, 4), ojos: "esfuerzo" },
     ],
   };
 })();
 
-/* ═════════ Hábitos ═════════ */
+/* ═════════════ Hábitos ═════════════ */
 
 const tomarAgua: Escena = (() => {
-  const boca = puntoEn(BOCA, PIE, 0, K);
+  const boca = punto(RIG_BOCA, DE_PIE);
+  const shD = hombro(DE_PIE, 0, 1);
+  const mI = mas(hombro(DE_PIE, 0, 0), -2, 34);
   return {
     nombre: "Brote tomando agua",
     dur: 3,
-    vista: [62, 72, 128, 100],
+    vista: [56, 52, 136, 106],
     fondo: <Piso />,
+    codos: "abajo",
     props: { v: <Vaso /> },
     poses: [
-      { c: PIE, mI: [88, 150], mD: [158, 140], q: { v: [160, 136, 0] }, ojos: "felices" },
-      { c: PIE, mI: [88, 150], mD: [boca[0] + 18, boca[1] + 2], q: { v: [boca[0] + 12, boca[1] - 4, -55] }, ojos: "cerrados" },
-      { c: PIE, mI: [88, 150], mD: [boca[0] + 18, boca[1] + 2], q: { v: [boca[0] + 12, boca[1] - 4, -62] }, ojos: "cerrados" },
+      { c: DE_PIE, mI, mD: mas(shD, 10, 26), ...pies(), q: { v: mas(shD, 12, 22) }, ojos: "felices" },
+      { c: DE_PIE, mI, mD: [boca[0] + 18, boca[1] + 2], ...pies(), q: { v: [boca[0] + 12, boca[1] - 4, -55] }, ojos: "cerrados" },
+      { c: DE_PIE, mI, mD: [boca[0] + 18, boca[1] + 2], ...pies(), q: { v: [boca[0] + 12, boca[1] - 4, -62] }, ojos: "cerrados" },
     ],
   };
 })();
 
 const leer: Escena = (() => {
-  const libro: P = [120, 140];
+  const shI = hombro(DE_PIE, 0, 0);
+  const shD = hombro(DE_PIE, 0, 1);
+  const mI = mas(shI, 16, 22);
+  const mD = mas(shD, -16, 22);
+  const libro = mas(medio(mI, mD), 0, -2);
   return {
     nombre: "Brote leyendo un libro",
     dur: 3.4,
-    vista: [62, 72, 128, 100],
+    vista: [56, 52, 136, 106],
     fondo: <Piso />,
+    codos: "abajo",
     props: { l: <Libro />, hoja: <Hoja /> },
     ojos: "abajo",
     poses: [
-      { c: PIE, mI: [98, 150], mD: [142, 150], q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
-      { c: PIE, mI: [98, 150], mD: [142, 150], q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
-      { c: PIE, mI: [98, 150], mD: [142, 150], q: { l: libro, hoja: [libro[0], libro[1], 0, -1] }, ojos: "felices" },
+      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
+      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
+      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, -1] }, ojos: "felices" },
     ],
   };
 })();
 
-/* ═════════ Catálogo ═════════ */
+/* ═════════════ Catálogo ═════════════ */
 
 /** Nombre del ejercicio (como sale en la rutina) → escena */
 export const ESCENAS_EJERCICIO: Record<string, Escena> = {
-  // Gimnasio
-  "Press de banca": pressBanca,
-  "Press inclinado con mancuernas": pressInclinado,
-  "Aperturas en máquina": aperturas,
-  "Jalón al pecho": jalon,
-  "Remo con barra": remoBarra,
+  // Gimnasio (Smart Fit)
+  "Press de pecho en máquina": pressPecho,
+  "Press inclinado en máquina Smith": pressSmith,
+  "Peck deck (aperturas)": peckDeck("Brote haciendo aperturas en peck deck", false),
+  "Jalón al pecho en polea": jalon,
+  "Remo sentado en máquina": remoMaquina,
   "Remo en polea baja": remoPolea,
-  "Press militar con mancuernas": pressMilitar,
-  "Elevaciones laterales": laterales("Brote haciendo elevaciones laterales", "mancuerna"),
-  "Face pull": facePull,
-  "Curl con barra": curlBarra,
+  "Press de hombro en máquina": pressHombro,
+  "Elevaciones laterales con mancuernas": laterales("Brote haciendo elevaciones laterales con mancuernas", "mancuerna"),
+  "Deltoide posterior en peck deck": peckDeck("Brote haciendo deltoide posterior en peck deck", true),
+  "Curl de bíceps en polea": curlPolea,
   "Extensión de tríceps en polea": triceps,
-  "Sentadilla con barra": sentadillaBarra,
-  "Prensa de piernas": prensa,
-  "Peso muerto rumano": pesoMuertoRumano,
-  "Extensión de cuádriceps": extensionCuadriceps,
-  "Curl femoral": curlFemoral,
-  "Elevación de talones": talones,
+  "Sentadilla en máquina Smith": sentadillaSmith,
+  "Prensa 45°": prensa,
+  "Curl femoral acostado": curlFemoral,
+  "Extensión de cuádriceps": extension,
+  "Abductores en máquina": abductores,
+  "Pantorrilla en máquina": pantorrilla,
+  "Abdominales en máquina": abdominalesMaquina,
   Plancha: plancha,
-  "Elevación de piernas colgado": piernasColgado,
-  "Rueda abdominal": rueda,
+  "Hiperextensiones en banco romano": hiperextensiones,
   // Casa
   Flexiones: flexiones,
   "Flexiones inclinadas en silla": flexionesSilla,
@@ -643,6 +990,7 @@ export const ESCENAS_EJERCICIO: Record<string, Escena> = {
   Zancadas: zancadas,
   "Puente de glúteo": puenteGluteo,
   "Sentadilla búlgara en silla": bulgara,
+  "Elevación de talones": talones,
   "Peso muerto a una pierna": pesoMuertoUna,
   "Crunch bicicleta": crunchBici,
   "Dead bug": deadBug,

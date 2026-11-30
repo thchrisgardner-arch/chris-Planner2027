@@ -1,87 +1,85 @@
 /**
- * Implementos para las escenas de Brote: dibujos planos de dos tonos, sin contorno, con los mismos
- * colores de los personajes (variables --char-*). Los animados tienen su origen en (0, 0): el agarre
- * de la mano. Los fijos se dibujan en coordenadas de la escena (0–240 × 0–180, piso en y = 168).
+ * Equipos para las escenas de Brote, al estilo de las máquinas de un gimnasio tipo Smart Fit:
+ * estructura plateada, tapiz negro, torre de placas, Smith, poleas y mancuernas. Dibujos planos de dos
+ * tonos, sin contorno, con los colores de los personajes (variables --char-*).
+ * Los animados tienen su origen en (0, 0) = el agarre; los fijos van en coordenadas de la escena
+ * (240 × 180, piso en y = 168).
  */
+const ESTRUCTURA = "var(--char-gray-light-shade)";
+const ESTRUCTURA_S = "var(--char-gray)";
+const TAPIZ = "var(--char-charcoal)";
 const HIERRO = "var(--char-charcoal)";
-const HIERRO_S = "var(--char-charcoal-shade)";
-const MARCO = "var(--char-gray)";
-const MARCO_S = "var(--char-gray-shade)";
-const TAPIZ = "var(--char-gray-light)";
-const TAPIZ_S = "var(--char-gray-light-shade)";
+const PLACA = "var(--char-gray-shade)";
 
-/** Piso: una línea suave */
-export const Piso = () => <rect x="10" y="168" width="220" height="3" rx="1.5" fill="var(--char-gray-light)" />;
+export const Piso = () => <rect x="6" y="168" width="228" height="3" rx="1.5" fill="var(--char-gray-light)" />;
 
 /* ───── Animados (origen = agarre) ───── */
 
-/** Barra vista de frente (horizontal), agarre en el centro */
-export const Barra = ({ ancho = 96 }: { ancho?: number }) => (
+/** Agarre de máquina (manija) */
+export const Manija = ({ vertical = false }: { vertical?: boolean }) =>
+  vertical ? <rect x="-3.5" y="-8" width="7" height="16" rx="3.5" fill={HIERRO} /> : <rect x="-8" y="-3.5" width="16" height="7" rx="3.5" fill={HIERRO} />;
+
+/** Rodillo acolchado (extensión, curl femoral, abductores) */
+export const Rodillo = ({ largo = 14 }: { largo?: number }) => (
   <g>
-    <rect x={-ancho / 2} y="-2" width={ancho} height="4" rx="2" fill={MARCO_S} />
-    {[-1, 1].map((s) => (
-      <g key={s}>
-        <rect x={s * (ancho / 2) - (s > 0 ? 6 : 0)} y="-13" width="6" height="26" rx="2.5" fill={HIERRO} />
-        <rect x={s * (ancho / 2 - 8) - (s > 0 ? 4 : 0)} y="-10" width="4" height="20" rx="2" fill={HIERRO_S} />
-      </g>
-    ))}
+    <circle r={largo / 2 + 1} fill={TAPIZ} />
+    <circle r={largo / 5} fill={ESTRUCTURA_S} />
   </g>
 );
 
-/** Barra vista de lado: el disco */
-export const DiscoLado = ({ r = 13 }: { r?: number }) => (
+/** Almohadilla vertical (peck deck) */
+export const Almohadilla = ({ largo = 22 }: { largo?: number }) => <rect x="-5" y={-largo / 2} width="10" height={largo} rx="5" fill={TAPIZ} />;
+
+/** Hombreras de la máquina de pantorrilla */
+export const Hombreras = () => (
   <g>
-    <circle r={r} fill={HIERRO} />
-    <circle r={r * 0.62} fill={HIERRO_S} />
-    <circle r={r * 0.22} fill={MARCO} />
+    <rect x="-38" y="-6" width="76" height="12" rx="6" fill={TAPIZ} />
+    <rect x="-3" y="-40" width="6" height="36" fill={ESTRUCTURA_S} />
+  </g>
+);
+
+/** Barra recta vista de frente (Smith o polea), agarre en el centro */
+export const Barra = ({ ancho = 96, discos = true }: { ancho?: number; discos?: boolean }) => (
+  <g>
+    <rect x={-ancho / 2} y="-2.2" width={ancho} height="4.4" rx="2.2" fill={HIERRO} />
+    {discos
+      ? [-1, 1].map((s) => <rect key={s} x={s > 0 ? ancho / 2 - 6 : -ancho / 2} y="-12" width="6" height="24" rx="2.5" fill={PLACA} />)
+      : null}
+  </g>
+);
+
+/** Barra vista de lado (el disco) */
+export const DiscoLado = ({ r = 11 }: { r?: number }) => (
+  <g>
+    <circle r={r} fill={PLACA} />
+    <circle r={r * 0.4} fill={HIERRO} />
   </g>
 );
 
 export const Mancuerna = ({ vertical = false }: { vertical?: boolean }) => (
   <g transform={vertical ? "rotate(90)" : undefined}>
-    <rect x="-9" y="-1.8" width="18" height="3.6" rx="1.8" fill={MARCO_S} />
+    <rect x="-9" y="-1.8" width="18" height="3.6" rx="1.8" fill={ESTRUCTURA_S} />
     <rect x="-13" y="-6" width="6" height="12" rx="2" fill={HIERRO} />
     <rect x="7" y="-6" width="6" height="12" rx="2" fill={HIERRO} />
   </g>
 );
 
-/** Barra corta de polea (jalón, tríceps) */
-export const BarraPolea = ({ ancho = 70 }: { ancho?: number }) => (
-  <g>
-    <rect x={-ancho / 2} y="-2.2" width={ancho} height="4.4" rx="2.2" fill={HIERRO} />
-    <rect x={-ancho / 2 - 3} y="-3.5" width="7" height="7" rx="3" fill={HIERRO_S} />
-    <rect x={ancho / 2 - 4} y="-3.5" width="7" height="7" rx="3" fill={HIERRO_S} />
-  </g>
-);
-
-/** Cuerda de polea (face pull, tríceps) */
 export const Cuerda = () => (
   <g>
-    <path d="M0 0 L-8 9 M0 0 L8 9" stroke={HIERRO} strokeWidth="3.4" strokeLinecap="round" fill="none" />
-    <circle r="3" fill={HIERRO_S} />
+    <path d="M0 0 L-7 9 M0 0 L7 9" stroke={HIERRO} strokeWidth="3.4" strokeLinecap="round" fill="none" />
+    <circle r="3" fill={ESTRUCTURA_S} />
   </g>
 );
 
-/** Agarre de cable o de máquina */
-export const Agarre = () => <rect x="-5" y="-3" width="10" height="6" rx="3" fill={HIERRO} />;
+/** Plataforma de la prensa 45° (gira con el ángulo del riel) */
+export const Plataforma = () => <rect x="-5" y="-17" width="10" height="34" rx="3" fill={HIERRO} />;
 
-/** Almohadilla de máquina (aperturas, cuádriceps, femoral) */
-export const Almohadilla = ({ largo = 18, vertical = true }: { largo?: number; vertical?: boolean }) =>
-  vertical ? <rect x="-4.5" y={-largo / 2} width="9" height={largo} rx="4.5" fill={TAPIZ_S} /> : <rect x={-largo / 2} y="-4.5" width={largo} height="9" rx="4.5" fill={TAPIZ_S} />;
-
-/** Plataforma de la prensa (empujada por los pies) */
-export const PlacaPrensa = () => (
+/** Placas que suben en la torre (se animan con el esfuerzo) */
+export const PlacasArriba = () => (
   <g>
-    <rect x="-4" y="-22" width="8" height="44" rx="3" fill={HIERRO} />
-    <rect x="4" y="-4" width="26" height="8" rx="3" fill={MARCO_S} transform="rotate(-30 4 0)" />
-  </g>
-);
-
-export const RuedaAbdominal = () => (
-  <g>
-    <circle r="9" fill={HIERRO} />
-    <circle r="4" fill={MARCO} />
-    <rect x="-14" y="-2" width="28" height="4" rx="2" fill={MARCO_S} />
+    <rect x="-11" y="-10" width="22" height="5" rx="1.5" fill={PLACA} />
+    <rect x="-11" y="-4" width="22" height="5" rx="1.5" fill={PLACA} />
+    <rect x="-1.5" y="-40" width="3" height="32" fill={ESTRUCTURA_S} />
   </g>
 );
 
@@ -93,24 +91,21 @@ export const Mochila = () => (
   </g>
 );
 
-/** Botella de agua (elevaciones con botellas) */
 export const Botella = () => (
   <g>
-    <rect x="-4.5" y="-6" width="9" height="20" rx="3.5" fill="var(--char-sky, #bcdcff)" />
+    <rect x="-4.5" y="-6" width="9" height="20" rx="3.5" fill="#bcdcff" />
     <rect x="-2.5" y="-10" width="5" height="5" rx="1.5" fill="var(--char-gray-shade)" />
   </g>
 );
 
-/** Vaso con agua; el agua baja con `nivel` (0–1) */
 export const Vaso = () => (
   <g>
     <path d="M-8 -12 L8 -12 L6 12 L-6 12 Z" fill="var(--char-white)" opacity="0.95" />
-    <path d="M-7 -3 L7 -3 L6 12 L-6 12 Z" fill="var(--char-sky, #bcdcff)" />
+    <path d="M-7 -3 L7 -3 L6 12 L-6 12 Z" fill="#bcdcff" />
     <path d="M-8 -12 L8 -12 L6 12 L-6 12 Z" fill="none" stroke="var(--char-gray-light-shade)" strokeWidth="1.4" />
   </g>
 );
 
-/** Libro abierto (las hojas se animan aparte) */
 export const Libro = () => (
   <g>
     <path d="M0 -2 Q-12 -8 -24 -4 L-24 16 Q-12 12 0 18 Z" fill="var(--char-white)" />
@@ -126,60 +121,99 @@ export const Libro = () => (
   </g>
 );
 
-/** Hoja que pasa (gira sobre el lomo del libro) */
 export const Hoja = () => <path d="M0 -2 Q12 -8 22 -4 L22 15 Q12 12 0 17 Z" fill="var(--char-white)" stroke="var(--char-gray-light-shade)" strokeWidth="0.8" />;
 
 /* ───── Fijos (coordenadas de la escena) ───── */
 
-/** Banco plano: tapiz de x0 a x1 a la altura y */
-export const Banco = ({ x0 = 62, x1 = 178, y = 128 }: { x0?: number; x1?: number; y?: number }) => (
+/** Torre de placas: columna con la pila de pesas abajo y la polea arriba */
+export const Torre = ({ x = 206, alto = 20 }: { x?: number; alto?: number }) => (
   <g>
-    <rect x={x0 + 10} y={y + 6} width="6" height={168 - y - 6} fill={MARCO_S} />
-    <rect x={x1 - 16} y={y + 6} width="6" height={168 - y - 6} fill={MARCO_S} />
-    <rect x={x0} y={y} width={x1 - x0} height="9" rx="4.5" fill={TAPIZ_S} />
+    <rect x={x - 14} y={alto} width="4" height={168 - alto} fill={ESTRUCTURA} />
+    <rect x={x + 10} y={alto} width="4" height={168 - alto} fill={ESTRUCTURA} />
+    <rect x={x - 16} y={alto - 4} width="32" height="7" rx="3" fill={ESTRUCTURA_S} />
+    <rect x={x - 16} y="163" width="32" height="6" rx="2" fill={ESTRUCTURA_S} />
+    {Array.from({ length: 6 }, (_, i) => (
+      <rect key={i} x={x - 11} y={160 - i * 6} width="22" height="5" rx="1.5" fill={PLACA} />
+    ))}
   </g>
 );
 
-/** Banco inclinado: respaldo con ángulo y asiento */
-export const BancoInclinado = () => (
+/** Asiento con su poste */
+export const Asiento = ({ x = 110, y = 136, ancho = 48 }: { x?: number; y?: number; ancho?: number }) => (
   <g>
-    <rect x="128" y="138" width="6" height="30" fill={MARCO_S} />
-    <rect x="78" y="150" width="6" height="18" fill={MARCO_S} />
-    <rect x="112" y="130" width="46" height="9" rx="4.5" fill={TAPIZ_S} />
-    <rect x="62" y="96" width="66" height="9" rx="4.5" fill={TAPIZ_S} transform="rotate(35 128 134)" />
+    <rect x={x - 3} y={y + 6} width="6" height={168 - y - 6} fill={ESTRUCTURA} />
+    <rect x={x - 18} y="164" width="36" height="5" rx="2.5" fill={ESTRUCTURA_S} />
+    <rect x={x - ancho / 2} y={y} width={ancho} height="9" rx="4.5" fill={TAPIZ} />
   </g>
 );
 
-/** Torre de polea: poste a la altura de x con la polea arriba (y = 14) o abajo */
-export const TorrePolea = ({ x = 120, arriba = true }: { x?: number; arriba?: boolean }) => (
+/** Respaldo: barra de tapiz (vertical si no se gira) */
+export const Respaldo = ({ x = 70, y0 = 70, y1 = 136, giro = 0, cx, cy }: { x?: number; y0?: number; y1?: number; giro?: number; cx?: number; cy?: number }) => (
+  <rect x={x - 5} y={y0} width="10" height={y1 - y0} rx="5" fill={TAPIZ} transform={giro ? `rotate(${giro} ${cx ?? x} ${cy ?? y1})` : undefined} />
+);
+
+/** Respaldo ancho visto de frente (peck deck, press de hombro, jalón) */
+export const RespaldoFrente = ({ x = 120, y0 = 64, y1 = 136 }: { x?: number; y0?: number; y1?: number }) => <rect x={x - 30} y={y0} width="60" height={y1 - y0} rx="14" fill={TAPIZ} />;
+
+/** Banco plano (tapiz negro) */
+export const Banco = ({ x0 = 60, x1 = 180, y = 128 }: { x0?: number; x1?: number; y?: number }) => (
   <g>
-    <rect x={x - 3} y="10" width="6" height="158" rx="2" fill={MARCO} />
-    <rect x={x - 14} y="164" width="28" height="5" rx="2.5" fill={MARCO_S} />
-    <circle cx={x} cy={arriba ? 14 : 150} r="5" fill={HIERRO} />
+    <rect x={x0 + 12} y={y + 6} width="6" height={168 - y - 6} fill={ESTRUCTURA} />
+    <rect x={x1 - 18} y={y + 6} width="6" height={168 - y - 6} fill={ESTRUCTURA} />
+    <rect x={x0} y={y} width={x1 - x0} height="9" rx="4.5" fill={TAPIZ} />
   </g>
 );
 
-/** Asiento bajo (máquinas, remo en polea) */
-export const Asiento = ({ x = 120, y = 150, ancho = 46 }: { x?: number; y?: number; ancho?: number }) => (
+/** Marco de máquina (dos postes y travesaño) */
+export const Marco = ({ x0 = 36, x1 = 204, y = 24 }: { x0?: number; x1?: number; y?: number }) => (
+  <g fill={ESTRUCTURA}>
+    <rect x={x0} y={y} width="5" height={168 - y} rx="2" />
+    <rect x={x1 - 5} y={y} width="5" height={168 - y} rx="2" />
+    <rect x={x0} y={y} width={x1 - x0} height="5" rx="2.5" />
+  </g>
+);
+
+/** Rieles de la máquina Smith */
+export const Smith = ({ x0 = 52, x1 = 188 }: { x0?: number; x1?: number }) => (
+  <g fill={ESTRUCTURA}>
+    <rect x={x0} y="14" width="5" height="154" rx="2" />
+    <rect x={x1 - 5} y="14" width="5" height="154" rx="2" />
+    <rect x={x0 - 4} y="10" width={x1 - x0 + 8} height="6" rx="3" fill={ESTRUCTURA_S} />
+  </g>
+);
+
+/** Poste de polea con la roldana arriba (y = 14) o abajo */
+export const Polea = ({ x = 120, arriba = true }: { x?: number; arriba?: boolean }) => (
   <g>
-    <rect x={x - 3} y={y + 6} width="6" height={168 - y - 6} fill={MARCO_S} />
-    <rect x={x - ancho / 2} y={y} width={ancho} height="8" rx="4" fill={TAPIZ_S} />
+    <rect x={x - 2.5} y="8" width="5" height="160" rx="2" fill={ESTRUCTURA} />
+    <circle cx={x} cy={arriba ? 12 : 160} r="5" fill={HIERRO} />
   </g>
 );
 
-/** Respaldo vertical (máquina de aperturas, extensión de cuádriceps) */
-export const Respaldo = ({ x = 120, y0 = 70, y1 = 150 }: { x?: number; y0?: number; y1?: number }) => <rect x={x - 32} y={y0} width="64" height={y1 - y0} rx="16" fill={TAPIZ} />;
-
-/** Marco de máquina detrás de Brote */
-export const Marco = ({ x0 = 40, x1 = 200, y = 30 }: { x0?: number; x1?: number; y?: number }) => (
-  <g fill={MARCO}>
-    <rect x={x0} y={y} width="6" height={168 - y} rx="2" />
-    <rect x={x1 - 6} y={y} width="6" height={168 - y} rx="2" />
-    <rect x={x0} y={y} width={x1 - x0} height="6" rx="3" />
+/** Riel inclinado de la prensa 45° (de abajo a la derecha hacia arriba a la izquierda) */
+export const RielPrensa = () => (
+  <g>
+    <rect x="20" y="58" width="150" height="6" rx="3" fill={ESTRUCTURA} transform="rotate(38 95 61)" />
+    <rect x="150" y="150" width="60" height="6" rx="3" fill={ESTRUCTURA_S} />
   </g>
 );
 
-/** Silla vista de lado (respaldo a la derecha) */
+/** Banco romano (hiperextensiones): apoyo de cadera y de tobillos a 45° */
+export const BancoRomano = () => (
+  <g>
+    <rect x="120" y="60" width="6" height="108" rx="2" fill={ESTRUCTURA} transform="rotate(42 123 168)" />
+    <rect x="118" y="104" width="22" height="12" rx="6" fill={TAPIZ} transform="rotate(42 129 110)" />
+    <rect x="168" y="142" width="16" height="9" rx="4.5" fill={TAPIZ} />
+    <rect x="150" y="164" width="60" height="5" rx="2.5" fill={ESTRUCTURA_S} />
+  </g>
+);
+
+/** Plataforma para la pantorrilla */
+export const Bloque = ({ x = 120 }: { x?: number }) => <rect x={x - 32} y="160" width="64" height="9" rx="3" fill={TAPIZ} />;
+
+export const Colchoneta = ({ x0 = 26, x1 = 214 }: { x0?: number; x1?: number }) => <rect x={x0} y="165" width={x1 - x0} height="5" rx="2.5" fill="var(--char-lime-soft)" />;
+
+/** Silla vista de lado */
 export const Silla = ({ x = 150, y = 128, respaldo = "der" }: { x?: number; y?: number; respaldo?: "der" | "izq" }) => {
   const rx = respaldo === "der" ? x + 22 : x - 26;
   return (
@@ -192,7 +226,6 @@ export const Silla = ({ x = 150, y = 128, respaldo = "der" }: { x?: number; y?: 
   );
 };
 
-/** Mesa (remo invertido): tablero a la altura y */
 export const Mesa = ({ x0 = 50, x1 = 190, y = 92 }: { x0?: number; x1?: number; y?: number }) => (
   <g>
     <rect x={x0 + 8} y={y + 6} width="6" height={168 - y - 6} fill="var(--char-sand-shade)" />
@@ -201,17 +234,4 @@ export const Mesa = ({ x0 = 50, x1 = 190, y = 92 }: { x0?: number; x1?: number; 
   </g>
 );
 
-/** Barra fija para colgarse */
-export const BarraFija = ({ y = 30 }: { y?: number }) => (
-  <g>
-    <rect x="44" y={y - 2.5} width="152" height="5" rx="2.5" fill={HIERRO} />
-    <rect x="40" y={y - 6} width="6" height={168 - y + 6} rx="2" fill={MARCO} />
-    <rect x="194" y={y - 6} width="6" height={168 - y + 6} rx="2" fill={MARCO} />
-  </g>
-);
-
-/** Escalón (elevación de talones) */
-export const Escalon = ({ x = 120 }: { x?: number }) => <rect x={x - 40} y="160" width="80" height="9" rx="3" fill={TAPIZ_S} />;
-
-/** Colchoneta */
-export const Colchoneta = ({ x0 = 34, x1 = 206 }: { x0?: number; x1?: number }) => <rect x={x0} y="164" width={x1 - x0} height="6" rx="3" fill="var(--char-lime-soft)" />;
+export const Escalon = ({ x = 120 }: { x?: number }) => <rect x={x - 34} y="160" width="68" height="9" rx="3" fill="var(--char-sand)" />;
