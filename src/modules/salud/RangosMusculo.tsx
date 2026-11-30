@@ -6,7 +6,7 @@
  * músculos olvidados y la celebración cuando sube un rango (una sola vez cada subida).
  * Sube anotando el peso de cada ejercicio en la rutina de abajo.
  */
-import { useEffect } from "react";
+import { useEffect, useId } from "react";
 import { TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -19,12 +19,41 @@ import { GRUPOS, gruposOlvidados, puntajeGeneral, puntajes, rangoDe, subidaSeman
 import type { Grupo } from "@/lib/salud/entrenamiento";
 import { cn } from "@/utils/cn";
 
+/** Trofeo de la liga: copa con asas, pie y base, con brillo; la división (III, II, I) va grabada en la copa */
+function Trofeo({ rango, size }: { rango: Rango; size: number }) {
+  const id = useId().replace(/:/g, "");
+  const { color, sombra } = rango.liga;
+  const grabado = rango.division ? ["", "I", "II", "III"][rango.division] : "★";
+  return (
+    <svg viewBox="0 0 48 52" width={size} height={(size * 52) / 48} aria-hidden className="shrink-0">
+      <defs>
+        <linearGradient id={`t${id}`} x1="0" x2="1" y1="0" y2="0">
+          <stop offset="0" stopColor={color} />
+          <stop offset="0.55" stopColor={color} />
+          <stop offset="1" stopColor={sombra} />
+        </linearGradient>
+      </defs>
+      {/* Asas */}
+      <path d="M11 9 H5 Q3 9 3 12 Q3 22 13 24" fill="none" stroke={sombra} strokeWidth="3.5" strokeLinecap="round" />
+      <path d="M37 9 H43 Q45 9 45 12 Q45 22 35 24" fill="none" stroke={sombra} strokeWidth="3.5" strokeLinecap="round" />
+      {/* Copa */}
+      <path d="M9 5 H39 V14 Q39 30 24 32 Q9 30 9 14 Z" fill={`url(#t${id})`} stroke={sombra} strokeWidth="1.5" strokeLinejoin="round" />
+      <path d="M14 9 V15 Q14 22 18 26" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
+      {/* Pie y base */}
+      <rect x="21" y="31" width="6" height="7" fill={sombra} />
+      <rect x="14" y="38" width="20" height="5" rx="1.5" fill={`url(#t${id})`} stroke={sombra} strokeWidth="1.5" />
+      <rect x="10" y="43" width="28" height="7" rx="2" fill="var(--char-charcoal)" />
+      <text x="24" y="21" textAnchor="middle" fontSize={rango.division === 3 ? 9 : 10} fontWeight="800" fill="#0a0a0a" opacity="0.75" fontFamily="Inter, sans-serif">
+        {grabado}
+      </text>
+    </svg>
+  );
+}
+
 function Insignia({ rango, grande = false }: { rango: Rango; grande?: boolean }) {
   return (
-    <span
-      className={cn("inline-flex items-center rounded-full font-bold", grande ? "px-3.5 py-1.5 text-[15px]" : "px-2.5 py-0.5 text-[12.5px]")}
-      style={{ background: rango.liga.color, color: rango.liga.tinta }}
-    >
+    <span className={cn("inline-flex items-center font-bold", grande ? "gap-2 text-[17px]" : "gap-1.5 text-[13.5px]")}>
+      <Trofeo rango={rango} size={grande ? 52 : 34} />
       {rango.nombre}
     </span>
   );
@@ -33,26 +62,27 @@ function Insignia({ rango, grande = false }: { rango: Rango; grande?: boolean })
 /** Mapa del cuerpo: Brote de frente, cada músculo con el color de su rango */
 function MapaMuscular({ rangos }: { rangos: Record<Grupo, Rango> }) {
   const c = (g: Grupo) => rangos[g].liga.color;
+  const s = (g: Grupo) => rangos[g].liga.sombra;
   return (
     <svg viewBox="0 0 200 224" className="h-full w-full" role="img" aria-label={`Mapa del cuerpo: ${GRUPOS.map((g) => `${g.nombre} ${rangos[g.id].nombre}`).join(", ")}`}>
       {/* Espalda = el caparazón */}
-      <ellipse cx="142" cy="118" rx="48" ry="56" fill={c("espalda")} />
+      <ellipse cx="142" cy="118" rx="48" ry="56" fill={c("espalda")} stroke={s("espalda")} strokeWidth="2" />
       <ellipse cx="164" cy="138" rx="30" ry="40" fill="#0a0a0a" opacity="0.08" />
       {/* Piernas */}
-      <rect x="70" y="172" width="22" height="40" rx="11" fill={c("pierna")} />
-      <rect x="108" y="172" width="22" height="40" rx="11" fill={c("pierna")} />
+      <rect x="70" y="172" width="22" height="40" rx="11" fill={c("pierna")} stroke={s("pierna")} strokeWidth="2" />
+      <rect x="108" y="172" width="22" height="40" rx="11" fill={c("pierna")} stroke={s("pierna")} strokeWidth="2" />
       <ellipse cx="81" cy="214" rx="15" ry="6" fill="var(--char-sand)" />
       <ellipse cx="119" cy="214" rx="15" ry="6" fill="var(--char-sand)" />
       {/* Cuerpo */}
       <rect x="46" y="34" width="108" height="148" rx="52" fill="var(--color-elev)" />
       {/* Pecho y abdomen */}
-      <rect x="60" y="100" width="80" height="26" rx="13" fill={c("pecho")} />
-      <ellipse cx="100" cy="152" rx="30" ry="22" fill={c("core")} />
+      <rect x="60" y="100" width="80" height="26" rx="13" fill={c("pecho")} stroke={s("pecho")} strokeWidth="2" />
+      <ellipse cx="100" cy="152" rx="30" ry="22" fill={c("core")} stroke={s("core")} strokeWidth="2" />
       {/* Hombros y brazos */}
-      <circle cx="50" cy="106" r="15" fill={c("hombro")} />
-      <circle cx="150" cy="106" r="15" fill={c("hombro")} />
-      <rect x="28" y="118" width="20" height="46" rx="10" fill={c("brazos")} />
-      <rect x="152" y="118" width="20" height="46" rx="10" fill={c("brazos")} />
+      <circle cx="50" cy="106" r="15" fill={c("hombro")} stroke={s("hombro")} strokeWidth="2" />
+      <circle cx="150" cy="106" r="15" fill={c("hombro")} stroke={s("hombro")} strokeWidth="2" />
+      <rect x="28" y="118" width="20" height="46" rx="10" fill={c("brazos")} stroke={s("brazos")} strokeWidth="2" />
+      <rect x="152" y="118" width="20" height="46" rx="10" fill={c("brazos")} stroke={s("brazos")} strokeWidth="2" />
       {/* Cara */}
       <circle cx="84" cy="70" r="8" fill="var(--char-white)" />
       <circle cx="116" cy="70" r="8" fill="var(--char-white)" />
@@ -135,7 +165,7 @@ export function RangosMusculo() {
                   <Insignia rango={r} />
                 </div>
                 <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-elev" role="progressbar" aria-label={`${g.nombre}: avance hacia el siguiente rango`} aria-valuenow={Math.round(r.avance * 100)} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.round(r.avance * 100)}%`, background: r.liga.color }} />
+                  <div className="h-full rounded-full" style={{ width: `${Math.round(r.avance * 100)}%`, background: r.liga.sombra }} />
                 </div>
                 <p className="num mt-1 flex flex-wrap gap-x-2 text-[11.5px] text-muted">
                   <span>{r.faltan === null ? "Rango máximo" : r.faltan === 1 ? "Falta 1 pt" : `Faltan ${r.faltan} pts`}</span>

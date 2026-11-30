@@ -75,14 +75,15 @@ export function marca(ejercicio: string, c: Carga, pesoCorporal = PESO_POR_DEFEC
 /* ═════ Rangos ═════ */
 
 export type Liga = "hierro" | "bronce" | "plata" | "oro" | "platino" | "diamante" | "leyenda";
-export const LIGAS: { id: Liga; nombre: string; desde: number; color: string; tinta: string }[] = [
-  { id: "hierro", nombre: "Hierro", desde: 0, color: "#9aa0a6", tinta: "#0a0a0a" },
-  { id: "bronce", nombre: "Bronce", desde: 400, color: "#c98a4b", tinta: "#0a0a0a" },
-  { id: "plata", nombre: "Plata", desde: 900, color: "#c3ccd4", tinta: "#0a0a0a" },
-  { id: "oro", nombre: "Oro", desde: 1600, color: "#ffd84d", tinta: "#0a0a0a" },
-  { id: "platino", nombre: "Platino", desde: 2500, color: "#7fd6cf", tinta: "#0a0a0a" },
-  { id: "diamante", nombre: "Diamante", desde: 3600, color: "#8fb6ff", tinta: "#0a0a0a" },
-  { id: "leyenda", nombre: "Leyenda", desde: 5000, color: "#5ce65c", tinta: "#0a0a0a" },
+/** Colores dentro de la paleta de Poku Poku: color (luz del trofeo) y sombra (lado oscuro / barras) */
+export const LIGAS: { id: Liga; nombre: string; desde: number; color: string; sombra: string; tinta: string }[] = [
+  { id: "hierro", nombre: "Hierro", desde: 0, color: "#8a8a8a", sombra: "#2a2a2a", tinta: "#0a0a0a" },
+  { id: "bronce", nombre: "Bronce", desde: 400, color: "#ffbe3d", sombra: "#f0960f", tinta: "#0a0a0a" },
+  { id: "plata", nombre: "Plata", desde: 900, color: "#e6e6e6", sombra: "#a8a8a8", tinta: "#0a0a0a" },
+  { id: "oro", nombre: "Oro", desde: 1600, color: "#ffd84d", sombra: "#e8b820", tinta: "#0a0a0a" },
+  { id: "platino", nombre: "Platino", desde: 2500, color: "#fbf8ec", sombra: "#cfc2a6", tinta: "#0a0a0a" },
+  { id: "diamante", nombre: "Diamante", desde: 3600, color: "#cff5cf", sombra: "#5ce65c", tinta: "#0a0a0a" },
+  { id: "leyenda", nombre: "Leyenda", desde: 5000, color: "#5ce65c", sombra: "#3fc43f", tinta: "#0a0a0a" },
 ];
 const DIVISIONES = ["III", "II", "I"];
 
