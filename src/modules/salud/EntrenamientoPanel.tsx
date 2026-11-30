@@ -26,6 +26,8 @@ import { WEEKDAYS_MED, addDays, startOfWeek, weekdayMon } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { OBJETIVOS } from "./PerfilFisicoCard";
 import { SemanaEntreno } from "./SemanaEntreno";
+import { BroteEnAccion } from "@/components/asistentes/accion/BroteEnAccion";
+import { ESCENAS_EJERCICIO } from "@/components/asistentes/accion/escenas";
 
 const LUGARES: { value: Lugar; label: string }[] = [
   { value: "gym", label: "Gimnasio" },
@@ -258,10 +260,12 @@ export function EntrenamientoPanel() {
               {desplegado ? (
                 <div className="border-t border-line px-4 pb-4 pt-3">
                   {d.ejercicios.length ? (
-                    <ul className="grid gap-1.5">
+                    <ul className="grid grid-cols-1 gap-1.5">
                       {d.ejercicios.map((e, k) => (
-                        <li key={k} className="flex items-center justify-between gap-3 rounded-[14px] bg-bg-2 px-3 py-2.5">
-                          <span className="min-w-0 truncate text-[14px]">{e.nombre}</span>
+                        <li key={k} className="flex items-center gap-3 rounded-[14px] bg-bg-2 px-2.5 py-1.5">
+                          {/* Brote haciendo el ejercicio (animado; quieto con «reducir movimiento») */}
+                          <BroteEnAccion escena={ESCENAS_EJERCICIO[e.nombre]} size={76} className="-my-1 rounded-[10px] bg-bg" />
+                          <span className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug">{e.nombre}</span>
                           <span className="num shrink-0 text-[13px] font-medium">
                             {e.series} × {e.reps}
                           </span>
