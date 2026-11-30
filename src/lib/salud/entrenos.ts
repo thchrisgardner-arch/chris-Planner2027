@@ -48,12 +48,22 @@ export interface MarcaEntreno {
 /** Marcas de un hábito: fecha (YYYY-MM-DD) → «No fui» o «Pausa» */
 export type MarcasHabito = Record<string, MarcaEntreno>;
 
+/** Lo que se levantó en un ejercicio un día: peso (kg) y repeticiones (en la plancha, segundos) */
+export interface Carga {
+  kg: number;
+  reps: number;
+}
+
 export interface DatosEntrenos {
-  version: 2;
+  version: 3;
   /** Fecha → detalle */
   detalles: Record<string, DetalleEntreno>;
   /** Id del hábito → fecha → marca */
   marcas: Record<string, MarcasHabito>;
+  /** Fecha → ejercicio → carga (la mejor serie del día). Versión 3. */
+  cargas: Record<string, Record<string, Carga>>;
+  /** Último rango ya celebrado por grupo («pierna» → «oro-2»): cada subida se celebra una sola vez */
+  rangosVistos: Record<string, string>;
 }
 
 /** Como mucho 7 días de pausa por mes calendario */
@@ -62,10 +72,14 @@ export const LIMITE_PAUSAS_MES = 7;
 const ESTADOS_GUARDADOS = new Set(["no_fui", "pausa"]);
 const MOTIVOS_VALIDOS = new Set(MOTIVOS.map((m) => m.value));
 
-/** Lee lo guardado (de cualquier versión) y lo deja en la versión 2. Ignora lo que no entiende. */
+/**
+ * Lee lo guardado (de cualquier versión) y lo deja en la versión 3. Ignora lo que no entiende.
+ * v1 → v2: agrega `marcas`; v2 → v3: agrega `cargas` y `rangosVistos` (vacíos: nada se inventa).
+ */
 export function migrarEntrenos(c: Record<string, unknown>): DatosEntrenos {
   const marcas: DatosEntrenos["marcas"] = {};
-  const crudas = c.version === 2 && c.marcas && typeof c.marcas === "object" ? (c.marcas as Record<string, unknown>) : {};
+  const v = typeof c.version === "number" ? c.version : 1;
+  const crudas = v >= 2 && c.marcas && typeof c.marcas === "object" ? (c.marcas as Record<string, unknown>) : {};
   for (const [habitId, porFecha] of Object.entries(crudas)) {
     if (!porFecha || typeof porFecha !== "object") continue;
     const limpias: MarcasHabito = {};
@@ -76,10 +90,54 @@ export function migrarEntrenos(c: Record<string, unknown>): DatosEntrenos {
     }
     if (Object.keys(limpias).length) marcas[habitId] = limpias;
   }
-  return { version: 2, detalles: (c.detalles as DatosEntrenos["detalles"]) ?? {}, marcas };
+  const cargas: DatosEntrenos["cargas"] = {};
+  const crudasC = v >= 3 && c.cargas && typeof c.cargas === "object" ? (c.cargas as Record<string, unknown>) : {};
+  for (const [fecha, porEj] of Object.entries(crudasC)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha) || !porEj || typeof porEj !== "object") continue;
+    const limpias: Record<string, Carga> = {};
+    for (const [ej, x] of Object.entries(porEj as Record<string, unknown>)) {
+      const k = x as Partial<Carga> | null;
+      if (!k || !Number.isFinite(k.kg) || !Number.isFinite(k.reps) || k.kg! < 0 || k.reps! <= 0) continue;
+      limpias[ej] = { kg: k.kg!, reps: k.reps! };
+    }
+    if (Object.keys(limpias).length) cargas[fecha] = limpias;
+  }
+  const rangosVistos = v >= 3 && c.rangosVistos && typeof c.rangosVistos === "object" ? { ...(c.rangosVistos as Record<string, string>) } : {};
+  return { version: 3, detalles: (c.detalles as DatosEntrenos["detalles"]) ?? {}, marcas, cargas, rangosVistos };
 }
 
-export const almacenEntrenos = crearAlmacen<DatosEntrenos>("lifeos:entrenos", () => ({ version: 2, detalles: {}, marcas: {} }), migrarEntrenos);
+export const almacenEntrenos = crearAlmacen<DatosEntrenos>(
+  "lifeos:entrenos",
+  () => ({ version: 3, detalles: {}, marcas: {}, cargas: {}, rangosVistos: {} }),
+  migrarEntrenos,
+);
+
+/** Guarda (o borra, con null) lo que se levantó en un ejercicio ese día */
+export function guardarCarga(fecha: string, ejercicio: string, carga: Carga | null) {
+  almacenEntrenos.cambiar((x) => {
+    const delDia = { ...(x.cargas[fecha] ?? {}) };
+    if (carga) delDia[ejercicio] = carga;
+    else delete delDia[ejercicio];
+    const cargas = { ...x.cargas };
+    if (Object.keys(delDia).length) cargas[fecha] = delDia;
+    else delete cargas[fecha];
+    return { ...x, cargas };
+  });
+}
+
+/** La última carga anotada de un ejercicio (para empezar con el mismo peso) */
+export function ultimaCarga(ejercicio: string, hasta?: string, datos: DatosEntrenos = almacenEntrenos.leer()): { fecha: string; carga: Carga } | null {
+  const fechas = Object.keys(datos.cargas)
+    .filter((f) => (!hasta || f <= hasta) && datos.cargas[f][ejercicio])
+    .sort();
+  const f = fechas[fechas.length - 1];
+  return f ? { fecha: f, carga: datos.cargas[f][ejercicio] } : null;
+}
+
+/** Marca como celebrados los rangos actuales */
+export function verRangos(vistos: Record<string, string>) {
+  almacenEntrenos.cambiar((x) => ({ ...x, rangosVistos: { ...x.rangosVistos, ...vistos } }));
+}
 
 const SIN_MARCAS: MarcasHabito = Object.freeze({}) as MarcasHabito;
 

@@ -26,6 +26,14 @@ import { WEEKDAYS_MED, addDays, startOfWeek, weekdayMon } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { OBJETIVOS } from "./PerfilFisicoCard";
 import { SemanaEntreno } from "./SemanaEntreno";
+import { AnotarCarga } from "./AnotarCarga";
+import { RangosMusculo } from "./RangosMusculo";
+import { esPorTiempo } from "@/lib/salud/fuerza";
+import type { Carga } from "@/lib/salud/entrenos";
+
+/** «40 kg × 12» · «45 s» · «× 15» (con el propio cuerpo, sin peso extra) */
+const textoCarga = (ejercicio: string, c: Carga) =>
+  esPorTiempo(ejercicio) ? `${c.reps} s` : c.kg ? `${String(c.kg).replace(".", ",")} kg × ${c.reps}` : `× ${c.reps}`;
 import { BroteEnAccion } from "@/components/asistentes/accion/BroteEnAccion";
 import { ESCENAS_EJERCICIO } from "@/components/asistentes/accion/escenas";
 
@@ -65,6 +73,7 @@ export function EntrenamientoPanel() {
   const [ocupado, setOcupado] = useState(false);
   // «Arma tu rutina» (lugar, nivel y objetivo) queda plegado cuando ya hay rutina
   const [editarRutina, setEditarRutina] = useState(false);
+  const [anotar, setAnotar] = useState<{ ejercicio: string; fecha: string } | null>(null);
 
   const preferencias = (
     <div className="grid gap-4 md:grid-cols-3">
@@ -149,6 +158,7 @@ export function EntrenamientoPanel() {
   return (
     <div className="grid grid-cols-1 gap-3">
       <SemanaEntreno habito={habito} />
+      <RangosMusculo />
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -261,16 +271,46 @@ export function EntrenamientoPanel() {
                 <div className="border-t border-line px-4 pb-4 pt-3">
                   {d.ejercicios.length ? (
                     <ul className="grid grid-cols-1 gap-1.5">
-                      {d.ejercicios.map((e, k) => (
-                        <li key={k} className="flex items-center gap-3 rounded-[14px] bg-bg-2 px-2.5 py-1.5">
-                          {/* Brote haciendo el ejercicio (animado; quieto con «reducir movimiento») */}
-                          <BroteEnAccion escena={ESCENAS_EJERCICIO[e.nombre]} size={76} className="-my-1 rounded-[10px] bg-bg" />
-                          <span className="line-clamp-2 min-w-0 flex-1 text-[14px] leading-snug">{e.nombre}</span>
-                          <span className="num shrink-0 text-[13px] font-medium">
-                            {e.series} × {e.reps}
-                          </span>
-                        </li>
-                      ))}
+                      {d.ejercicios.map((e, k) => {
+                        const fecha = fechaDe(d.dia);
+                        const carga = fecha ? datosEntreno.cargas[fecha]?.[e.nombre] : undefined;
+                        // Hoy y los días que ya pasaron: tocar el ejercicio para anotar el peso (suma a tus rangos)
+                        const anotable = !!info && !info.futuro && !!fecha;
+                        const contenido = (
+                          <>
+                            {/* Brote haciendo el ejercicio (animado; quieto con «reducir movimiento») */}
+                            <BroteEnAccion escena={ESCENAS_EJERCICIO[e.nombre]} size={76} className="-my-1 rounded-[10px] bg-bg" />
+                            <span className="min-w-0 flex-1">
+                              <span className="line-clamp-2 text-[14px] leading-snug">{e.nombre}</span>
+                              {anotable ? (
+                                <span className={cn("mt-0.5 flex items-center gap-1 text-[12.5px]", carga ? "font-medium text-fg" : "text-muted")}>
+                                  {carga ? <Dumbbell size={13} /> : <Plus size={13} />}
+                                  {carga ? textoCarga(e.nombre, carga) : "Anotar peso"}
+                                </span>
+                              ) : null}
+                            </span>
+                            <span className="num shrink-0 text-[13px] font-medium">
+                              {e.series} × {e.reps}
+                            </span>
+                          </>
+                        );
+                        return (
+                          <li key={k}>
+                            {anotable ? (
+                              <button
+                                type="button"
+                                onClick={() => setAnotar({ ejercicio: e.nombre, fecha })}
+                                aria-label={`${e.nombre}: ${carga ? `anotado ${textoCarga(e.nombre, carga)}` : "anotar peso"}`}
+                                className="focus-ring flex w-full cursor-pointer items-center gap-3 rounded-[14px] bg-bg-2 px-2.5 py-1.5 text-left transition-colors hover:bg-elev"
+                              >
+                                {contenido}
+                              </button>
+                            ) : (
+                              <div className="flex items-center gap-3 rounded-[14px] bg-bg-2 px-2.5 py-1.5">{contenido}</div>
+                            )}
+                          </li>
+                        );
+                      })}
                     </ul>
                   ) : null}
                   {d.extra ? <p className={cn("text-[13px] text-muted", d.ejercicios.length && "mt-3")}>{d.extra}</p> : null}
@@ -294,6 +334,7 @@ export function EntrenamientoPanel() {
       <p className="text-center text-[12.5px] text-dim">
         Rutina orientativa. Calienta 5–10 minutos antes y, si tienes una lesión o condición médica, consulta a un profesional.
       </p>
+      {anotar ? <AnotarCarga ejercicio={anotar.ejercicio} fecha={anotar.fecha} onClose={() => setAnotar(null)} /> : null}
     </div>
   );
 }

@@ -213,7 +213,7 @@ describe("XP solo hasta 7 días atrás", () => {
 describe("migración de datos", () => {
   it("la versión 1 (solo detalles) pasa a la 2 sin inventar «No fui»", () => {
     const v1 = { version: 1, detalles: { "2026-11-20": { tipo: "pierna", minutos: 45 } } };
-    expect(migrarEntrenos(v1)).toEqual({ version: 2, detalles: v1.detalles, marcas: {} });
+    expect(migrarEntrenos(v1)).toEqual({ version: 3, detalles: v1.detalles, marcas: {}, cargas: {}, rangosVistos: {} });
   });
   it("limpia marcas inválidas y conserva las buenas", () => {
     const v2 = {
@@ -224,6 +224,6 @@ describe("migración de datos", () => {
     expect(migrarEntrenos(v2).marcas).toEqual({ h: { "2026-11-21": { estado: "no_fui", motivo: "trabajo" }, "2026-11-23": { estado: "pausa" } } });
   });
   it("sin nada guardado, empieza vacío", () => {
-    expect(almacenEntrenos.leer()).toEqual({ version: 2, detalles: {}, marcas: {} });
+    expect(almacenEntrenos.leer()).toEqual({ version: 3, detalles: {}, marcas: {}, cargas: {}, rangosVistos: {} });
   });
 });

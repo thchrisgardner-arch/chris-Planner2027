@@ -9,7 +9,7 @@ import type { Lugar, Nivel, Objetivo } from "./perfil";
 const PALABRAS = /entren|gym|gimnas|ejercicio|pesas|crossfit|workout|deporte|fitness|cardio|correr|running/i;
 export const habitoDeEntreno = (habits: Habit[]) => habits.find((h) => PALABRAS.test(h.name)) ?? null;
 
-type Grupo = "pecho" | "espalda" | "hombro" | "brazos" | "pierna" | "core";
+export type Grupo = "pecho" | "espalda" | "hombro" | "brazos" | "pierna" | "core";
 
 const EJERCICIOS: Record<Lugar, Record<Grupo, string[]>> = {
   // Máquinas y equipos de un gimnasio tipo Smart Fit (peso integrado, Smith, poleas y mancuernas).
@@ -31,6 +31,15 @@ const EJERCICIOS: Record<Lugar, Record<Grupo, string[]>> = {
     core: ["Plancha", "Crunch bicicleta", "Dead bug"],
   },
 };
+
+/** Ejercicio (gimnasio o casa) → grupo muscular, para los rangos por músculo */
+export const GRUPO_DE: Record<string, Grupo> = Object.fromEntries(
+  (Object.values(EJERCICIOS) as Record<Grupo, string[]>[]).flatMap((porGrupo) =>
+    (Object.entries(porGrupo) as [Grupo, string[]][]).flatMap(([g, lista]) => lista.map((n) => [n, g] as const)),
+  ),
+);
+/** Ejercicios de un lugar (gimnasio o casa), por grupo */
+export const ejerciciosDe = (lugar: Lugar) => EJERCICIOS[lugar];
 
 type Sesion = "full-a" | "full-b" | "full-c" | "empuje" | "tiron" | "pierna-a" | "pierna-b" | "torso-a" | "torso-b" | "movilidad";
 

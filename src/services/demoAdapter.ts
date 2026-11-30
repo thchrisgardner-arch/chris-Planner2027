@@ -6,7 +6,9 @@
 import { CASCADES, type BaseRow, type Database, type NewRow, type Profile, type Row, type TableName } from "@/types/db";
 import { TIMEZONE, addDays, addMonths, monthKey, startOfWeek, todayISO } from "@/utils/dates";
 import type { DataAdapter } from "./types";
-import { almacenEntrenos, type MarcasHabito, type MotivoEntreno } from "@/lib/salud/entrenos";
+import { almacenEntrenos, type Carga, type MarcasHabito, type MotivoEntreno } from "@/lib/salud/entrenos";
+import { GRUPOS, puntajeGeneral, puntajes, rangoDe, type Cargas } from "@/lib/salud/fuerza";
+import { GRUPO_DE } from "@/lib/salud/entrenamiento";
 
 const USER = "demo-user";
 let seq = 0;
@@ -49,7 +51,56 @@ function sembrarEntrenosDemo(habitId: string, dias: number[], logs: Database["ha
   if (!hechos.has(viernesPasado)) marcas[viernesPasado] = { estado: "pausa", motivo: "enfermo" };
   // Un viaje planeado: el próximo lunes en pausa
   marcas[addDays(lunes, 7)] = { estado: "pausa", motivo: "viaje" };
-  almacenEntrenos.guardar({ version: 2, detalles: {}, marcas: { [habitId]: marcas } });
+  const cargas = sembrarCargasDemo([...hechos], today, r);
+  almacenEntrenos.guardar({ version: 3, detalles: {}, marcas: { [habitId]: marcas }, cargas, rangosVistos: rangosVistosDemo(cargas, addDays(today, -10)) });
+}
+
+/** Ejercicios del demo (gimnasio): carga inicial, subida por semana y repeticiones */
+const PROGRESION_DEMO: [string, number, number, number][] = [
+  ["Press de pecho en máquina", 35, 2.5, 10],
+  ["Press inclinado en máquina Smith", 30, 2.5, 10],
+  ["Jalón al pecho en polea", 40, 2.5, 10],
+  ["Remo sentado en máquina", 35, 2.5, 12],
+  ["Press de hombro en máquina", 25, 1.25, 10],
+  ["Elevaciones laterales con mancuernas", 6, 0.5, 12],
+  ["Curl de bíceps en polea", 15, 1.25, 12],
+  ["Extensión de tríceps en polea", 17.5, 1.25, 12],
+  ["Sentadilla en máquina Smith", 40, 5, 10],
+  ["Prensa 45°", 90, 10, 12],
+  ["Extensión de cuádriceps", 30, 2.5, 12],
+  ["Abdominales en máquina", 25, 2.5, 15],
+  ["Plancha", 0, 5, 30],
+];
+
+/**
+ * 8 semanas de cargas que suben poco a poco en los días que entrenó, rotando ejercicios. La espalda
+ * no se entrena hace 4 semanas para que se vea el aviso. Solo en memoria.
+ */
+function sembrarCargasDemo(dias: string[], today: string, r: () => number): Cargas {
+  const desde = addDays(today, -56);
+  const espaldaHasta = addDays(today, -28);
+  const cargas: Cargas = {};
+  dias
+    .filter((d) => d >= desde && d <= today)
+    .sort()
+    .forEach((d, i) => {
+      const semana = Math.floor((Date.parse(`${d}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / (7 * 864e5));
+      const del: Record<string, Carga> = {};
+      PROGRESION_DEMO.forEach(([ej, kg, paso, reps], k) => {
+        if ((k + i) % 3 !== 0) return; // cada día, un tercio de los ejercicios
+        if (GRUPO_DE[ej] === "espalda" && d > espaldaHasta) return;
+        const extra = r() < 0.25 ? 0 : paso * semana;
+        del[ej] = ej === "Plancha" ? { kg: 0, reps: reps + 5 * semana } : { kg: Math.round((kg + extra) * 4) / 4, reps: reps - (r() < 0.3 ? 2 : 0) };
+      });
+      if (Object.keys(del).length) cargas[d] = del;
+    });
+  return cargas;
+}
+
+/** Rangos «ya vistos» hasta hace unos días, para que el demo celebre una subida reciente */
+function rangosVistosDemo(cargas: Cargas, hasta: string): Record<string, string> {
+  const p = puntajes(cargas, 78, hasta);
+  return Object.fromEntries([...GRUPOS.map((g) => [g.id, rangoDe(p[g.id].puntaje).clave]), ["general", rangoDe(puntajeGeneral(p)).clave]]);
 }
 
 function seed(): { db: Database; profile: Profile } {
