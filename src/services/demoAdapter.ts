@@ -6,6 +6,7 @@
 import { CASCADES, type BaseRow, type Database, type NewRow, type Profile, type Row, type TableName } from "@/types/db";
 import { TIMEZONE, addDays, addMonths, monthKey, startOfWeek, todayISO } from "@/utils/dates";
 import type { DataAdapter } from "./types";
+import { almacenEntrenos, type MarcasHabito, type MotivoEntreno } from "@/lib/salud/entrenos";
 
 const USER = "demo-user";
 let seq = 0;
@@ -20,6 +21,35 @@ function rng(seed: number) {
     s = (s * 1664525 + 1013904223) % 4294967296;
     return s / 4294967296;
   };
+}
+
+/**
+ * Entrenamiento del demo: en las 8 semanas anteriores, los días de rutina sin registro quedan como
+ * «No fui» (con motivo), «Pausa» (una semana de viaje) o sin marcar, para que se vean el balance y las
+ * barras. Hoy queda sin marcar y hay una pausa planeada para un viaje. Solo en memoria.
+ */
+function sembrarEntrenosDemo(habitId: string, dias: number[], logs: Database["habit_logs"], today: string, r: () => number) {
+  if (typeof window === "undefined") return;
+  const lunes = startOfWeek(today);
+  const hechos = new Set(logs.filter((l) => l.habit_id === habitId).map((l) => l.date));
+  const marcas: MarcasHabito = {};
+  const motivos: MotivoEntreno[] = ["trabajo", "cansancio", "trabajo", "otro"];
+  // Semana del viaje: hace 3 semanas, lunes a miércoles en pausa
+  const viaje = addDays(lunes, -21);
+  for (let i = 1; i <= 56; i++) {
+    const d = addDays(today, -i);
+    const dia = (new Date(`${d}T12:00:00Z`).getUTCDay() + 6) % 7;
+    if (!dias.includes(dia) || hechos.has(d)) continue;
+    if (d >= viaje && d <= addDays(viaje, 2)) marcas[d] = { estado: "pausa", motivo: "viaje" };
+    else if (r() < 0.65) marcas[d] = { estado: "no_fui", motivo: motivos[Math.floor(r() * motivos.length)] };
+    // el resto queda sin marcar (algún olvido)
+  }
+  // Un viernes enfermo (pausa) la semana pasada, si no se entrenó
+  const viernesPasado = addDays(lunes, -3);
+  if (!hechos.has(viernesPasado)) marcas[viernesPasado] = { estado: "pausa", motivo: "enfermo" };
+  // Un viaje planeado: el próximo lunes en pausa
+  marcas[addDays(lunes, 7)] = { estado: "pausa", motivo: "viaje" };
+  almacenEntrenos.guardar({ version: 2, detalles: {}, marcas: { [habitId]: marcas } });
 }
 
 function seed(): { db: Database; profile: Profile } {
@@ -108,10 +138,13 @@ function seed(): { db: Database; profile: Profile } {
   for (let i = 1; i <= 45; i++) {
     const day = addDays(today, -i);
     habits.forEach((h, k) => {
-      if (r() < [0.72, 0.85, 0.6, 0.55][k]) logs.push({ ...base(), habit_id: h.id, date: day });
+      // Entrenar: sobre todo en los días de su rutina; un fin de semana de vez en cuando (extra)
+      const fuera = k === 0 && !h.days.includes((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7);
+      if (r() < [0.72, 0.85, 0.6, 0.55][k] * (fuera ? 0.12 : 1)) logs.push({ ...base(), habit_id: h.id, date: day });
     });
   }
   logs.push({ ...base(), habit_id: habits[1].id, date: today });
+  sembrarEntrenosDemo(habits[0].id, habits[0].days, logs, today, r);
 
   const credito = { ...base(), creditor: "Bancolombia", type: "credito_libre" as const, total_amount: 12_000_000, pending_amount: 7_420_000, installment_amount: 520_000, installments: 36, installments_paid: 14, interest_rate: 1.6, payment_day: 15, due_date: null, overdue_amount: 0, overdue_days: 0, status: "activa" as const, notes: "Crédito para la remodelación" };
   const tarjetaNu = { ...base(), creditor: "Nu", type: "tarjeta_credito" as const, total_amount: 2_400_000, pending_amount: 1_830_000, installment_amount: 310_000, installments: null, installments_paid: 0, interest_rate: 2.1, payment_day: Number(addDays(today, 2).slice(8, 10)), due_date: null, overdue_amount: 0, overdue_days: 0, status: "activa" as const, notes: null };

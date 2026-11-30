@@ -14,7 +14,8 @@ import type { Database } from "@/types/db";
 import { isScheduled } from "@/modules/habits/selectors";
 import { addDays, addMonths, fechaLocal, monthKey, startOfWeek, weekdayMon } from "@/utils/dates";
 import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
-import { diasDeSemana, rachaSemanasEntreno, semanaCompleta, XP_SEMANA_ENTRENO } from "@/lib/salud/semanaEntreno";
+import { daXp, diasDeSemana, rachaSemanasEntreno, semanaCompleta, XP_SEMANA_ENTRENO } from "@/lib/salud/semanaEntreno";
+import { marcasDe, pausasDe } from "@/lib/salud/entrenos";
 import { sum } from "@/utils/money";
 import { ASISTENTE_IDS, type AsistenteId } from "./tipos";
 
@@ -338,15 +339,22 @@ function candidatos(db: Database, prev: Progreso, today: string): { lista: Candi
   // Los pendientes (p. ej. pagos fijos que crea la app) no dan XP hasta que se confirman
   for (const t of db.transactions)
     if (t.status !== "pendiente") lista.push({ refId: `tx:${t.id}`, tipo: t.type === "ingreso" ? "ingreso" : "movimiento", fecha: fechaDe(t.created_at, today) });
-  for (const l of db.habit_logs) lista.push({ refId: `hl:${l.id}`, tipo: "habito", fecha: fechaDe(l.created_at, today) });
+  const yaVisto = (ref: string) => prev.eventos.find((e) => e.refId === ref)?.fecha;
+  // Marcar un día de hace más de 7 días corrige el historial, pero no da XP (no se suman puntos
+  // marcando el pasado). Lo que ya se había ganado se conserva.
+  for (const l of db.habit_logs) {
+    const fecha = fechaDe(l.created_at, today);
+    if (!daXp(l.date, fecha) && !yaVisto(`hl:${l.id}`)) continue;
+    lista.push({ refId: `hl:${l.id}`, tipo: "habito", fecha });
+  }
   // Día perfecto: todos los hábitos programados de ese día marcados
   const porDia = new Map<string, Set<string>>();
   for (const l of db.habit_logs) porDia.set(l.date, (porDia.get(l.date) ?? new Set()).add(l.habit_id));
   for (const [d, hechos] of porDia) {
-    const prog = db.habits.filter((h) => isScheduled(h, d, db.habit_logs));
+    if (!daXp(d, today) && !yaVisto(`dp:${d}`)) continue;
+    const prog = db.habits.filter((h) => isScheduled(h, d, db.habit_logs) && !pausasDe(h.id).has(d));
     if (prog.length && prog.every((h) => hechos.has(h.id))) lista.push({ refId: `dp:${d}`, tipo: "dia-perfecto", fecha: d > today ? today : d });
   }
-  const yaVisto = (ref: string) => prev.eventos.find((e) => e.refId === ref)?.fecha;
   // Balance del mes: cada mes cerrado desde el mes en que empezó la gamificación (sin premios ni
   // castigos retroactivos por meses con datos incompletos)
   if (prev.ui.iniciado) {
@@ -360,11 +368,16 @@ function candidatos(db: Database, prev: Progreso, today: string): { lista: Candi
     }
     // Semana de entrenamiento completa (hábito «Entrenar»): una vez por semana, desde la semana en que empezó
     // la gamificación. Si desmarcas un día y la semana deja de estar completa, el bono se revierte.
+    // Las pausas bajan la meta de la semana; una semana que se completa editándola cuando ya
+    // terminó hace más de 7 días no da el bono (sí lo conserva si ya lo tenía).
     const entreno = habitoDeEntreno(db.habits);
     if (entreno) {
+      const marcas = marcasDe(entreno.id);
       for (let lunes = startOfWeek(prev.ui.iniciado); lunes <= today; lunes = addDays(lunes, 7)) {
-        if (semanaCompleta(entreno, diasDeSemana(entreno, db.habit_logs, lunes, today)))
-          lista.push({ refId: `se:${entreno.id}:${lunes}`, tipo: "semana-entreno", fecha: yaVisto(`se:${entreno.id}:${lunes}`) ?? today });
+        const ref = `se:${entreno.id}:${lunes}`;
+        if (!daXp(addDays(lunes, 6), today) && !yaVisto(ref)) continue;
+        if (semanaCompleta(entreno, diasDeSemana(entreno, db.habit_logs, lunes, today, marcas)))
+          lista.push({ refId: ref, tipo: "semana-entreno", fecha: yaVisto(ref) ?? today });
       }
     }
   }
@@ -687,7 +700,7 @@ export function evaluarLogros(db: Database, p: Progreso, today: string): LogroId
   const hechas = db.tasks.filter((t) => t.status === "completada").length;
   const vencidas = db.tasks.filter((t) => t.status !== "completada" && t.due_date && t.due_date < today).length;
   const entreno = habitoDeEntreno(db.habits);
-  const semanasGym = entreno ? rachaSemanasEntreno(entreno, db.habit_logs, today).mejor : 0;
+  const semanasGym = entreno ? rachaSemanasEntreno(entreno, db.habit_logs, today, marcasDe(entreno.id)).mejor : 0;
   const ok: Record<LogroId, boolean> = {
     "primer-movimiento": db.transactions.length > 0,
     "racha-7": p.racha.mejor >= 7,

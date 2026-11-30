@@ -12,24 +12,24 @@ const log = (habit: string, date: string): HabitLog => ({ id: `${habit}-${date}`
 describe("semana de entrenamiento", () => {
   it("resumen con lo que falta, extras y semanas pasadas", () => {
     const dosDeTres = diasDeSemana(entrenar, [log("h", "2026-11-23"), log("h", "2026-11-25")], LUNES, HOY);
-    expect(resumenSemana(entrenar, dosDeTres, HOY)).toBe("2 de 3 esta semana · te falta el viernes");
+    expect(resumenSemana(entrenar, dosDeTres, HOY)).toBe("2 de 3 · 67 % · te falta el viernes");
     const completa = diasDeSemana(entrenar, ["2026-11-23", "2026-11-25", "2026-11-26"].map((d) => log("h", d)), LUNES, HOY);
     // Lunes, miércoles y un jueves extra: con 3 la semana ya está cumplida
-    expect(resumenSemana(entrenar, completa, HOY)).toBe("3 de 3 esta semana");
+    expect(resumenSemana(entrenar, completa, HOY)).toBe("3 de 3 · 100 %");
     const pasada = diasDeSemana(entrenar, [log("h", "2026-11-16")], "2026-11-16", HOY);
-    expect(resumenSemana(entrenar, pasada, HOY)).toBe("1 de 3 esa semana");
+    expect(resumenSemana(entrenar, pasada, HOY)).toBe("1 de 3 · 33 %");
     const conExtra = diasDeSemana(entrenar, ["2026-11-16", "2026-11-18", "2026-11-20", "2026-11-22"].map((d) => log("h", d)), "2026-11-16", HOY);
-    expect(resumenSemana(entrenar, conExtra, HOY)).toBe("4 de 3 esa semana · uno extra");
+    expect(resumenSemana(entrenar, conExtra, HOY)).toBe("3 de 3 + 1 extra · 100 %");
   });
   it("etiqueta accesible de cada día", () => {
     const [lunes, , , jueves, viernes] = diasDeSemana(entrenar, [log("h", "2026-11-23")], LUNES, HOY);
-    expect(etiquetaDia(lunes)).toBe("Lunes 23, planeado, realizado");
-    expect(etiquetaDia(jueves)).toBe("Jueves 26, hoy, no planeado, sin realizar");
+    expect(etiquetaDia(lunes)).toBe("Lunes 23, planeado, fui");
+    expect(etiquetaDia(jueves)).toBe("Jueves 26, hoy, no planeado, descanso");
     expect(etiquetaDia(viernes)).toBe("Viernes 27, planeado, todavía no");
   });
   it("veces por semana: lo que falta", () => {
     const dias = diasDeSemana(flexible, [log("f", "2026-11-24")], LUNES, HOY);
-    expect(resumenSemana(flexible, dias, HOY)).toBe("1 de 3 esta semana · te faltan 2 más");
+    expect(resumenSemana(flexible, dias, HOY)).toBe("1 de 3 · 33 % · te faltan 2 más");
   });
 });
 
@@ -85,9 +85,9 @@ describe("realizado, no realizado y reacción de la mascota", () => {
 
   it("estado de cada día", () => {
     const d = semana(["2026-11-23"]);
-    expect(estadoDia(d[0])).toBe("realizado"); // lunes marcado
+    expect(estadoDia(d[0])).toBe("fui"); // lunes marcado
     expect(estadoDia(d[1])).toBe("descanso"); // martes no planeado
-    expect(estadoDia(d[2])).toBe("no-realizado"); // miércoles pasó sin marcar
+    expect(estadoDia(d[2])).toBe("sin_marcar"); // miércoles pasó sin marcar (no es «No fui»)
     expect(estadoDia(d[4])).toBe("proximo"); // viernes todavía no
     const hoyPlaneado = diasDeSemana({ ...entrenar, days: [3] }, [], LUNES, HOY);
     expect(estadoDia(hoyPlaneado[3])).toBe("pendiente");

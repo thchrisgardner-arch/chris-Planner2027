@@ -7,8 +7,8 @@
 import type { Database } from "../../types/db";
 import { addDays, startOfWeek, weekdayMon } from "../../utils/dates";
 import { habitoDeEntreno } from "../salud/entrenamiento";
-import { diasDeSemana, rachaSemanasEntreno } from "../salud/semanaEntreno";
-import { esFlexible } from "../../modules/habits/selectors";
+import { conteoSemana, diasDeSemana, rachaSemanasEntreno } from "../salud/semanaEntreno";
+import { marcasDe } from "../salud/entrenos";
 
 export interface ResumenSemanal {
   gasto: number;
@@ -31,9 +31,11 @@ export function resumenSemanal(db: Database, hoy: string): ResumenSemanal {
   let entreno: ResumenSemanal["entreno"] = null;
   if (h) {
     const lunes = weekdayMon(hoy) === 0 ? addDays(startOfWeek(hoy), -7) : startOfWeek(hoy);
-    const dias = diasDeSemana(h, db.habit_logs, lunes, hoy);
-    const meta = esFlexible(h) ? h.weekly_target! : dias.filter((d) => d.planeado).length;
-    if (meta > 0) entreno = { hechos: dias.filter((d) => d.hecho).length, meta, rachaSemanas: rachaSemanasEntreno(h, db.habit_logs, hoy).actual };
+    const marcas = marcasDe(h.id);
+    const dias = diasDeSemana(h, db.habit_logs, lunes, hoy, marcas);
+    // La meta descuenta los días en pausa
+    const { meta } = conteoSemana(h, dias);
+    if (meta > 0) entreno = { hechos: dias.filter((d) => d.hecho).length, meta, rachaSemanas: rachaSemanasEntreno(h, db.habit_logs, hoy, marcas).actual };
   }
 
   // Meta de ahorro más cerca de cumplirse (sin contar las ya cumplidas)

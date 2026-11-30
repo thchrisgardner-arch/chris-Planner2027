@@ -1,5 +1,6 @@
 import type { Habit, HabitLog } from "@/types/db";
 import { addDays, fechaLocal, startOfWeek, weekdayMon } from "@/utils/dates";
+import { pausasDe } from "@/lib/salud/entrenos";
 
 export const HABIT_COLORS = ["#2ee56b", "#85e6a5", "#66a9f7", "#9b82f6", "#f4a340"];
 
@@ -47,25 +48,29 @@ export function logFor(logs: HabitLog[], habitId: string, iso: string) {
  * Racha. Días fijos: días programados consecutivos cumplidos (si hoy aún no se marca, cuenta desde
  * ayer). «X veces por semana»: las veces de las semanas seguidas que se cumplieron, más las de la
  * semana en curso (que no rompe la racha mientras no termine).
+ * Los días en pausa (Entrenamiento → «Pausa») se saltan: no rompen la racha ni suman; en «X veces
+ * por semana» bajan la meta de esa semana.
  */
-export function streak(habit: Habit, logs: HabitLog[], today: string): number {
+export function streak(habit: Habit, logs: HabitLog[], today: string, pausas: ReadonlySet<string> = pausasDe(habit.id)): number {
   const done = fechasDe(logs, habit.id);
   if (esFlexible(habit)) {
-    const meta = habit.weekly_target!;
     const enSemana = (ini: string) => {
       let n = 0;
+      let p = 0;
       for (let k = 0; k < 7; k++) {
         const d = addDays(ini, k);
         if (d <= today && done.has(d)) n++;
+        else if (pausas.has(d)) p++;
       }
-      return n;
+      return { n, meta: Math.max(0, habit.weekly_target! - p) };
     };
     const lunes = startOfWeek(today);
-    let count = enSemana(lunes);
+    let count = enSemana(lunes).n;
     for (let w = 1; w <= 60; w++) {
-      const n = enSemana(addDays(lunes, -7 * w));
-      if (n < meta) break;
-      count += n;
+      const s = enSemana(addDays(lunes, -7 * w));
+      if (s.meta === 0) continue; // semana en pausa
+      if (s.n < s.meta) break;
+      count += s.n;
     }
     return count;
   }
@@ -74,7 +79,7 @@ export function streak(habit: Habit, logs: HabitLog[], today: string): number {
   if (!done.has(today)) day = addDays(today, -1);
   let count = 0;
   for (let i = 0; i < 400; i++) {
-    if (isScheduled(habit, day)) {
+    if (isScheduled(habit, day) && !pausas.has(day)) {
       if (!done.has(day)) break;
       count++;
     }

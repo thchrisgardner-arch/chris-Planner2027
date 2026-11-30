@@ -6,12 +6,13 @@
  * abajo, plegada. Hoy queda abierto y se puede marcar como hecho (marca el hábito y suma XP).
  */
 import { useState } from "react";
-import { Check, ChevronDown, Clock, Dumbbell, Flame, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Circle, Clock, Dumbbell, Flame, Pause, Plus, X } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
-import { diasDeSemana, estadoDia, HITOS_SEMANAS_GYM, rachaSemanasEntreno, reaccionEntreno, XP_SEMANA_ENTRENO } from "@/lib/salud/semanaEntreno";
-import { esFlexible } from "@/modules/habits/selectors";
+import { conteoSemana, diasDeSemana, estadoDia, type EstadoDia, HITOS_SEMANAS_GYM, rachaSemanasEntreno, reaccionEntreno, XP_SEMANA_ENTRENO } from "@/lib/salud/semanaEntreno";
+import { almacenEntrenos } from "@/lib/salud/entrenos";
+import { useMarcarEntreno } from "./useMarcarEntreno";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup, Field } from "@/components/ui/Field";
@@ -21,7 +22,6 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useToday } from "@/hooks/useToday";
 import { habitoDeEntreno, rutinaSemanal } from "@/lib/salud/entrenamiento";
 import { guardarPerfil, usePerfilFisico, type Lugar, type Nivel } from "@/lib/salud/perfil";
-import { logFor } from "@/modules/habits/selectors";
 import { WEEKDAYS_MED, addDays, startOfWeek, weekdayMon } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { OBJETIVOS } from "./PerfilFisicoCard";
@@ -38,14 +38,25 @@ const NIVELES: { value: Nivel; label: string }[] = [
 ];
 const DIAS_LARGOS = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
 
+/** Etiqueta de estado en la lista de la rutina (mismos colores e íconos que la semana) */
+const CHIP: Partial<Record<EstadoDia, { texto: string; clase: string; marcado: boolean; icono: (n: number) => React.ReactNode }>> = {
+  fui: { texto: "Fui", clase: "bg-[var(--char-lime)] text-[#0a0a0a]", marcado: true, icono: (n) => <Check size={n} strokeWidth={2.5} /> },
+  no_fui: { texto: "No fui", clase: "bg-danger/12 text-danger", marcado: true, icono: (n) => <X size={n} strokeWidth={2.5} /> },
+  pausa: { texto: "Pausa", clase: "bg-[var(--char-sand)] text-[#0a0a0a]", marcado: true, icono: (n) => <Pause size={n} strokeWidth={2.5} /> },
+  pendiente: { texto: "Sin marcar", clase: "border border-dashed border-line-strong bg-bg text-muted", marcado: false, icono: (n) => <Circle size={n - 2} /> },
+  sin_marcar: { texto: "Sin marcar", clase: "border border-dashed border-line-strong bg-bg text-muted", marcado: false, icono: (n) => <Circle size={n - 2} /> },
+};
+
 export function EntrenamientoPanel() {
-  const { db, insert, remove } = useData();
+  const { db, insert } = useData();
   const open = useForms();
   const { toast } = useFeedback();
   const today = useToday();
   const p = usePerfilFisico();
   const brote = useAsistentes().estado.ajustes.brote;
   const habito = habitoDeEntreno(db.habits);
+  const datosEntreno = almacenEntrenos.useValor();
+  const { fijar } = useMarcarEntreno(habito);
   const hoy = today ? weekdayMon(today) : 0;
   const [abierto, setAbierto] = useState<number | null>(null);
   const [nuevosDias, setNuevosDias] = useState<number[]>([0, 2, 4]);
@@ -110,24 +121,23 @@ export function EntrenamientoPanel() {
   const lunes = today ? startOfWeek(today) : "";
   const fechaDe = (d: number) => (lunes ? addDays(lunes, d) : "");
   const diasEntreno = semana.filter((d) => d.entrena).length;
-  // Mismos registros que la tarjeta «Esta semana» (hábito «Entrenar»)
-  const dias = today ? diasDeSemana(habito, db.habit_logs, lunes, today) : [];
-  const hechos = dias.filter((d) => d.hecho).length;
-  const meta = esFlexible(habito) ? habito.weekly_target! : dias.filter((d) => d.planeado).length;
+  // Mismos registros que la tarjeta de la semana (hábito «Entrenar» + «No fui» / «Pausa»)
+  const marcas = datosEntreno.marcas[habito.id] ?? {};
+  const dias = today ? diasDeSemana(habito, db.habit_logs, lunes, today, marcas) : [];
+  // La meta descuenta los días en pausa
+  const { hechos, meta } = conteoSemana(habito, dias);
   const reaccion = today ? reaccionEntreno(habito, dias) : null;
-  const racha = today ? rachaSemanasEntreno(habito, db.habit_logs, today) : { actual: 0, mejor: 0 };
+  const racha = today ? rachaSemanasEntreno(habito, db.habit_logs, today, marcas) : { actual: 0, mejor: 0 };
   const proximoHito = HITOS_SEMANAS_GYM.find((h) => h > racha.actual) ?? null;
 
   /** Marca o desmarca un día de esta semana (hoy o un día que ya pasó) */
-  const marcar = async (fecha: string) => {
+  /** «Fui» ↔ sin marcar en un día de esta semana (hoy o uno que ya pasó). «No fui» y «Pausa», arriba en la semana. */
+  const marcar = async (fecha: string, fui: boolean) => {
     if (!today || fecha > today) return;
     setOcupado(true);
     try {
-      const log = logFor(db.habit_logs, habito.id, fecha);
-      if (log) await remove("habit_logs", log.id);
-      else {
-        await insert("habit_logs", { habit_id: habito.id, date: fecha });
-        toast(fecha === today ? "Entrenamiento de hoy cumplido." : "Entrenamiento marcado como realizado.");
+      if (await fijar(fecha, fui ? null : "fui")) {
+        if (!fui) toast(fecha === today ? "Entrenamiento de hoy cumplido." : "Entrenamiento marcado: fuiste.");
       }
     } finally {
       setOcupado(false);
@@ -204,23 +214,25 @@ export function EntrenamientoPanel() {
           const desplegado = abierto === null ? esHoy : abierto === d.dia;
           const info = dias[d.dia];
           const estado = info ? estadoDia(info) : d.entrena ? "proximo" : "descanso";
-          const realizado = estado === "realizado";
+          const realizado = estado === "fui";
+          const chip = CHIP[estado];
           return (
             <li key={d.dia} className={cn("card overflow-hidden p-0", esHoy && "ring-2 ring-[var(--color-brand)]")}>
               <button
                 type="button"
                 onClick={() => setAbierto(desplegado ? -1 : d.dia)}
                 aria-expanded={desplegado}
-                aria-label={`${DIAS_LARGOS[d.dia]}: ${d.titulo}${estado === "realizado" ? ", realizado" : estado === "no-realizado" ? ", no realizado" : estado === "pendiente" ? ", pendiente" : ""}`}
+                aria-label={`${DIAS_LARGOS[d.dia]}: ${d.titulo}${chip ? `, ${chip.texto.toLowerCase()}` : ""}`}
                 className="focus-ring flex w-full cursor-pointer items-center gap-3 p-4 text-left"
               >
                 <span
                   className={cn(
                     "grid h-11 w-11 shrink-0 place-items-center rounded-full",
-                    realizado ? "bg-brand text-[#0a0a0a]" : estado === "no-realizado" ? "bg-danger/12 text-danger" : d.entrena ? "bg-fg text-on-fg" : "bg-elev text-muted",
+                    // Sin negro: marcado con su color; sin marcar, borde punteado; descanso, gris
+                    chip?.marcado ? chip.clase : d.entrena ? "border-[1.5px] border-dashed border-line-strong bg-bg text-fg" : "bg-elev text-muted",
                   )}
                 >
-                  {realizado ? <Check size={20} strokeWidth={2.5} /> : estado === "no-realizado" ? <X size={20} strokeWidth={2.5} /> : d.entrena ? <Dumbbell size={19} /> : <span className="text-[12px] font-bold">{WEEKDAYS_MED[d.dia]}</span>}
+                  {chip?.marcado ? chip.icono(20) : d.entrena ? <Dumbbell size={19} /> : <span className="text-[12px] font-bold">{WEEKDAYS_MED[d.dia]}</span>}
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex flex-wrap items-center gap-x-2 text-[13px] text-muted">
@@ -231,16 +243,11 @@ export function EntrenamientoPanel() {
                   <span className="block truncate text-[15.5px] font-bold">{d.titulo}</span>
                   <span className="block truncate text-[12.5px] text-muted">{d.enfoque}</span>
                 </span>
-                {/* Realizado / No realizado / Pendiente (en celular también); la duración, desde tablet */}
-                {estado === "realizado" || estado === "no-realizado" || estado === "pendiente" ? (
-                  <span
-                    className={cn(
-                      "inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium",
-                      estado === "realizado" ? "bg-brand text-[#0a0a0a]" : estado === "no-realizado" ? "bg-danger/12 text-danger" : "bg-bg text-muted",
-                    )}
-                  >
-                    {estado === "realizado" ? <Check size={13} strokeWidth={2.5} /> : estado === "no-realizado" ? <X size={13} strokeWidth={2.5} /> : null}
-                    {estado === "realizado" ? "Realizado" : estado === "no-realizado" ? "No realizado" : "Pendiente"}
+                {/* Fui / No fui / Pausa / Sin marcar (en celular también); la duración, desde tablet */}
+                {chip ? (
+                  <span className={cn("inline-flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-medium", chip.clase)}>
+                    {chip.icono(13)}
+                    {chip.texto}
                   </span>
                 ) : null}
                 <span className="num hidden shrink-0 items-center gap-1 text-[12.5px] text-muted sm:flex">
@@ -263,14 +270,14 @@ export function EntrenamientoPanel() {
                     </ul>
                   ) : null}
                   {d.extra ? <p className={cn("text-[13px] text-muted", d.ejercicios.length && "mt-3")}>{d.extra}</p> : null}
-                  {/* Hoy y los días que ya pasaron se pueden marcar (o desmarcar); los que vienen, no */}
+                  {/* Hoy y los días que ya pasaron se pueden marcar «Fui» (o deshacerlo); «No fui» y «Pausa», en la semana de arriba */}
                   {info && !info.futuro && (d.entrena || realizado) ? (
-                    <Button variant={realizado ? "secondary" : "primary"} className={cn("mt-3", realizado && "bg-bg")} onClick={() => void marcar(info.fecha)} disabled={ocupado}>
+                    <Button variant={realizado ? "secondary" : "primary"} className={cn("mt-3", realizado && "bg-bg")} onClick={() => void marcar(info.fecha, realizado)} disabled={ocupado}>
                       <Check size={17} />{" "}
-                      {realizado ? "Realizado (deshacer)" : esHoy ? "Marcar entrenamiento de hoy" : "Marcar como realizado"}
+                      {realizado ? "Fui (deshacer)" : esHoy ? "Marcar que fui hoy" : "Marcar que fui"}
                     </Button>
                   ) : info && !info.futuro && !d.entrena ? (
-                    <button type="button" onClick={() => void marcar(info.fecha)} disabled={ocupado} className="focus-ring mt-3 cursor-pointer rounded-full px-1 text-[13px] font-medium text-muted hover:text-fg">
+                    <button type="button" onClick={() => void marcar(info.fecha, false)} disabled={ocupado} className="focus-ring mt-3 cursor-pointer rounded-full px-1 text-[13px] font-medium text-muted hover:text-fg">
                       Entrené este día igual (cuenta como extra)
                     </button>
                   ) : null}

@@ -11,6 +11,7 @@ import { isScheduled, logFor, streak } from "@/modules/habits/selectors";
 import { addDays, addMonths, bogotaHour, formatTime, monthKey, monthLabel, relativeDay, startOfWeek } from "@/utils/dates";
 import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
 import { diasDeSemana, reaccionEntreno } from "@/lib/salud/semanaEntreno";
+import { marcasDe } from "@/lib/salud/entrenos";
 import { almacenPresupuestos, estadoPresupuestos, presupuestoEnRiesgo } from "@/lib/finanzas/presupuestos";
 import { formatKpiCOP, sum } from "@/utils/money";
 import { FICHAS, type Datos, type Tono } from "./definiciones";
@@ -119,7 +120,7 @@ function brote({ db, today, tono }: ContextoAsistente): Mensaje {
 
   // Entrenamiento: faltar al gym esta semana va primero; la semana completa se celebra cuando no queda nada de hoy
   const entreno = habitoDeEntreno(db.habits);
-  const gym = entreno ? reaccionEntreno(entreno, diasDeSemana(entreno, db.habit_logs, startOfWeek(today), today)) : null;
+  const gym = entreno ? reaccionEntreno(entreno, diasDeSemana(entreno, db.habit_logs, startOfWeek(today), today, marcasDe(entreno.id))) : null;
   const verEntreno = { label: "Ver entrenamiento", href: "/salud?vista=entrenamiento" };
   if (gym && gym.clave !== "gymSemana") return m(t("brote", gym.clave, tono, gym.datos), gym.expresion, 3, verEntreno);
 
