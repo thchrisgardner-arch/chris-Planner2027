@@ -139,7 +139,7 @@ export function PanelDemo() {
             <button type="button" className={btn} onClick={() => g.celebrarDemo({ tipo: "logro", logro: LOGROS[1] })}>
               Logro
             </button>
-            <button type="button" className={btn} onClick={() => g.celebrarDemo({ tipo: "desbloqueo", asistente: estado.principal, item: DESBLOQUEOS[3] })}>
+            <button type="button" className={btn} onClick={() => g.celebrarDemo({ tipo: "desbloqueo", asistente: estado.principal, item: DESBLOQUEOS[1] })}>
               Desbloqueo
             </button>
             <button
@@ -148,7 +148,7 @@ export function PanelDemo() {
               onClick={() => {
                 g.celebrarDemo({ tipo: "nivel", nivel: g.nivel.nivel + 1, etapa: etapaDe(g.nivel.nivel + 1), cambioEtapa: false });
                 g.celebrarDemo({ tipo: "logro", logro: LOGROS[0] });
-                g.celebrarDemo({ tipo: "desbloqueo", asistente: "centavo", item: DESBLOQUEOS[8] });
+                g.celebrarDemo({ tipo: "desbloqueo", asistente: "centavo", item: DESBLOQUEOS[DESBLOQUEOS.length - 1] });
               }}
             >
               Las tres en cadena

@@ -19,7 +19,6 @@ import { esSesionDeBienvenida, useTutorialActivo } from "@/modules/tutorial/Tuto
 import { IconoRacha } from "./Protagonismo";
 import { retro, type Retro } from "@/lib/asistentes/sonido";
 
-const DORADA: Colores = { primario: "yellow", secundario: "yellow-soft", detalle: "ink" };
 
 const VOZ_NIVEL: Record<Tono, (etapa: string, cambio: boolean) => string> = {
   seco: (e, c) => (c ? `Etapa ${e}. Esto ya es otra cosa.` : "Un nivel más. No está mal."),
@@ -279,8 +278,6 @@ export function CapaCelebraciones() {
     titulo = c.item.label;
     etiqueta = `Vínculo ${c.item.vinculo} con ${a.nombre}`;
     sub = VOZ_DESBLOQUEO[a.tono](a.nombre);
-    if (c.item.tipo === "accesorio") accesorio = c.item.valor as Accesorio;
-    if (c.item.tipo === "combinacion") colores = c.item.valor === "dorada" ? DORADA : FICHAS[id].combinaciones[Number(c.item.valor)];
     probar = `/configuracion?seccion=asistentes&asis=${id}`;
   }
   const a = estado.ajustes[id];

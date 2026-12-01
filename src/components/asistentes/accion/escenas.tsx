@@ -4,7 +4,7 @@
  * Las máquinas se arman desde los puntos del cuerpo (cadera, espalda, hombros) para que el asiento
  * quede bajo la cadera y el respaldo detrás de la espalda. Coordenadas: 240 × 180, piso en y = 168.
  */
-import { anclar, cadera, hombro, punto, RIG_BOCA, RIG_ESPALDA, type Escena, type P, type Pose } from "./motor";
+import { anclar, cadera, hombro, punto, RIG_ESPALDA, type Escena, type P, type Pose } from "./motor";
 import {
   Almohadilla,
   Asiento,
@@ -18,8 +18,6 @@ import {
   DiscoLado,
   Escalon,
   Hombreras,
-  Hoja,
-  Libro,
   Mancuerna,
   Manija,
   Marco,
@@ -123,8 +121,9 @@ const peckDeck = (nombre: string, abrir: boolean): Escena => {
   const c = sentado(120, 136);
   const shI = hombro(c, 0, 0);
   const shD = hombro(c, 0, 1);
-  const abiertas = { mI: mas(shI, -34, 2), mD: mas(shD, 34, 2) };
-  const cerradas = { mI: mas(shI, 18, -4), mD: mas(shD, -18, -4) };
+  // Con la cabeza del Brote nuevo (más grande) las almohadillas van a la altura del pecho, no de la cara
+  const abiertas = { mI: mas(shI, -34, 10), mD: mas(shD, 34, 10) };
+  const cerradas = { mI: mas(shI, 14, 14), mD: mas(shD, -14, 14) };
   const pose = (m: { mI: P; mD: P }, esfuerzo: boolean): Pose => ({ c, ...m, ...pies(106, 134), q: { aI: m.mI, aD: m.mD }, ojos: esfuerzo ? "esfuerzo" : undefined });
   return {
     nombre,
@@ -908,46 +907,39 @@ const deadBug: Escena = (() => {
 
 /* ═════════════ Hábitos ═════════════ */
 
+// Brote nuevo es una sola pieza: el vaso va a su lado y sube como si tomara; para leer se usa su pose «trabajando»
+// (ya trae libro y lápiz). El encuadre es más amplio para que no se corte.
 const tomarAgua: Escena = (() => {
-  const boca = punto(RIG_BOCA, DE_PIE);
-  const shD = hombro(DE_PIE, 0, 1);
-  const mI = mas(hombro(DE_PIE, 0, 0), -2, 34);
+  const abajo = mas(DE_PIE, 52, 18);
+  const arriba = mas(DE_PIE, 44, -14);
   return {
     nombre: "Brote tomando agua",
     dur: 3,
-    vista: [56, 52, 136, 106],
+    vista: [36, 30, 176, 140],
     fondo: <Piso />,
-    codos: "abajo",
+    poseBrote: "feliz",
     props: { v: <Vaso /> },
+    propsFrente: ["v"],
     poses: [
-      { c: DE_PIE, mI, mD: mas(shD, 10, 26), ...pies(), q: { v: mas(shD, 12, 22) }, ojos: "felices" },
-      { c: DE_PIE, mI, mD: [boca[0] + 18, boca[1] + 2], ...pies(), q: { v: [boca[0] + 12, boca[1] - 4, -55] }, ojos: "cerrados" },
-      { c: DE_PIE, mI, mD: [boca[0] + 18, boca[1] + 2], ...pies(), q: { v: [boca[0] + 12, boca[1] - 4, -62] }, ojos: "cerrados" },
+      { c: DE_PIE, mI: DE_PIE, mD: DE_PIE, ...pies(), q: { v: abajo } },
+      { c: mas(DE_PIE, 0, -2), mI: DE_PIE, mD: DE_PIE, ...pies(), q: { v: [arriba[0], arriba[1], -40] } },
+      { c: mas(DE_PIE, 0, -2), mI: DE_PIE, mD: DE_PIE, ...pies(), q: { v: [arriba[0], arriba[1], -50] } },
     ],
   };
 })();
 
-const leer: Escena = (() => {
-  const shI = hombro(DE_PIE, 0, 0);
-  const shD = hombro(DE_PIE, 0, 1);
-  const mI = mas(shI, 16, 22);
-  const mD = mas(shD, -16, 22);
-  const libro = mas(medio(mI, mD), 0, -2);
-  return {
-    nombre: "Brote leyendo un libro",
-    dur: 3.4,
-    vista: [56, 52, 136, 106],
-    fondo: <Piso />,
-    codos: "abajo",
-    props: { l: <Libro />, hoja: <Hoja /> },
-    ojos: "abajo",
-    poses: [
-      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
-      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, 1] } },
-      { c: DE_PIE, mI, mD, ...pies(), q: { l: libro, hoja: [libro[0], libro[1], 0, -1] }, ojos: "felices" },
-    ],
-  };
-})();
+const leer: Escena = (() => ({
+  nombre: "Brote leyendo un libro",
+  dur: 3.4,
+  vista: [36, 30, 176, 140],
+  fondo: <Piso />,
+  poseBrote: "trabajando",
+  poses: [
+    { c: DE_PIE, mI: DE_PIE, mD: DE_PIE, ...pies() },
+    { c: DE_PIE, rot: -3, mI: DE_PIE, mD: DE_PIE, ...pies() },
+    { c: DE_PIE, rot: 2, mI: DE_PIE, mD: DE_PIE, ...pies() },
+  ],
+}))();
 
 /* ═════════════ Catálogo ═════════════ */
 

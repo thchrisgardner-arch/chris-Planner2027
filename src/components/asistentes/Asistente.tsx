@@ -1,6 +1,8 @@
 "use client";
 
 import "./asistentes.css";
+import { Personaje } from "@/components/personajes/Personaje";
+import { poseNueva } from "@/lib/asistentes/poseNueva";
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { cn } from "@/utils/cn";
 import {
@@ -154,10 +156,18 @@ const MOVS: Mov[] = ["ladeado", "ladeado-der", "giro", "agachado", "puntillas", 
 const shade = (c: string) => `var(--char-${c}-shade)`;
 
 /**
- * Personaje en SVG inline, estilo plano de dos tonos sin contorno. API estable: el render
- * podría cambiarse más adelante por una máquina de estados de Rive sin tocar a quien lo usa.
+ * Asistente: misma API de siempre, pero dibuja el personaje nuevo en vector limpio (<Personaje>, aprobado el
+ * 2026-12-01). El momento o la expresión se traducen a una de las 8 poses (lib/asistentes/poseNueva.ts) y a
+ * 48 px o menos se usa el ícono. Colores, accesorio, ángulo, ojos, boca y crecimiento ya no cambian el dibujo.
  */
-export function Asistente({
+export function Asistente({ id, size = 96, pose, expresion, momento, animado = true, celebrar, nombre, decorativo, className }: AsistenteProps) {
+  const poseFinal = poseNueva({ momento, expresion: pose ?? expresion ?? null, size });
+  const etiqueta = nombre ? `${nombre}, ${poseFinal === "icono" ? "asistente" : poseFinal}` : undefined;
+  return <Personaje nombre={id} pose={poseFinal} tamano={size} animado={animado} decorativo={decorativo} alt={etiqueta} rebote={celebrar} className={className} />;
+}
+
+/** Dibujo anterior por capas (se borra al terminar el reemplazo) */
+export function AsistenteSvg({
   id,
   size = 96,
   colores,

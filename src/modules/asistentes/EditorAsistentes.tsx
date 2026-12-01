@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { Personaje } from "@/components/personajes/Personaje";
+import { POSE_DE_EXPRESION, type PoseNueva } from "@/lib/asistentes/poseNueva";
 import { useSearchParams } from "next/navigation";
 import { ArrowUp, ChevronDown, FileText, ListTodo, Plus, RotateCcw, Sun, Moon, Calendar } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
@@ -15,42 +17,35 @@ import { useAsistentes, type AjustesAsistente } from "@/lib/asistentes/estado";
 import { AVISOS, FICHAS, TONOS, type Avisos, type Tono } from "@/lib/asistentes/definiciones";
 import { motorLocal, type Mensaje } from "@/lib/asistentes/motor";
 import {
-  ACCESORIOS,
-
-  ACCESORIO_LABEL,
-  ANGULOS,
-  ANGULO_LABEL,
-  MOMENTOS,
-  MOMENTOS_REY,
-  MOMENTO_LABEL,
   ASISTENTE_IDS,
-  CHAR_COLORS,
-  CHAR_COLOR_LABEL,
-  EXPRESIONES,
   EXPRESION_LABEL,
-  charVar,
-  type Accesorio,
   type Angulo,
   type AsistenteId,
-  type CharColor,
   type Momento,
-  type Colores,
+  type Expresion,
 } from "@/lib/asistentes/tipos";
 import { cn } from "@/utils/cn";
 import { Lock } from "lucide-react";
 import { useGamificacion } from "./Gamificacion";
 import { vinculoRequerido } from "@/lib/asistentes/progreso";
-import { CATALOGO_CLOSET, condicionPieza, enCloset, piezaDe, useCloset } from "@/lib/asistentes/closet";
-import { CRECIMIENTO_LABEL, useCrecimiento } from "@/lib/asistentes/crecimiento";
 
-/** Piezas del clóset que no están en la fila de accesorios de siempre */
-const DEL_CLOSET = CATALOGO_CLOSET.map((p) => p.acc).filter((x) => !(ACCESORIOS as readonly string[]).includes(x));
 
 /** Vista previa del escenario (no se guarda): momento y ángulo elegidos en "Pose y ánimo" */
 type VistaPrevia = { momento: Momento | null; angulo: Angulo | "auto" };
 
-/** Combinación dorada (vínculo 10) */
-const DORADA: Colores = { primario: "yellow", secundario: "yellow-soft", detalle: "ink" };
+/** Ánimos que se ven distintos con los dibujos nuevos (los demás comparten pose) */
+const ANIMOS: Expresion[] = ["feliz", "celebrando", "preocupado", "dormido"];
+/** Poses del escenario: cada una con un momento que la muestra */
+const POSES_ESCENARIO: { pose: PoseNueva; momento: Momento }[] = [
+  { pose: "feliz", momento: "base" },
+  { pose: "saludando", momento: "saludo" },
+  { pose: "pensando", momento: "pensativo" },
+  { pose: "trabajando", momento: "trabajando" },
+  { pose: "celebrando", momento: "celebrando" },
+  { pose: "preocupado", momento: "preocupado" },
+  { pose: "dormido", momento: "dormido" },
+];
+
 
 const TAMANOS = [48, 96, 160, 320] as const;
 
@@ -80,7 +75,6 @@ export function EditorAsistentes() {
   }, [sel]);
   const ultimoToast = useRef(0);
   const a = estado.ajustes[sel];
-  const ficha = FICHAS[sel];
 
   const avisarGuardado = () => {
     const now = Date.now();
@@ -129,7 +123,6 @@ export function EditorAsistentes() {
             hacerPrincipal(sel);
             avisarGuardado();
           }}
-          prop={ficha.prop}
           vista={vista}
           onVista={setVista}
         />
@@ -403,7 +396,6 @@ function Propiedades({
   principal,
   onCambio,
   onPrincipal,
-  prop,
   vista,
   onVista,
 }: {
@@ -412,24 +404,12 @@ function Propiedades({
   principal: boolean;
   onCambio: (p: Partial<AjustesAsistente>) => void;
   onPrincipal: () => void;
-  prop: string;
   vista: VistaPrevia;
   onVista: (v: VistaPrevia) => void;
 }) {
   const ficha = FICHAS[id];
   const g = useGamificacion();
   const vinculo = g.vinculos[id].nivel;
-  /** Nivel de vínculo que falta para usar algo (0 = disponible). Sin gamificación, todo está disponible. */
-  const closet = useCloset();
-  const falta = (tipo: "combinacion" | "accesorio", valor: string) => {
-    // Bufanda y audífonos también se ganan por racha (clóset): ganados así, sirven para todos
-    if (tipo === "accesorio" && closet.piezas[valor as Accesorio]) return 0;
-    const req = vinculoRequerido(tipo, valor);
-    return g.activo && vinculo < req ? req : 0;
-  };
-  const etapa = useCrecimiento(id);
-  const esRey = !g.activo || etapa === "rey";
-  const combos = [...ficha.combinaciones, DORADA];
   const [nombre, setNombre] = useState(a.nombre);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -459,187 +439,55 @@ function Propiedades({
         </p>
       </Bloque>
 
-      <Bloque titulo="Color">
-        {(["primario", "secundario", "detalle"] as const).map((k) => (
-          <Muestras key={k} etiqueta={k[0].toUpperCase() + k.slice(1)} valor={a.colores[k]} onChange={(c) => onCambio({ colores: { ...a.colores, [k]: c } })} />
-        ))}
-        <p className="mb-2 mt-4 text-[12.5px] text-muted">Combinaciones sugeridas</p>
-        <div className="grid max-w-[300px] grid-cols-5 gap-2">
-          {combos.map((combo, i) => {
-            const igual = sameColores(combo, a.colores);
-            const req = falta("combinacion", i === combos.length - 1 ? "dorada" : String(i));
-            const nombreCombo = i === combos.length - 1 ? "Combinación dorada" : `Combinación ${i + 1}`;
-            return (
-              <button
-                key={i}
-                type="button"
-                aria-label={req ? `${nombreCombo}, bloqueada: vínculo ${req} con ${a.nombre}` : `${nombreCombo}: ${CHAR_COLOR_LABEL[combo.primario]}, ${CHAR_COLOR_LABEL[combo.secundario]} y ${CHAR_COLOR_LABEL[combo.detalle]}`}
-                title={req ? `Vínculo ${req} con ${a.nombre}` : nombreCombo}
-                aria-pressed={igual}
-                aria-disabled={req ? true : undefined}
-                onClick={() => !req && onCambio({ colores: { ...combo } })}
-                className={cn(
-                  "focus-ring relative grid aspect-square place-items-center rounded-[16px] bg-bg transition-shadow",
-                  igual && "ring-2 ring-fg",
-                  req ? "cursor-not-allowed" : "cursor-pointer",
-                )}
-              >
-                <span className={cn(req && "opacity-35 grayscale")}>
-                  <Asistente id={id} size={48} colores={combo} animado={false} decorativo mostrarProp={a.mostrarProp} />
-                </span>
-                {req ? <Candado /> : null}
-              </button>
-            );
-          })}
-        </div>
-      </Bloque>
-
-      <Bloque titulo="Pose y ánimo">
-        <div className="grid max-w-[300px] grid-cols-4 gap-1.5" role="radiogroup" aria-label="Pose">
-          {EXPRESIONES.map((e) => (
+      <Bloque titulo="Ánimo de siempre">
+        <div className="grid max-w-[300px] grid-cols-4 gap-1.5" role="radiogroup" aria-label="Ánimo de siempre">
+          {ANIMOS.map((e) => (
             <button
               key={e}
               type="button"
               role="radio"
-              aria-checked={a.expresion === e}
+              aria-checked={POSE_DE_EXPRESION[a.expresion] === POSE_DE_EXPRESION[e]}
               aria-label={EXPRESION_LABEL[e]}
               title={EXPRESION_LABEL[e]}
               onClick={() => onCambio({ expresion: e })}
-              className={cn("focus-ring grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[14px] bg-bg", a.expresion === e && "ring-2 ring-fg")}
+              className={cn("focus-ring grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[14px] bg-bg", POSE_DE_EXPRESION[a.expresion] === POSE_DE_EXPRESION[e] && "ring-2 ring-fg")}
             >
-              <Asistente id={id} size={44} colores={a.colores} expresion={e} mostrarProp={false} animado={false} decorativo />
+              <Personaje nombre={id} pose={POSE_DE_EXPRESION[e]} tamano={60} animado={false} decorativo />
             </button>
           ))}
-        </div>
-        <p className="mb-1.5 mt-4 text-[12.5px] text-muted">Momentos · vista previa en el escenario</p>
-        <div className="grid max-w-[300px] grid-cols-5 gap-1.5" role="group" aria-label="Momentos">
-          {MOMENTOS.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={vista.momento === m}
-              aria-label={MOMENTO_LABEL[m]}
-              title={MOMENTO_LABEL[m]}
-              onClick={() => onVista({ ...vista, momento: vista.momento === m ? null : m })}
-              className={cn("focus-ring grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[14px] bg-bg", vista.momento === m && "ring-2 ring-fg")}
-            >
-              <Asistente id={id} size={40} colores={a.colores} momento={m} mostrarProp={false} animado={false} fx={false} decorativo />
-            </button>
-          ))}
-        </div>
-        <p className="mb-1.5 mt-4 text-[12.5px] text-muted">
-          Crecimiento: {CRECIMIENTO_LABEL[etapa]} · {esRey ? "su trono" : "su trono llega con el vínculo 10"}
-        </p>
-        <div className="grid max-w-[300px] grid-cols-5 gap-1.5" role="group" aria-label="Momentos de rey">
-          {MOMENTOS_REY.map((m) => (
-            <button
-              key={m}
-              type="button"
-              aria-pressed={vista.momento === m}
-              aria-disabled={esRey ? undefined : true}
-              aria-label={esRey ? MOMENTO_LABEL[m] : `${MOMENTO_LABEL[m]}, bloqueado: vínculo 10 con ${a.nombre}`}
-              title={esRey ? MOMENTO_LABEL[m] : `Vínculo 10 con ${a.nombre}`}
-              onClick={() => esRey && onVista({ ...vista, momento: vista.momento === m ? null : m })}
-              className={cn(
-                "focus-ring relative grid aspect-square place-items-center overflow-hidden rounded-[14px] bg-bg",
-                vista.momento === m && "ring-2 ring-fg",
-                esRey ? "cursor-pointer" : "cursor-not-allowed",
-              )}
-            >
-              <span className={cn(!esRey && "opacity-35 grayscale")}>
-                <Asistente id={id} size={40} colores={a.colores} momento={m} mostrarProp={false} animado={false} fx={false} decorativo />
-              </span>
-              {esRey ? null : <Candado />}
-            </button>
-          ))}
-        </div>
-        <div className="mt-3">
-          <Select aria-label="Ángulo" value={vista.angulo} onChange={(e) => onVista({ ...vista, angulo: e.target.value as Angulo | "auto" })}>
-            {[
-              <option key="auto" value="auto">
-                Ángulo: el del momento
-              </option>,
-              ...ANGULOS.map((x) => (
-                <option key={x} value={x}>
-                  Ángulo: {ANGULO_LABEL[x].toLowerCase()}
-                </option>
-              )),
-            ]}
-          </Select>
         </div>
       </Bloque>
 
-      <Bloque titulo="Accesorio">
-        <div className="grid max-w-[300px] grid-cols-5 gap-1.5" role="radiogroup" aria-label="Accesorio">
-          {ACCESORIOS.map((x) => {
-            const req = x === "ninguno" ? 0 : falta("accesorio", x);
+      <Bloque titulo="Poses">
+        <p className="mb-1.5 text-[12.5px] text-muted">Vista previa en el escenario</p>
+        <div className="grid max-w-[300px] grid-cols-4 gap-1.5" role="group" aria-label="Poses">
+          {POSES_ESCENARIO.map(({ pose, momento: m }) => {
+            const req = g.activo && vinculo < vinculoRequerido("pose", pose) ? vinculoRequerido("pose", pose) : 0;
+            const etiqueta = pose[0].toUpperCase() + pose.slice(1);
             return (
               <button
-                key={x}
+                key={pose}
                 type="button"
-                role="radio"
-                aria-checked={a.accesorio === x}
+                aria-pressed={vista.momento === m}
                 aria-disabled={req ? true : undefined}
-                aria-label={req ? `${ACCESORIO_LABEL[x]}, bloqueado: vínculo ${req} con ${a.nombre}` : ACCESORIO_LABEL[x]}
-                title={req ? `Vínculo ${req} con ${a.nombre}` : ACCESORIO_LABEL[x]}
-                onClick={() => !req && onCambio({ accesorio: x })}
+                aria-label={req ? `${etiqueta}, bloqueada: vínculo ${req} con ${a.nombre}` : etiqueta}
+                title={req ? `Vínculo ${req} con ${a.nombre}` : etiqueta}
+                onClick={() => !req && onVista({ ...vista, momento: vista.momento === m ? null : m })}
                 className={cn(
                   "focus-ring relative grid aspect-square place-items-center overflow-hidden rounded-[14px] bg-bg",
-                  a.accesorio === x && "ring-2 ring-fg",
+                  vista.momento === m && "ring-2 ring-fg",
                   req ? "cursor-not-allowed" : "cursor-pointer",
                 )}
               >
                 <span className={cn(req && "opacity-35 grayscale")}>
-                  <Asistente id={id} size={44} colores={a.colores} accesorio={x} mostrarProp={false} animado={false} decorativo />
+                  <Personaje nombre={id} pose={pose} tamano={60} animado={false} decorativo />
                 </span>
                 {req ? <Candado /> : null}
               </button>
             );
           })}
         </div>
-        <p className="mb-1.5 mt-4 text-[12.5px] text-muted">Clóset</p>
-        <div className="grid max-w-[300px] grid-cols-5 gap-1.5" role="radiogroup" aria-label="Accesorios del clóset">
-          {DEL_CLOSET.map((x) => {
-            const bloqueado = g.activo && !enCloset(x, closet, vinculo);
-            const cond = condicionPieza(piezaDe(x)!);
-            return (
-              <button
-                key={x}
-                type="button"
-                role="radio"
-                aria-checked={a.accesorio === x}
-                aria-disabled={bloqueado ? true : undefined}
-                aria-label={bloqueado ? `${ACCESORIO_LABEL[x]}, bloqueado: ${cond}` : ACCESORIO_LABEL[x]}
-                title={bloqueado ? cond : ACCESORIO_LABEL[x]}
-                onClick={() => !bloqueado && onCambio({ accesorio: x })}
-                className={cn(
-                  "focus-ring relative grid aspect-square place-items-center overflow-hidden rounded-[14px] bg-bg",
-                  a.accesorio === x && "ring-2 ring-fg",
-                  bloqueado ? "cursor-not-allowed" : "cursor-pointer",
-                )}
-              >
-                <span className={cn(bloqueado && "opacity-35 grayscale")}>
-                  <Asistente id={id} size={44} colores={a.colores} accesorio={x} mostrarProp={false} animado={false} decorativo />
-                </span>
-                {bloqueado ? <Candado /> : null}
-              </button>
-            );
-          })}
-        </div>
-        {g.activo ? (
-          <ul className="mt-2 grid grid-cols-2 gap-x-3 gap-y-0.5 text-[12px] text-muted">
-            {CATALOGO_CLOSET.filter((p) => !enCloset(p.acc, closet, vinculo)).map((p) => (
-              <li key={p.acc} className="truncate">
-                {ACCESORIO_LABEL[p.acc]}: {condicionPieza(p)}
-              </li>
-            ))}
-          </ul>
-        ) : null}
         {g.activo ? <ProximoDesbloqueo vinculo={vinculo} nombre={a.nombre} /> : null}
-        <label className="mt-3 flex items-center justify-between gap-3 text-[13.5px]">
-          Mostrar {prop}
-          <Switch checked={a.mostrarProp} onChange={(v) => onCambio({ mostrarProp: v })} label={`Mostrar ${prop}`} />
-        </label>
       </Bloque>
 
       <Bloque titulo="Personalidad">
@@ -667,34 +515,6 @@ function Propiedades({
     </div>
   );
 }
-
-function Muestras({ etiqueta, valor, onChange }: { etiqueta: string; valor: CharColor; onChange: (c: CharColor) => void }) {
-  return (
-    <div className="mb-2.5">
-      <p className="mb-1.5 text-[12.5px] text-muted">{etiqueta}</p>
-      <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label={`Color ${etiqueta.toLowerCase()}`}>
-        {CHAR_COLORS.map((c) => (
-          <button
-            key={c}
-            type="button"
-            role="radio"
-            aria-checked={valor === c}
-            aria-label={CHAR_COLOR_LABEL[c]}
-            title={CHAR_COLOR_LABEL[c]}
-            onClick={() => onChange(c)}
-            className={cn(
-              "focus-ring h-6 w-6 cursor-pointer rounded-full ring-1 ring-inset ring-black/10 transition-transform hover:scale-110",
-              valor === c && "ring-2 ring-fg ring-offset-2 ring-offset-card",
-            )}
-            style={{ background: charVar(c) }}
-          />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-const sameColores = (x: Colores, y: Colores) => x.primario === y.primario && x.secundario === y.secundario && x.detalle === y.detalle;
 
 function Candado() {
   return (

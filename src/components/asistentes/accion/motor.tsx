@@ -3,25 +3,27 @@
 /**
  * Motor de escenas animadas de Brote (ejercicios y hábitos).
  *
- * Una escena = el dibujo de Brote (su mismo rig: cuerpo, caparazón, hoja y panza, con los colores que
- * le diste) + piernas y brazos articulados + implementos, animados en bucle entre 2 o más poses clave
- * con animación SVG nativa (SMIL): no corre JavaScript en cada cuadro. Con «reducir movimiento» se
- * muestra la primera pose.
+ * Una escena = la máquina o los implementos + el Brote nuevo en vector limpio (un solo SVG, aprobado el
+ * 2026-12-01), animados en bucle entre 2 o más poses clave con animación SVG nativa (SMIL): no corre
+ * JavaScript en cada cuadro. El cuerpo se mueve entero (sube, baja, se inclina, se aplasta) y los brazos y
+ * las piernas se recrean solo para estas escenas, con los colores del Brote nuevo, para que agarre las
+ * manijas y empuje los pedales (codo y rodilla por cinemática inversa). Con «reducir movimiento» se muestra
+ * la primera pose.
  *
- * Coordenadas: viewBox 0 0 240 180, piso en y = 168 (los pies apoyan en y ≈ 166).
- *  - Cuerpo: centro `c`, giro `rot` (grados, horario; +90 = boca arriba con la cabeza a la derecha y el
- *    caparazón abajo; −90 = boca abajo con la cabeza a la izquierda y el caparazón arriba) y `s`
- *    (aplastar/estirar). Para ubicarlo por otro punto (la cadera, la espalda) está `anclar`.
- *  - Piernas: de la cadera al pie, con rodilla (dos tramos de PIERNA); brazos: del hombro a la mano,
- *    con codo (dos tramos de BRAZO). La rodilla y el codo se calculan solos (cinemática inversa) y se
- *    doblan hacia donde diga la escena (`rodillas`, `codos`). Si la mano o el pie quedan más lejos que
- *    el largo del miembro, el miembro se estira recto hasta ahí.
+ * Coordenadas: viewBox 0 0 240 180, piso en y = 168.
+ *  - Cuerpo: centro `c`, giro `rot` (grados, horario) y `s` (aplastar/estirar).
+ *  - Manos y pies de cada pose (`mI`, `mD`, `pI`, `pD`): ahí llegan los brazos y las piernas, los implementos y los
+ *    cables. `codos` y `rodillas` dicen hacia dónde se doblan.
  */
 import "../asistentes.css";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { RIGS, bloque } from "../figuras";
 import { COLORES_POR_DEFECTO, charVar, type Colores } from "@/lib/asistentes/tipos";
 import { cn } from "@/utils/cn";
+import { urlPersonaje, type PosePersonaje } from "@/components/personajes/Personaje";
+
+/** Caja del Brote nuevo en la escena (unidades del viewBox 240×180) */
+const CAJA: P = [128, 146];
 
 export type P = readonly [number, number];
 type S = readonly [number, number];
@@ -75,6 +77,10 @@ export interface Escena {
   boca?: Boca;
   sudor?: boolean;
   sombra?: boolean;
+  /** Implementos que van delante de Brote (por defecto todos van detrás) */
+  propsFrente?: string[];
+  /** Pose del Brote nuevo en la escena (por defecto «feliz»; leer usa «trabajando») */
+  poseBrote?: PosePersonaje;
   vista?: readonly [number, number, number, number];
 }
 
@@ -153,6 +159,11 @@ function preferencia(d: Doblez, lado: 0 | 1): P {
   }
 }
 
+/** Brazos y piernas recreados para las escenas, con los colores del Brote nuevo */
+const EXTREMIDAD = { borde: "#1b6504", brazo: "#cdf380", pierna: "#7bcd40", caparazon: "#7bcd40", placa: "#3da10b", panza: "#faf0af", lineaPanza: "#f2c84b", grosor: 1.75 };
+/** Cabeza (ícono aprobado, 496×532) en las escenas de ejercicio */
+const CABEZA: P = [66, 71];
+
 const r1 = (n: number) => Math.round(n * 10) / 10;
 
 function anim(valores: string[], dur: number) {
@@ -181,44 +192,6 @@ function useReducirMovimiento() {
   return reducir;
 }
 
-/* ───── Cara ───── */
-function OjosSvg({ modo }: { modo: Ojos }) {
-  const [a, b] = RIG.ojos;
-  const r = RIG.rOjo;
-  const tinta = "var(--char-ink)";
-  const trazo = (d: string, key: number) => <path key={key} d={d} style={{ fill: "none", stroke: tinta, strokeWidth: r * 0.34, strokeLinecap: "round", strokeLinejoin: "round" }} />;
-  if (modo === "felices") return <>{[a, b].map((p, i) => trazo(`M${p.x - r * 0.7} ${p.y + 3} Q${p.x} ${p.y - r * 0.8} ${p.x + r * 0.7} ${p.y + 3}`, i))}</>;
-  if (modo === "cerrados") return <>{[a, b].map((p, i) => trazo(`M${p.x - r * 0.7} ${p.y} Q${p.x} ${p.y + r * 0.6} ${p.x + r * 0.7} ${p.y}`, i))}</>;
-  if (modo === "esfuerzo")
-    return (
-      <>
-        {trazo(`M${a.x - r * 0.6} ${a.y - r * 0.55} L${a.x + r * 0.45} ${a.y} L${a.x - r * 0.6} ${a.y + r * 0.55}`, 0)}
-        {trazo(`M${b.x + r * 0.6} ${b.y - r * 0.55} L${b.x - r * 0.45} ${b.y} L${b.x + r * 0.6} ${b.y + r * 0.55}`, 1)}
-      </>
-    );
-  const dy = modo === "abajo" ? r * 0.35 : 0;
-  return (
-    <>
-      {[a, b].map((p, i) => (
-        <g key={i}>
-          <circle cx={p.x} cy={p.y} r={r} fill="var(--char-white)" />
-          <circle cx={p.x + 1} cy={p.y + 1 + dy} r={r * 0.55} fill={tinta} />
-          <circle cx={p.x + 4} cy={p.y - 3 + dy} r={r * 0.2} fill="var(--char-white)" />
-        </g>
-      ))}
-    </>
-  );
-}
-
-function BocaSvg({ modo }: { modo: Boca }) {
-  const { x, y } = RIG.boca;
-  const st = { fill: "none", stroke: "var(--char-ink)", strokeWidth: 4, strokeLinecap: "round" as const };
-  if (modo === "o") return <ellipse cx={x} cy={y + 2} rx={5} ry={6} fill="var(--char-ink)" />;
-  if (modo === "aprieta") return <path d={`M${x - 9} ${y + 2} H${x + 9}`} style={st} />;
-  if (modo === "linea") return <path d={`M${x - 6} ${y + 2} H${x + 6}`} style={st} />;
-  return <path d={`M${x - 9} ${y} Q${x} ${y + 9} ${x + 9} ${y}`} style={st} />;
-}
-
 /* ───── Escena ───── */
 export function EscenaBrote({ escena, size = 96, colores, className }: { escena: Escena; size?: number; colores?: Colores; className?: string }) {
   const uid = useId().replace(/[^a-zA-Z0-9]/g, "");
@@ -228,9 +201,9 @@ export function EscenaBrote({ escena, size = 96, colores, className }: { escena:
   const quieto = poses.length < 2;
   const dur = escena.dur;
   const p0 = poses[0];
+
   const codos = escena.codos ?? "abajo";
   const rodillas = escena.rodillas ?? "afuera";
-
   const hom = (i: 0 | 1, p: Pose) => aEscena(RIG_HOMBROS[i], p.c, p.rot ?? 0, p.s);
   const cad = (i: 0 | 1, p: Pose) => aEscena(CADERAS[i], p.c, p.rot ?? 0, p.s);
   const mano = (i: 0 | 1, p: Pose): P => (i === 0 ? p.mI : p.mD);
@@ -259,41 +232,63 @@ export function EscenaBrote({ escena, size = 96, colores, className }: { escena:
     if (quieto || vals.every((v) => v === vals[0])) return null;
     return <animateTransform attributeName="transform" type={type} {...anim(vals, dur)} />;
   };
-  /** Segmento animado entre dos puntos que cambian con la pose */
-  const segmento = (key: string, a: (p: Pose) => P, b: (p: Pose) => P, ancho: number, clase = "var(--a-primary-shade)") => {
+  /** Tramo animado con borde (dos líneas: el borde verde oscuro y el relleno encima) */
+  const tramo = (key: string, a: (p: Pose) => P, b: (p: Pose) => P, ancho: number, color: string) => {
     const a0 = a(p0);
     const b0 = b(p0);
-    return (
-      <line key={key} x1={r1(a0[0])} y1={r1(a0[1])} x2={r1(b0[0])} y2={r1(b0[1])} className="t" style={{ "--tc": clase, strokeWidth: ancho } as React.CSSProperties}>
+    const linea = (k: string, w: number, c: string) => (
+      <line key={k} x1={r1(a0[0])} y1={r1(a0[1])} x2={r1(b0[0])} y2={r1(b0[1])} stroke={c} strokeWidth={w} strokeLinecap="round">
         {A("x1", (p) => a(p)[0])}
         {A("y1", (p) => a(p)[1])}
         {A("x2", (p) => b(p)[0])}
         {A("y2", (p) => b(p)[1])}
       </line>
     );
-  };
-  const brazo = (i: 0 | 1) => (
-    <g key={`b${i}`}>
-      {segmento(`b${i}a`, (p) => hom(i, p), (p) => codo(i, p), RIG.brazo.rx * 2 * K)}
-      {segmento(`b${i}b`, (p) => codo(i, p), (p) => mano(i, p), RIG.brazo.rx * 1.8 * K)}
-    </g>
-  );
-  const pierna = (i: 0 | 1) => {
-    const f0 = pie(i, p0);
     return (
-      <g key={`p${i}`}>
-        {/* Piernas en el verde oscuro del caparazón: se distinguen del cuerpo claro */}
-        {segmento(`p${i}a`, (p) => cad(i, p), (p) => rodilla(i, p), 13 * K * 1.6, "var(--a-detail-shade)")}
-        {segmento(`p${i}b`, (p) => rodilla(i, p), (p) => pie(i, p), 11 * K * 1.6, "var(--a-detail-shade)")}
-        <ellipse className={RIG.pie} cx={r1(f0[0])} cy={r1(f0[1])} rx={15 * K} ry={7 * K}>
-          {A("cx", (p) => pie(i, p)[0])}
-          {A("cy", (p) => pie(i, p)[1])}
-        </ellipse>
+      <g key={key}>
+        {linea("b", ancho + EXTREMIDAD.grosor * 2, EXTREMIDAD.borde)}
+        {linea("r", ancho, color)}
       </g>
     );
   };
-  const brazoAtras = escena.brazoAtras === "I" ? 0 : escena.brazoAtras === "D" ? 1 : null;
-  const piernaAtras = escena.piernaAtras === "I" ? 0 : escena.piernaAtras === "D" ? 1 : null;
+  /** Mano o pie: óvalo con borde que sigue al extremo del miembro */
+  const punta = (key: string, f: (p: Pose) => P, rx: number, ry: number, color: string) => {
+    const f0 = f(p0);
+    return (
+      <ellipse key={key} cx={r1(f0[0])} cy={r1(f0[1])} rx={rx} ry={ry} fill={color} stroke={EXTREMIDAD.borde} strokeWidth={EXTREMIDAD.grosor}>
+        {A("cx", (p) => f(p)[0])}
+        {A("cy", (p) => f(p)[1])}
+      </ellipse>
+    );
+  };
+  const brazo = (i: 0 | 1) => (
+    <g key={`b${i}`}>
+      {tramo(`b${i}a`, (p) => hom(i, p), (p) => codo(i, p), 9, EXTREMIDAD.brazo)}
+      {tramo(`b${i}b`, (p) => codo(i, p), (p) => mano(i, p), 8, EXTREMIDAD.brazo)}
+    </g>
+  );
+  const pierna = (i: 0 | 1) => (
+    <g key={`p${i}`}>
+      {tramo(`p${i}a`, (p) => cad(i, p), (p) => rodilla(i, p), 10, EXTREMIDAD.pierna)}
+      {tramo(`p${i}b`, (p) => rodilla(i, p), (p) => pie(i, p), 9, EXTREMIDAD.pierna)}
+    </g>
+  );
+
+  /** Lo que se mueve con el cuerpo: centro, giro y aplastado de cada pose */
+  const cuerpoAnimado = (hijos: ReactNode) => (
+    <g transform={`translate(${r1(p0.c[0])} ${r1(p0.c[1])})`}>
+      {AT("translate", (p) => `${r1(p.c[0])} ${r1(p.c[1])}`)}
+      <g transform={`rotate(${p0.rot ?? 0})`}>
+        {AT("rotate", (p) => String(p.rot ?? 0))}
+        <g transform={p0.s ? `scale(${p0.s[0]} ${p0.s[1]})` : undefined}>
+          {AT("scale", (p) => `${p.s?.[0] ?? 1} ${p.s?.[1] ?? 1}`)}
+          {hijos}
+        </g>
+      </g>
+    </g>
+  );
+  // En los ejercicios Brote se arma (cabeza + torso + brazos y piernas); en los hábitos va el dibujo completo
+  const armado = !escena.poseBrote;
 
   const prop = (id: string) => {
     const q0 = p0.q?.[id] ?? [0, 0, 0];
@@ -313,11 +308,13 @@ export function EscenaBrote({ escena, size = 96, colores, className }: { escena:
       </g>
     );
   };
+  // De pie o sentado, la base del dibujo va donde iban los pies (si no, flota sobre el piso); acostado, centrado
+  const pieY0 = (pie(0, p0)[1] + pie(1, p0)[1]) / 2;
+  const bajo = Math.abs(p0.rot ?? 0) < 30 ? Math.min(Math.max(pieY0 - p0.c[1] + 3, CAJA[1] * 0.3), CAJA[1] * 0.7) : CAJA[1] * 0.42;
   const ids = Object.keys(escena.props ?? {});
-  const idsAtras = ids.filter((id) => escena.propsAtras?.includes(id));
-  const idsFrente = ids.filter((id) => !escena.propsAtras?.includes(id));
-  const ojosPorPose = poses.map((p) => p.ojos ?? escena.ojos ?? "felices");
-  const ojosDistintos = [...new Set(ojosPorPose)];
+  // Las máquinas e implementos quedan como estaban: detrás solo los marcados en propsAtras
+  const idsAtras = ids.filter((id) => escena.propsAtras?.includes(id) && !escena.propsFrente?.includes(id));
+  const idsFrente = ids.filter((id) => !idsAtras.includes(id));
   const vista = escena.vista ?? [0, 0, 240, 180];
 
   return (
@@ -366,43 +363,30 @@ export function EscenaBrote({ escena, size = 96, colores, className }: { escena:
             </line>
           );
         })}
-        {piernaAtras !== null ? pierna(piernaAtras) : null}
-        {brazoAtras !== null ? brazo(brazoAtras) : null}
-        {escena.piernasDelante ? null : ([0, 1] as const).filter((i) => i !== piernaAtras).map(pierna)}
-        {/* Cuerpo */}
-        <g transform={`translate(${r1(p0.c[0])} ${r1(p0.c[1])})`}>
-          {AT("translate", (p) => `${r1(p.c[0])} ${r1(p.c[1])}`)}
-          <g transform={`rotate(${p0.rot ?? 0})`}>
-            {AT("rotate", (p) => String(p.rot ?? 0))}
-            <g transform={p0.s ? `scale(${p0.s[0]} ${p0.s[1]})` : undefined}>
-              {AT("scale", (p) => `${p.s?.[0] ?? 1} ${p.s?.[1] ?? 1}`)}
-              <g transform={`scale(${K}) translate(${-C[0]} ${-C[1]})`}>
-                {RIG.atras({ fino: size > 72, mostrarProp: true, uid })}
-                <path className="f-p" d={bloque(RIG.cuerpo)} />
-                <g clipPath={`url(#${uid}-cuerpo)`}>
-                  <ellipse className="f-ps" cx={RIG.cuerpo.cx + RIG.cuerpo.w * 0.2} cy={RIG.cuerpo.top + RIG.cuerpo.h + 8} rx={RIG.cuerpo.w * 0.78} ry={RIG.cuerpo.h * 0.36} />
-                </g>
-                {RIG.frente({ fino: size > 72, mostrarProp: true, uid })}
-                {ojosDistintos.map((o) => (
-                  <g key={o} opacity={ojosPorPose[0] === o ? 1 : 0}>
-                    {ojosDistintos.length > 1 && !quieto ? (
-                      <animate attributeName="opacity" values={[...ojosPorPose, ojosPorPose[0]].map((x) => (x === o ? "1" : "0")).join(";")} dur={`${dur}s`} repeatCount="indefinite" calcMode="discrete" />
-                    ) : null}
-                    <OjosSvg modo={o} />
-                  </g>
-                ))}
-                <BocaSvg modo={escena.boca ?? "sonrisa"} />
-                {escena.sudor ? (
-                  <path d="M132 58 Q138 68 132 72 Q126 68 132 58 Z" fill="var(--char-tear, #8fd3ff)" opacity="0.9">
-                    {reducir ? null : <animate attributeName="opacity" values="0;0.9;0" dur={`${dur * 2}s`} repeatCount="indefinite" />}
-                  </path>
-                ) : null}
-              </g>
-            </g>
-          </g>
-        </g>
-        {escena.piernasDelante ? ([0, 1] as const).filter((i) => i !== piernaAtras).map(pierna) : null}
-        {([0, 1] as const).filter((i) => i !== brazoAtras).map(brazo)}
+        {armado ? (
+          <>
+            {/* Piernas detrás del cuerpo */}
+            {([0, 1] as const).map(pierna)}
+            {/* Brote de ejercicio: cabeza aprobada (ícono) + torso y caparazón con el mismo estilo */}
+            {cuerpoAnimado(
+              <>
+                <ellipse cx={7} cy={13} rx={29} ry={25} fill={EXTREMIDAD.caparazon} stroke={EXTREMIDAD.borde} strokeWidth={EXTREMIDAD.grosor} />
+                <path d="M7 -10 V36 M-14 6 Q7 0 30 6 M-12 24 Q7 18 28 24" fill="none" stroke={EXTREMIDAD.placa} strokeWidth={EXTREMIDAD.grosor} strokeLinecap="round" />
+                <rect x={-24} y={-8} width={48} height={44} rx={20} fill={EXTREMIDAD.brazo} stroke={EXTREMIDAD.borde} strokeWidth={EXTREMIDAD.grosor} />
+                <ellipse cx={0} cy={15} rx={13} ry={15} fill={EXTREMIDAD.panza} />
+                <path d="M-8 10 H8 M-9 17 H9 M-7 24 H7" fill="none" stroke={EXTREMIDAD.lineaPanza} strokeWidth={1.2} strokeLinecap="round" />
+              </>,
+            )}
+            {/* Brazos delante del torso */}
+            {([0, 1] as const).map(brazo)}
+            {cuerpoAnimado(<image href={urlPersonaje("brote", "icono")} x={-CABEZA[0] / 2} y={-CABEZA[1] + 4} width={CABEZA[0]} height={CABEZA[1]} preserveAspectRatio="xMidYMid meet" />)}
+            {([0, 1] as const).map((i) => punta(`pie${i}`, (p) => pie(i, p), 8, 4.5, EXTREMIDAD.pierna))}
+            {([0, 1] as const).map((i) => punta(`mano${i}`, (p) => mano(i, p), 5.5, 5.5, EXTREMIDAD.brazo))}
+          </>
+        ) : (
+          // Hábitos (agua, leer): el dibujo completo aprobado, sin extremidades extra
+          cuerpoAnimado(<image href={urlPersonaje("brote", escena.poseBrote ?? "feliz")} x={-CAJA[0] / 2} y={r1(bajo - CAJA[1])} width={CAJA[0]} height={CAJA[1]} preserveAspectRatio="xMidYMid meet" />)
+        )}
         {idsFrente.map(prop)}
         {escena.frente}
       </svg>

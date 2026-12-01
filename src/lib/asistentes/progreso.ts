@@ -206,18 +206,16 @@ export function vinculoDeXP(xp: number) {
   return { nivel: v, xp, desde, hasta, pct: v >= 10 ? 100 : Math.round(((xp - desde) / (hasta - desde)) * 100) };
 }
 
-/** Lo que desbloquea cada nivel de vínculo en el editor */
-export type Desbloqueo = { vinculo: number; tipo: "combinacion" | "accesorio" | "pose"; valor: string; label: string };
+/**
+ * Lo que desbloquea cada nivel de vínculo: poses del personaje para ver en el escenario del editor.
+ * (Con los dibujos en vector limpio ya no hay colores ni accesorios que personalizar.)
+ */
+export type Desbloqueo = { vinculo: number; tipo: "pose"; valor: string; label: string };
 export const DESBLOQUEOS: Desbloqueo[] = [
-  { vinculo: 2, tipo: "combinacion", valor: "1", label: "Segunda combinación de color" },
-  { vinculo: 3, tipo: "accesorio", valor: "gafas", label: "Gafas" },
-  { vinculo: 4, tipo: "combinacion", valor: "2", label: "Tercera combinación de color" },
-  { vinculo: 5, tipo: "accesorio", valor: "gorro", label: "Gorro" },
-  { vinculo: 6, tipo: "accesorio", valor: "audifonos", label: "Audífonos" },
-  { vinculo: 7, tipo: "accesorio", valor: "bufanda", label: "Bufanda" },
-  { vinculo: 8, tipo: "pose", valor: "idle-alterna", label: "Pose normal alternativa" },
-  { vinculo: 9, tipo: "combinacion", valor: "3", label: "Cuarta combinación de color" },
-  { vinculo: 10, tipo: "combinacion", valor: "dorada", label: "Combinación dorada" },
+  { vinculo: 2, tipo: "pose", valor: "saludando", label: "Pose «Saludando»" },
+  { vinculo: 4, tipo: "pose", valor: "pensando", label: "Pose «Pensando»" },
+  { vinculo: 6, tipo: "pose", valor: "trabajando", label: "Pose «Trabajando»" },
+  { vinculo: 8, tipo: "pose", valor: "celebrando", label: "Pose «Celebrando»" },
 ];
 export const vinculoRequerido = (tipo: Desbloqueo["tipo"], valor: string) => DESBLOQUEOS.find((d) => d.tipo === tipo && d.valor === valor)?.vinculo ?? 1;
 

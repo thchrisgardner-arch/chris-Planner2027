@@ -221,7 +221,7 @@ export const FICHAS: Record<AsistenteId, Ficha> = {
   tic: {
     id: "tic",
     nombre: "Tic",
-    animal: "Gallo",
+    animal: "Pingüino",
     modulo: "Calendario",
     href: "/calendario",
     funcion: "Agenda del día, vencimientos y choques de horario.",
