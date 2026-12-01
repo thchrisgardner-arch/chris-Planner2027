@@ -1,7 +1,9 @@
 "use client";
 
 import "./asistentes.css";
-import { Personaje } from "@/components/personajes/Personaje";
+import type { PosePersonaje } from "@/components/personajes/Personaje";
+import { PersonajeVivo, datosCara } from "@/components/personajes/PersonajeVivo";
+import { ojoDePunto, type CaraGenerada, type DatosCara } from "@/components/personajes/Cara";
 import { poseNueva } from "@/lib/asistentes/poseNueva";
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react";
 import { cn } from "@/utils/cn";
@@ -40,7 +42,7 @@ const MODULO: Record<AsistenteId, string> = {
  * Las 8 poses de cuerpo completo. `idle` toma la actitud base de cada personaje (rig.idle);
  * el resto es común y se adapta a la anatomía de cada rig.
  */
-const POSES: Record<Exclude<Pose, "idle">, PoseCfg> = {
+export const POSES: Record<Exclude<Pose, "idle">, PoseCfg> = {
   feliz: { brazos: { modo: "colgar", a: 30 }, ojos: { modo: "feliz" }, boca: "sonrisa" },
   celebrando: { brazos: { modo: "colgar", a: 162 }, ojos: { modo: "feliz" }, boca: "abierta", cuerpo: { y: -6 }, fx: ["destellos"] },
   orgulloso: { brazos: { modo: "cintura" }, ojos: { modo: "abierto", tapa: 0.52, mirada: [0, -0.7] }, boca: "sonrisa", cuerpo: { rot: -3, sy: 1.02 } },
@@ -155,15 +157,52 @@ const MOVS: Mov[] = ["ladeado", "ladeado-der", "giro", "agachado", "puntillas", 
 
 const shade = (c: string) => `var(--char-${c}-shade)`;
 
+
 /**
- * Asistente: misma API de siempre, pero dibuja el personaje nuevo en vector limpio (<Personaje>, aprobado el
- * 2026-12-01). El momento o la expresión se traducen a una de las 8 poses (lib/asistentes/poseNueva.ts) y a
- * 48 px o menos se usa el ícono. Colores, accesorio, ángulo, ojos, boca y crecimiento ya no cambian el dibujo.
+ * Cara para la pose: null = la cara aprobada de la pose; si la expresión o el momento piden otros ojos (o cejas de
+ * enojo), los ojos y la boca de la cara anterior en el estilo nuevo. Celebrando y saludando siempre llevan la suya
+ * (su boca abierta deja la panza de la boca dibujada).
  */
-export function Asistente({ id, size = 96, pose, expresion, momento, animado = true, celebrar, nombre, decorativo, className }: AsistenteProps) {
+export function caraPara(pose: PosePersonaje, cfg: PoseCfg, datos: DatosCara | null): CaraGenerada | null {
+  if (!datos || pose === "celebrando" || pose === "saludando") return null;
+  // Ojos que trae dibujados la pose: de punto (abiertos) o, si no, los de su ánimo
+  const natural = ojoDePunto(datos.ojos[0]) && ojoDePunto(datos.ojos[1]) ? "abierto" : pose === "dormido" ? "cerrado" : "feliz";
+  const o = cfg.ojos;
+  const igual = o.modo === natural && o.ceja !== "enojo" && !(natural === "abierto" && (o.tapa ?? 0) > 0.45);
+  if (igual) return null;
+  // El párpado a medio bajar y la ceja escéptica del rig anterior se ven bravos con los ojos de punto: se omiten
+  const tapa = (o.tapa ?? 0) > 0.45 ? o.tapa : undefined;
+  const ceja = o.ceja === "esceptico" ? undefined : o.ceja;
+  return { ojos: o.modo, tapa, ceja, grande: o.grande, mirada: o.mirada, boca: cfg.boca };
+}
+
+/**
+ * Asistente: misma API de siempre, con los personajes nuevos en vector limpio (aprobados el 2026-12-01).
+ * El momento o la expresión eligen una de las 8 poses (lib/asistentes/poseNueva.ts; a 48 px o menos, el ícono) y,
+ * si el personaje tiene la cara separada, la cara se anima como en el rig anterior: parpadeo, mirada que sigue el
+ * cursor, ojos y boca de cada expresión, movimientos en reposo y entradas.
+ */
+export function Asistente({ id, size = 96, pose, expresion, momento, animado = true, interactivo, entrada, celebrar, nombre, decorativo, className }: AsistenteProps) {
   const poseFinal = poseNueva({ momento, expresion: pose ?? expresion ?? null, size });
   const etiqueta = nombre ? `${nombre}, ${poseFinal === "icono" ? "asistente" : poseFinal}` : undefined;
-  return <Personaje nombre={id} pose={poseFinal} tamano={size} animado={animado} decorativo={decorativo} alt={etiqueta} rebote={celebrar} className={className} />;
+  // Ojos, boca y movimiento de la cara anterior para esta expresión o momento
+  const cfg: PoseCfg & { idleMov?: "respira" | "asiente" | "rebota" | "flota" } = momento ? momentoCfg(RIGS[id], momento, POSES) : poseCfg(RIGS[id], pose ?? expresion ?? "idle");
+  return (
+    <PersonajeVivo
+      nombre={id}
+      pose={poseFinal}
+      tamano={size}
+      cara={caraPara(poseFinal, cfg, datosCara(id, poseFinal))}
+      animado={animado}
+      interactivo={interactivo}
+      idleMov={cfg.idleMov}
+      entrada={entrada}
+      rebote={celebrar}
+      decorativo={decorativo}
+      alt={etiqueta}
+      className={className}
+    />
+  );
 }
 
 /** Dibujo anterior por capas (se borra al terminar el reemplazo) */

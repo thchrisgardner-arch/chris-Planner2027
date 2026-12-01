@@ -115,6 +115,15 @@ Descartado: dibujar las placas de Brote como líneas (`detalle`) — salían en 
 2. **Editor de asistentes**: se quitan colores y accesorios; queda nombre, tono y avisos. Los desbloqueos por vínculo pasan a otras recompensas.
 3. `/dev/personajes` ya muestra las 48 poses nuevas (`<Personaje>` lee `public/personajes/svg/`, que se llena con `scripts/personajes-limpio/publicar.cjs`).
 
+## Personajes vivos (en curso, 2026-12-01)
+
+El usuario quiere que los nuevos tengan todas las animaciones y expresiones de los anteriores. Prueba con Centavo:
+- `scripts/personajes-limpio/caras.cjs [nombre]` separa la cara de cada pose: `<pose>.cuerpo.svg` (sin ojos ni boca) y `src/components/personajes/caras/<nombre>.json` (anclas y piezas originales). Los ojos son el par de piezas de tinta parecidas a la misma altura; la boca, la que queda entre ellos más abajo (más la lengua rosada).
+- `<PersonajeVivo>` + `<Cara>`: parpadeo (ojos de punto), mirada que sigue el cursor y miradas al azar, ojos y boca de cada expresión y momento en el estilo nuevo (tinta, trazo 13; la configuración sale de `poseCfg`/`momentoCfg` del rig anterior), movimientos en reposo (ladeado, giro, agachado, puntillas, asoma, gesto), movimiento del momento (respira, asiente, rebota, flota), entradas (pop, asomarse, caer) y rebote.
+- Con la expresión natural de la pose se ve la cara aprobada (`caraPara` en `Asistente.tsx`); celebrando y saludando siempre usan la suya.
+- Prueba en `/dev/personajes/vivo`. **Esperando aprobación** antes de pasar a los otros 5 (`node scripts/personajes-limpio/caras.cjs` y agregarlos a `CARAS` en `PersonajeVivo.tsx`).
+- Sin hacer (decidir con el usuario): brazos que se mueven solos y los 5 ángulos.
+
 ## Avance del reemplazo (2026-12-01, sin commitear)
 
 Hecho:
