@@ -1,0 +1,55 @@
+/*
+ * Notas de Pendientes: 4 colores, todos de la paleta (tokens de los asistentes y del tema).
+ * Contraste del texto ≥ 4,5:1 en claro y en oscuro.
+ */
+.nota {
+  --nota-bg: var(--char-lime-soft);
+  --nota-fg: #154a15; /* verde muy oscuro: 8,9:1 sobre --char-lime-soft */
+  --nota-sub: #2a5c2a; /* textos pequeños: 6,7:1 */
+  --nota-borde: var(--char-lime-soft-shade);
+  --nota-anillo: #2a5c2a;
+  background: var(--nota-bg);
+  color: var(--nota-fg);
+  border: 1px solid var(--nota-borde);
+}
+.nota[data-color="verde"] {
+  --nota-bg: var(--char-lime);
+  --nota-fg: var(--char-ink);
+  --nota-sub: #143814; /* 8:1 */
+  --nota-borde: var(--char-lime-shade);
+  --nota-anillo: var(--char-ink);
+}
+.nota[data-color="gris"] {
+  --nota-bg: var(--color-card);
+  --nota-fg: var(--color-fg);
+  --nota-sub: var(--color-muted);
+  --nota-borde: var(--color-line-strong);
+  --nota-anillo: var(--color-fg);
+}
+.nota[data-color="gris-oscuro"] {
+  --nota-bg: var(--char-charcoal);
+  --nota-fg: var(--char-cream);
+  --nota-sub: #c9c4b4; /* 8,6:1 sobre carbón */
+  --nota-borde: #575757;
+  --nota-anillo: var(--char-cream);
+}
+
+/* Oscuro: el verde suave pasa a un verde profundo con texto claro; el gris oscuro se separa del fondo */
+:root[data-theme="dark"] .nota[data-color="verde-suave"],
+:root[data-theme="dark"] .nota:not([data-color]) {
+  --nota-bg: #173a1b;
+  --nota-fg: var(--char-lime-soft);
+  --nota-sub: #a9e5a9;
+  --nota-borde: #2b5a31;
+  --nota-anillo: var(--char-lime-soft);
+}
+:root[data-theme="dark"] .nota[data-color="gris-oscuro"] {
+  --nota-bg: #2e2e2e;
+  --nota-borde: #474747;
+}
+
+/* Muestras de color del selector */
+.muestra-nota {
+  border: 1px solid var(--nota-borde);
+  background: var(--nota-bg);
+}

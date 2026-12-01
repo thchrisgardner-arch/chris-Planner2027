@@ -29,6 +29,7 @@ export const MOMENTO_DE_EVENTO: Record<TipoAccion, Momento> = {
   "hito-racha": "en-racha",
   "reparar-racha": "feliz",
   enfoque: "trabajando",
+  pendiente: "aprobando",
   "semana-entreno": "celebrando",
 };
 

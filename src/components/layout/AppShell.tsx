@@ -14,6 +14,7 @@ import { Avatar, NotificationsButton } from "./HeaderActions";
 import { GamificacionProvider } from "@/modules/asistentes/Gamificacion";
 import { CapaReacciones, PildorasProgreso, ReaccionNegativa } from "@/modules/asistentes/Protagonismo";
 import { CapturaRapida } from "@/modules/captura/CapturaRapida";
+import { NuevaNotaGlobal } from "@/modules/pendientes/NuevaNota";
 import { GenerarPagosFijos } from "@/modules/finance/GenerarPagosFijos";
 import { Diferido } from "@/components/Diferido";
 import { isOnboardingDone } from "@/lib/onboarding";
@@ -130,6 +131,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <ReaccionNegativa />
           <GenerarPagosFijos />
           <CapturaRapida />
+          <NuevaNotaGlobal />
           <PrecargarRutas />
           <Diferido espera={400}>
             <CapaCelebraciones />

@@ -2,7 +2,9 @@
 
 import { formatoPrecio } from "@/lib/monedas";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeftRight, CalendarDays, FolderKanban, Gift, ListTodo, PiggyBank, Search, Target, X } from "lucide-react";
+import { ArrowLeftRight, CalendarDays, FolderKanban, Gift, ListTodo, PiggyBank, Search, StickyNote, Target, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { almacenPendientes, coincide } from "@/lib/pendientes/pendientes";
 import { useData } from "@/lib/store/DataProvider";
 import { useForms, type FormRequest } from "@/components/providers/FormsProvider";
 import { formatCOP } from "@/utils/money";
@@ -16,13 +18,18 @@ interface Hit {
   title: string;
   meta: string;
   Icon: typeof Search;
-  form: FormRequest;
+  /** Abre el formulario del registro… */
+  form?: FormRequest;
+  /** …o lleva a una pantalla (los pendientes no tienen formulario) */
+  href?: string;
 }
 
-/** Buscador global: movimientos, tareas, proyectos, wishlist, eventos, metas y objetivos. */
+/** Buscador global: movimientos, tareas, pendientes, proyectos, wishlist, eventos, metas y objetivos. */
 export function GlobalSearch({ className }: { className?: string }) {
   const { db } = useData();
   const open = useForms();
+  const router = useRouter();
+  const pendientes = almacenPendientes.useValor().notas;
   const [q, setQ] = useState("");
   const [focus, setFocus] = useState(false);
   const [active, setActive] = useState(0);
@@ -58,18 +65,23 @@ export function GlobalSearch({ className }: { className?: string }) {
       if (has(t.description) || has(t.category))
         out.push({ id: t.id, group: "Movimientos", title: t.description, meta: `${formatCOP(t.amount)} · ${formatShortDate(t.date)}`, Icon: ArrowLeftRight, form: { kind: "transaction", record: t } });
     for (const t of db.tasks) if (has(t.name)) out.push({ id: t.id, group: "Tareas", title: t.name, meta: t.due_date ? formatShortDate(t.due_date) : "Sin fecha", Icon: ListTodo, form: { kind: "task", record: t } });
+    // Pendientes: texto, mini lista y etiqueta (los archivados también, por si buscas algo viejo)
+    for (const n of pendientes)
+      if (coincide(n, q))
+        out.push({ id: n.id, group: "Pendientes", title: n.texto, meta: [n.etiqueta, n.hecho ? "Hecha" : n.archivado ? "Archivada" : null].filter(Boolean).join(" · ") || "Pendiente", Icon: StickyNote, href: n.archivado ? "/pendientes" : `/pendientes?nota=${n.id}` });
     for (const p of db.projects) if (has(p.name) || has(p.category)) out.push({ id: p.id, group: "Proyectos", title: p.name, meta: p.category ?? "Proyecto", Icon: FolderKanban, form: { kind: "project", record: p } });
     for (const w of db.wishlist_items) if (has(w.name)) out.push({ id: w.id, group: "Wishlist", title: w.name, meta: formatoPrecio(w), Icon: Gift, form: { kind: "wish", record: w } });
     for (const e of db.calendar_events) if (has(e.title)) out.push({ id: e.id, group: "Calendario", title: e.title, meta: formatShortDate(e.date), Icon: CalendarDays, form: { kind: "event", record: e } });
     for (const g of db.savings_goals) if (has(g.name)) out.push({ id: g.id, group: "Ahorros", title: g.name, meta: formatCOP(g.target_amount), Icon: PiggyBank, form: { kind: "savings", record: g } });
     for (const g of db.annual_goals) if (has(g.title)) out.push({ id: g.id, group: "Objetivos", title: g.title, meta: `${g.progress} %`, Icon: Target, form: { kind: "goal", record: g } });
     return out.slice(0, 9);
-  }, [q, db]);
+  }, [q, db, pendientes]);
 
   const choose = (h: Hit) => {
     setFocus(false);
     setQ("");
-    open(h.form);
+    if (h.href) router.push(h.href);
+    else if (h.form) open(h.form);
   };
 
   const show = focus && q.trim().length >= 2;

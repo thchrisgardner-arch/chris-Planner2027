@@ -11,6 +11,7 @@
  */
 import { calcularRacha, type EventoXP, type Progreso } from "@/lib/asistentes/progreso";
 import type { ClaveDoc } from "./tipos";
+import { fusionarPendientes, type DatosPendientes } from "@/lib/pendientes/pendientes";
 
 type Obj = Record<string, unknown>;
 const esObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -108,6 +109,8 @@ export function fusionarDoc(clave: ClaveDoc, local: unknown, remoto: unknown, ho
       return unirPorId(local, remoto);
     case "documentos":
       return fusionarDocumentos(local, remoto);
+    case "pendientes":
+      return fusionarPendientes(local as unknown as DatosPendientes, remoto as unknown as DatosPendientes);
     default:
       return local;
   }

@@ -10,6 +10,7 @@ import type { TipoCaptura } from "@/lib/captura/interpretar";
 import { nuevoDelPanel } from "@/lib/atajoNuevo";
 import { lazy, Suspense, useEffect, useSyncExternalStore } from "react";
 import { cuandoLibre } from "@/utils/cuandoLibre";
+import { abrirNuevaNota } from "@/modules/pendientes/abrirNota";
 
 const Panel = lazy(() => import("./PanelCaptura").then((m) => ({ default: m.Panel })));
 
@@ -63,7 +64,7 @@ const suscribir = (f: () => void) => {
   return () => oyentes.delete(f);
 };
 
-/** Atajos globales: Ctrl+K / ⌘K siempre; N cuando no se está escribiendo ni hay un diálogo abierto. */
+/** Atajos globales: Ctrl+K / ⌘K abre la captura; N (sin estar escribiendo ni con un diálogo abierto) abre «Nueva nota pendiente». */
 function useAtajos() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -80,10 +81,10 @@ function useAtajos() {
       const dialogoAbierto = [...document.querySelectorAll('[role="dialog"][aria-modal="true"]')].some((d) => !d.closest("[inert]"));
       if (escribiendo || dialogoAbierto) return;
       e.preventDefault();
-      // Dentro de un panel de proyecto, N crea en ese panel
+      // Dentro de un panel de proyecto, N crea en ese panel; en el resto, una nota pendiente
       const local = nuevoDelPanel();
       if (local) local();
-      else abrirCaptura();
+      else abrirNuevaNota();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);

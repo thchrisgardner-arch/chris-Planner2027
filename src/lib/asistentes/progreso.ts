@@ -42,7 +42,8 @@ export type TipoAccion =
   | "hito-racha"
   | "reparar-racha"
   | "enfoque"
-  | "semana-entreno";
+  | "semana-entreno"
+  | "pendiente";
 
 export const TABLA_XP: Record<TipoAccion, { xp: number; label: string; asistente: AsistenteId | "principal"; grupo: string; tope?: number }> = {
   movimiento: { xp: 5, label: "Registrar un gasto o una transferencia", asistente: "centavo", grupo: "movimiento", tope: 30 },
@@ -66,6 +67,7 @@ export const TABLA_XP: Record<TipoAccion, { xp: number; label: string; asistente
   "hito-racha": { xp: 0, label: "Llegar a un hito de racha (3, 7, 14, 30… días): de +10 a +500 XP", asistente: "brote", grupo: "racha" },
   "reparar-racha": { xp: -100, label: "Reparar la racha (por cada día perdido)", asistente: "principal", grupo: "racha" },
   enfoque: { xp: 10, label: "Completar un bloque de enfoque (máx. 4 al día)", asistente: "tuerca", grupo: "enfoque", tope: 40 },
+  pendiente: { xp: 2, label: "Tachar un pendiente (máx. 10 XP al día)", asistente: "tuerca", grupo: "pendiente", tope: 10 },
   "semana-entreno": { xp: XP_SEMANA_ENTRENO, label: "Completar tu semana de entrenamiento", asistente: "brote", grupo: "semana-entreno" },
 };
 
@@ -429,7 +431,7 @@ export function reconciliar(prev: Progreso, db: Database, today: string, princip
   const conservados = prev.eventos.filter((e) => {
     // Las misiones y la meta del día se revisan en el paso 3
     // Los hitos y las reparaciones de racha ya ganados/pagados no se revierten
-    if (e.tipo === "revision-semanal" || e.tipo === "enfoque" || e.refId.startsWith("demo:") || TIPOS_DEL_DIA.includes(e.tipo) || e.tipo === "hito-racha" || e.tipo === "reparar-racha")
+    if (e.tipo === "revision-semanal" || e.tipo === "enfoque" || e.tipo === "pendiente" || e.refId.startsWith("demo:") || TIPOS_DEL_DIA.includes(e.tipo) || e.tipo === "hito-racha" || e.tipo === "reparar-racha")
       return true;
     if (e.tipo === "aporte-ahorro" || e.tipo === "avance-objetivo") {
       const ok = vivos.has(e.refId.split(":").slice(0, 2).join(":"));

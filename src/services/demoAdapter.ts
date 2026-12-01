@@ -9,6 +9,47 @@ import type { DataAdapter } from "./types";
 import { almacenEntrenos, type Carga, type MarcasHabito, type MotivoEntreno } from "@/lib/salud/entrenos";
 import { GRUPOS, puntajeGeneral, puntajes, rangoDe, type Cargas } from "@/lib/salud/fuerza";
 import { GRUPO_DE } from "@/lib/salud/entrenamiento";
+import { almacenPendientes, type ColorNota, type Pendiente } from "@/lib/pendientes/pendientes";
+
+/**
+ * Notas de Pendientes del demo (las del mockup): dos fijadas, una mini lista, la llave del baño con
+ * 34 días (para que salga el aviso de Tuerca) y una hecha hoy. Solo en memoria.
+ */
+function sembrarPendientesDemo(today: string) {
+  if (typeof window === "undefined") return;
+  const hace = (d: number, h = "15:00") => `${addDays(today, -d)}T${h}:00.000Z`;
+  const lista = (id: string, items: [string, boolean][]) => items.map(([texto, hecho], k) => ({ id: `${id}-${k}`, texto, hecho }));
+  const n = (id: string, texto: string, color: ColorNota, dias: number, extra: Partial<Pendiente> = {}): Pendiente => ({
+    id,
+    texto,
+    color,
+    fijado: false,
+    hecho: false,
+    archivado: false,
+    creadoEn: hace(dias),
+    actualizadoEn: hace(dias),
+    ...extra,
+  });
+  const notas: Pendiente[] = [
+    n("demo-soat", "Pagar el SOAT de la moto", "verde", 3, { etiqueta: "Moto", fijado: true }),
+    n("demo-mercado", "Mercado del sábado", "verde-suave", 1, {
+      etiqueta: "Compras",
+      fijado: true,
+      checklist: lista("demo-mercado", [["Huevos", true], ["Plátanos", false], ["Café", false], ["Arepas", false]]),
+    }),
+    n("demo-nevera", "Llamar al técnico de la nevera", "gris", 5, { etiqueta: "Casa" }),
+    n("demo-andres", "Responderle a Andrés lo del arriendo", "gris-oscuro", 2, { etiqueta: "Casa" }),
+    n("demo-llave", "Arreglar la llave del baño", "verde-suave", 34, { etiqueta: "Casa" }),
+    n("demo-odontologo", "Pedir cita con el odontólogo", "gris", 8, { etiqueta: "Salud" }),
+    n("demo-taladro", "Devolverle el taladro a Carlos", "gris-oscuro", 12),
+    n("demo-mama", "Cumpleaños de mamá", "verde", 6, {
+      etiqueta: "Familia",
+      checklist: lista("demo-mama", [["Comprar el regalo", false], ["Reservar el restaurante", false]]),
+    }),
+    n("demo-bombillo", "Cambiar el bombillo del cuarto", "gris", 4, { etiqueta: "Casa", hecho: true, hechoEn: `${today}T14:00:00.000Z` }),
+  ];
+  almacenPendientes.guardar({ version: 1, notas, borrados: {}, avisos: {} });
+}
 
 const USER = "demo-user";
 let seq = 0;
@@ -196,6 +237,7 @@ function seed(): { db: Database; profile: Profile } {
   }
   logs.push({ ...base(), habit_id: habits[1].id, date: today });
   sembrarEntrenosDemo(habits[0].id, habits[0].days, logs, today, r);
+  sembrarPendientesDemo(today);
 
   const credito = { ...base(), creditor: "Bancolombia", type: "credito_libre" as const, total_amount: 12_000_000, pending_amount: 7_420_000, installment_amount: 520_000, installments: 36, installments_paid: 14, interest_rate: 1.6, payment_day: 15, due_date: null, overdue_amount: 0, overdue_days: 0, status: "activa" as const, notes: "Crédito para la remodelación" };
   const tarjetaNu = { ...base(), creditor: "Nu", type: "tarjeta_credito" as const, total_amount: 2_400_000, pending_amount: 1_830_000, installment_amount: 310_000, installments: null, installments_paid: 0, interest_rate: 2.1, payment_day: Number(addDays(today, 2).slice(8, 10)), due_date: null, overdue_amount: 0, overdue_days: 0, status: "activa" as const, notes: null };

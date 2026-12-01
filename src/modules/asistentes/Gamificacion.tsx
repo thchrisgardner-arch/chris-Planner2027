@@ -140,6 +140,8 @@ interface Valor {
   completarRevision: () => void;
   /** Bloque de enfoque terminado: +10 XP con tope diario. Devuelve la XP ganada. */
   registrarEnfoque: (refId: string) => number;
+  /** Tachar un pendiente: +2 XP, máx. 10 al día; la misma nota nunca suma dos veces */
+  registrarPendiente: (refId: string) => number;
   /** Día difícil (chequeo de ánimo): hoy solo 2 misiones en vez de 3 */
   suavizarDia: () => void;
   posponerRevision: () => void;
@@ -385,6 +387,14 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
     registrarEnfoque: (refId) => {
       const prev = leer();
       const { next, ev } = agregarEvento(prev, "enfoque", refId, today, "tuerca");
+      if (!ev) return 0;
+      guardar(next);
+      emitir(prev, next, [ev], false);
+      return ev.xp;
+    },
+    registrarPendiente: (refId) => {
+      const prev = leer();
+      const { next, ev } = agregarEvento(prev, "pendiente", refId, today, "tuerca");
       if (!ev) return 0;
       guardar(next);
       emitir(prev, next, [ev], false);

@@ -3,6 +3,8 @@
 import Link from "@/components/Enlace";
 import { BadgeCheck, Bell, Database as DataIcon, LogOut, Settings, Plus, UserRound, ArrowUpRight } from "lucide-react";
 import { abrirCaptura } from "@/modules/captura/CapturaRapida";
+import { abrirNuevaNota } from "@/modules/pendientes/abrirNota";
+import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { MenuItem, Popover } from "@/components/ui/Popover";
 import { useData } from "@/lib/store/DataProvider";
@@ -203,10 +205,12 @@ export function NotificationsButton({ pill }: { pill?: boolean }) {
  * completos siguen a un toque desde ahí ("O abre un formulario").
  */
 export function QuickAdd({ compact, fab }: { compact?: boolean; fab?: boolean }) {
+  // En Pendientes, el «+» del celular pega una nota directamente
+  const enPendientes = usePathname()?.startsWith("/pendientes");
   return fab ? (
     <button
-      onClick={() => abrirCaptura()}
-      aria-label="Crear nuevo"
+      onClick={() => (enPendientes ? abrirNuevaNota() : abrirCaptura())}
+      aria-label={enPendientes ? "Nueva nota pendiente" : "Crear nuevo"}
       aria-haspopup="dialog"
       data-tour="agregar"
       className="focus-ring grid h-14 w-14 shrink-0 cursor-pointer place-items-center rounded-full bg-fg text-on-fg transition-transform duration-200 active:scale-95"

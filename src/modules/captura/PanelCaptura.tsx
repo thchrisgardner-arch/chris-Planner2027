@@ -8,7 +8,9 @@
 import { MOMENTO_DE_LUGAR } from "@/lib/asistentes/momentos";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cerrarCaptura, quitarPuente, opcionesCaptura, type OpcionesCaptura } from "./CapturaRapida";
-import { ArrowLeftRight, CalendarPlus, FolderPlus, Gift, ListTodo, PiggyBank, Repeat, Target, Wallet } from "lucide-react";
+import { ArrowLeftRight, CalendarPlus, FolderPlus, Gift, ListTodo, PiggyBank, Repeat, StickyNote, Target, Wallet } from "lucide-react";
+import { almacenPendientes, crear as crearPendiente } from "@/lib/pendientes/pendientes";
+import { abrirNuevaNota } from "@/modules/pendientes/abrirNota";
 import { useForms, type FormRequest } from "@/components/providers/FormsProvider";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
@@ -39,6 +41,7 @@ const ASISTENTE_DE: Record<TipoCaptura, AsistenteId> = {
   "pago-fijo": "centavo",
   habito: "brote",
   tarea: "tuerca",
+  pendiente: "tuerca",
   evento: "tic",
   deseo: "antojo",
 };
@@ -184,6 +187,8 @@ export function Panel() {
         return p.dias?.length === 7 ? "Todos los días. Sin afán, pero constante." : `${listaDias(p.dias ?? [])}. Sin afán, pero constante.`;
       case "tarea":
         return cuando ? `A la lista, para ${cuando}.` : "A la lista. Sin fecha por ahora.";
+      case "pendiente":
+        return "A tus pendientes. Sin fecha, sin afán.";
       case "evento":
         return `Agendado para ${cuando || "hoy"}${p.hora ? ` a las ${p.hora}` : ""}.`;
       case "deseo":
@@ -268,6 +273,8 @@ export function Panel() {
           type: (EVENTO_TIPOS.some((t) => t.value === p.categoria) ? p.categoria : "personal") as EventType,
           notes: null,
         });
+      } else if (p.tipo === "pendiente") {
+        almacenPendientes.cambiar((d) => crearPendiente(d, { texto: desc }, new Date().toISOString()).datos);
       } else if (p.tipo === "tarea") {
         await insert("tasks", { name: desc, description: null, project_id: p.proyectoId, parent_task_id: null, due_date: p.fecha, priority: "media", status: "pendiente" });
       } else if (p.tipo === "deseo") {
@@ -359,6 +366,17 @@ export function Panel() {
                 O abre un formulario
               </p>
               <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3" role="group" aria-labelledby="captura-formularios">
+                <button
+                  type="button"
+                  onClick={() => {
+                    cerrarCaptura();
+                    abrirNuevaNota();
+                  }}
+                  className="focus-ring flex min-h-11 cursor-pointer items-center gap-2.5 rounded-[14px] bg-card px-3 text-left text-[13.5px] transition-colors hover:bg-elev"
+                >
+                  <StickyNote size={17} aria-hidden className="shrink-0 text-muted" />
+                  Pendiente
+                </button>
                 {FORMULARIOS.map(({ kind, label, Icono }) => (
                   <button
                     key={kind}

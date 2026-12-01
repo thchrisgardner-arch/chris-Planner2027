@@ -10,6 +10,13 @@ interface Toast {
   id: number;
   kind: "success" | "error";
   message: string;
+  /** Botón opcional en el aviso (p. ej. «Deshacer») */
+  accion?: AccionToast;
+}
+
+export interface AccionToast {
+  label: string;
+  onClick: () => void;
 }
 
 interface ConfirmOptions {
@@ -20,7 +27,7 @@ interface ConfirmOptions {
 }
 
 interface FeedbackValue {
-  toast: (message: string, kind?: Toast["kind"]) => void;
+  toast: (message: string, kind?: Toast["kind"], accion?: AccionToast) => void;
   confirm: (opts: ConfirmOptions) => Promise<boolean>;
 }
 
@@ -32,10 +39,11 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
   const resolver = useRef<((v: boolean) => void) | null>(null);
   const counter = useRef(0);
 
-  const toast = useCallback((message: string, kind: Toast["kind"] = "success") => {
+  const toast = useCallback((message: string, kind: Toast["kind"] = "success", accion?: AccionToast) => {
     const id = ++counter.current;
-    setToasts((t) => [...t, { id, kind, message }]);
-    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 6000 : 3200);
+    setToasts((t) => [...t, { id, kind, message, accion }]);
+    // Con «Deshacer» el aviso dura más, para alcanzar a tocarlo
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), kind === "error" ? 6000 : accion ? 7000 : 3200);
   }, []);
 
   const confirm = useCallback((opts: ConfirmOptions) => {
@@ -99,6 +107,18 @@ export function FeedbackProvider({ children }: { children: React.ReactNode }) {
               <CircleAlert size={20} className="mt-px shrink-0 text-danger" />
             )}
             <p className="flex-1 leading-snug">{t.message}</p>
+            {t.accion ? (
+              <button
+                type="button"
+                className="focus-ring -my-0.5 shrink-0 cursor-pointer rounded-full px-1 font-semibold underline underline-offset-4"
+                onClick={() => {
+                  t.accion!.onClick();
+                  setToasts((all) => all.filter((x) => x.id !== t.id));
+                }}
+              >
+                {t.accion.label}
+              </button>
+            ) : null}
             <button
               className="cursor-pointer text-dim hover:text-fg"
               onClick={() => setToasts((all) => all.filter((x) => x.id !== t.id))}

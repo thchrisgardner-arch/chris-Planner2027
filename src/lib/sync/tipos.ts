@@ -27,6 +27,7 @@ export const CLAVES_DOC = [
   "documentos",
   "presupuestos",
   "entrenos",
+  "pendientes",
 ] as const;
 export type ClaveDoc = (typeof CLAVES_DOC)[number];
 
@@ -49,6 +50,7 @@ export const CLAVE_LOCAL: Record<ClaveDoc, string> = {
   documentos: "lifeos:documentos",
   presupuestos: "lifeos:presupuestos",
   entrenos: "lifeos:entrenos",
+  pendientes: "lifeos:pendientes",
 };
 
 export type DocRemoto = { clave: ClaveDoc; data: unknown; updated_at: string; deleted_at: string | null; client_id: string | null };
