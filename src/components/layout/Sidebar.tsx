@@ -2,7 +2,7 @@
 
 import { almacenPendientes, almacenSync } from "@/lib/sync/almacenes";
 import Link from "@/components/Enlace";
-import { useMemo } from "react";
+import { Fragment, useMemo } from "react";
 import { ArrowLeftRight, LogOut, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { olvidarEleccion } from "@/lib/espacio";
 import { useData } from "@/lib/store/DataProvider";
@@ -104,7 +104,10 @@ export function SidebarContent({ expanded = true, onNavigate }: { expanded?: boo
     <>
       <nav className={cn("flex flex-col gap-1.5", !expanded && "items-center")} aria-label="Principal">
         {MAIN_NAV.map((item) => (
-          <RielItem key={item.href} item={item} expanded={expanded} count={counts[item.href]} hint={badgeHint[item.href]} onNavigate={onNavigate} />
+          <Fragment key={item.href}>
+            {item.separadorAntes ? <hr aria-hidden className={cn("my-1 h-px shrink-0 border-0 bg-line", expanded ? "mx-1.5 self-stretch" : "w-8")} /> : null}
+            <RielItem item={item} expanded={expanded} count={counts[item.href]} hint={badgeHint[item.href]} onNavigate={onNavigate} />
+          </Fragment>
         ))}
       </nav>
       <div className={cn("mt-auto flex flex-col gap-1.5 pt-6", !expanded && "items-center")}>

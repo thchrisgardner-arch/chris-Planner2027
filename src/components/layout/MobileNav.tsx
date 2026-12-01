@@ -7,7 +7,7 @@ import { Menu, X } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { PildorasProgreso } from "@/modules/asistentes/Protagonismo";
 import { Logo } from "./Logo";
-import { MAIN_NAV, isActive } from "./nav";
+import { BOTTOM_NAV, isActive } from "./nav";
 import { SidebarContent } from "./Sidebar";
 import { Avatar, NotificationsButton, QuickAdd } from "./HeaderActions";
 
@@ -89,7 +89,7 @@ export function MobileDrawer({ open, onClose }: { open: boolean; onClose: () => 
 /** Navegación inferior en celular: píldora flotante + botón "+" negro. */
 export function BottomNav({ onMore }: { onMore: () => void }) {
   const pathname = usePathname();
-  const items = MAIN_NAV.slice(0, 4);
+  const items = BOTTOM_NAV;
   return (
     <nav
       aria-label="Navegación rápida"
