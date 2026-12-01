@@ -24,7 +24,8 @@ function Tile({ size, children }: { size: number; children: React.ReactNode }) {
 
 /** Logo del banco si se reconoce por el nombre de la cuenta; si no, ícono del tipo de cuenta. */
 export function AccountIcon({ account, size = 24 }: { account: Pick<Account, "name" | "type">; size?: number }) {
-  const bank = detectStoreInText(account.name, ["banco"]);
+  // PSE es un medio de pago (no está entre los bancos), pero puede ser el nombre de una cuenta
+  const bank = detectStoreInText(account.name, ["banco"]) ?? (/^\s*pse\s*$/i.test(account.name) ? findBrand("pse") : undefined);
   if (bank) return <StoreLogo store={bank} size={size} />;
   const Icon = TYPE_ICONS[account.type] ?? Landmark;
   return (

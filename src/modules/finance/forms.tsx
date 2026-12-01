@@ -18,7 +18,7 @@ import {
 } from "./constants";
 import { accountBalance } from "./selectors";
 import { StoreLogo } from "@/components/ui/StoreLogo";
-import { BANK_PRESETS, detectStoreInText, findStore } from "@/modules/other/stores";
+import { BANK_PRESETS, detectStoreInText, findStore, normalize } from "@/modules/other/stores";
 import { AccountIcon } from "@/components/ui/BrandIcons";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useForms } from "@/components/providers/FormsProvider";
@@ -31,6 +31,17 @@ import { CampoImagenMeta } from "./MetasAhorro";
 
 /** Bancos que se pueden crear al vuelo desde el selector de cuenta. */
 const QUICK_BANKS = ["nequi", "nu", "morse", "plata"];
+
+/** Cuentas que siempre se ofrecen en el selector (se crean al guardar si aún no existen). */
+const QUICK_FIJAS: { key: string; name: string; type: AccountType }[] = [
+  { key: "efectivo", name: "Efectivo", type: "efectivo" },
+  { key: "pse", name: "PSE", type: "banco" },
+  { key: "tarjeta", name: "Tarjeta de crédito", type: "tarjeta_credito" },
+];
+const mismoNombre = (a: string, b: string) => normalize(a).trim() === normalize(b);
+/** La cuenta que ya hace las veces de Efectivo, PSE o Tarjeta de crédito (mismo nombre, o la de tipo efectivo) */
+const cuentaFija = (accounts: Account[], f: (typeof QUICK_FIJAS)[number]) =>
+  accounts.find((a) => mismoNombre(a.name, f.name)) ?? (f.type === "efectivo" ? accounts.find((a) => a.type === "efectivo") : undefined);
 
 type Errors = Record<string, string>;
 const toInput = (n: number | null | undefined) => (n == null ? "" : formatAmountInput(String(Math.abs(n))));
@@ -106,7 +117,12 @@ export function TransactionForm({
 
   // Bancos sugeridos que aún no tienes como cuenta
   const suggestions = QUICK_BANKS.filter((id) => !db.accounts.some((a) => detectStoreInText(a.name, ["banco"])?.id === id));
+  const fijas = QUICK_FIJAS.filter((f) => !cuentaFija(db.accounts, f));
   const accountIconFor = (v: string) => {
+    if (v.startsWith("fija:")) {
+      const f = QUICK_FIJAS.find((x) => x.key === v.slice(5));
+      return f ? <AccountIcon account={f} /> : null;
+    }
     if (v.startsWith("new:")) {
       const b = findStore(v.slice(4));
       return b ? <AccountIcon account={{ name: b.name, type: "banco" }} /> : null;
@@ -118,6 +134,15 @@ export function TransactionForm({
   const pickAccount = (v: string, set: (id: string) => void) => set(v);
   /** Al guardar: crea la cuenta nueva elegida (saldo inicial $0, se ajusta luego) y devuelve su id. */
   const resolveAccount = async (v: string) => {
+    if (v.startsWith("fija:")) {
+      const f = QUICK_FIJAS.find((x) => x.key === v.slice(5));
+      if (!f) throw new Error("No se reconoció la cuenta elegida.");
+      const existente = cuentaFija(db.accounts, f);
+      if (existente) return existente.id;
+      const row = await insert("accounts", { name: f.name, type: f.type, initial_balance: 0, currency: "COP" });
+      toast(`Cuenta ${f.name} creada con saldo inicial $0. Ajústalo en Finanzas → Cuentas.`);
+      return row.id;
+    }
     if (!v.startsWith("new:")) return v;
     const bank = findStore(v.slice(4));
     if (!bank) throw new Error("No se reconoció el banco elegido.");
@@ -132,7 +157,13 @@ export function TransactionForm({
     toast(`Cuenta ${bank.name} creada con saldo inicial $0. Ajústalo en Finanzas → Cuentas.`);
     return row.id;
   };
-  const nuevaCuenta = [accountId, type === "transferencia" ? toAccountId : ""].find((v) => v.startsWith("new:"));
+  const nuevaCuenta = [accountId, type === "transferencia" ? toAccountId : ""].find((v) => v.startsWith("new:") || v.startsWith("fija:"));
+  const nombreNueva = nuevaCuenta?.startsWith("fija:") ? QUICK_FIJAS.find((x) => x.key === nuevaCuenta.slice(5))?.name : findStore(nuevaCuenta?.slice(4))?.name;
+  const opcionesFijas = fijas.map((f) => (
+    <option key={f.key} value={`fija:${f.key}`}>
+      {f.name}
+    </option>
+  ));
   const submit = async () => {
     const e: Errors = {};
     const value = parseCOP(amount);
@@ -200,6 +231,8 @@ export function TransactionForm({
         onChange={(v) => {
           setType(v);
           setCategory("");
+          // Efectivo, PSE y Tarjeta de crédito solo se ofrecen en gastos
+          if (v !== "gasto" && accountId.startsWith("fija:")) setAccountId(db.accounts[0]?.id ?? "");
         }}
         options={[
           { value: "gasto", label: "Gasto" },
@@ -242,6 +275,8 @@ export function TransactionForm({
                   {a.name}
                 </option>
               ))}
+              {/* Efectivo, PSE y Tarjeta de crédito: solo para gastos */}
+              {type === "gasto" ? opcionesFijas : null}
               {suggestions.map((b) => (
                 <option key={b} value={`new:${b}`}>
                   {`Agregar ${findStore(b)?.name ?? b}`}
@@ -297,7 +332,7 @@ export function TransactionForm({
       ) : null}
       {nuevaCuenta ? (
         <p className="-mt-2 text-[12.5px] text-muted">
-          Al guardar se crea la cuenta {findStore(nuevaCuenta.slice(4))?.name} con saldo inicial $0 (lo ajustas en Finanzas → Cuentas).
+          Al guardar se crea la cuenta {nombreNueva} con saldo inicial $0 (lo ajustas en Finanzas → Cuentas).
         </p>
       ) : null}
       {/* Lo que casi nunca se usa queda plegado para no hacer scroll */}
