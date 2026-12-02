@@ -15,7 +15,8 @@ import { useToday } from "@/hooks/useToday";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
 import { getMensajeAsistente } from "@/lib/asistentes/motor";
-import { ANIMO_LABEL, poseDeAnimo } from "@/lib/asistentes/animo";
+import { ANIMO_LABEL } from "@/lib/asistentes/animo";
+import { estadoDeAnimo } from "@/lib/asistentes/mapeoLegado";
 import { ASISTENTE_IDS, type AsistenteId, type Pose } from "@/lib/asistentes/tipos";
 import { resumenSemanal } from "@/lib/asistentes/resumenSemana";
 import { formatCOP } from "@/utils/money";
@@ -186,7 +187,7 @@ function ModalRevision({ abierta, onClose }: { abierta: boolean; onClose: () => 
         </>
       ) : paso === 1 ? (
         <div className="flex items-center gap-4 rounded-[20px] bg-card p-4">
-          <Asistente id={menor} size={96} pose={poseDeAnimo(sm.animo, today)} colores={am.colores} accesorio={am.accesorio} mostrarProp={am.mostrarProp} nombre={am.nombre} />
+          <Asistente id={menor} size={96} estado={estadoDeAnimo(sm.animo, today)} colores={am.colores} accesorio={am.accesorio} mostrarProp={am.mostrarProp} nombre={am.nombre} />
           <div className="min-w-0">
             <p className="text-[13px] text-muted">
               {FICHAS[menor].modulo} · salud {sm.puntaje ?? "sin datos"} · {ANIMO_LABEL[sm.animo].toLowerCase()}

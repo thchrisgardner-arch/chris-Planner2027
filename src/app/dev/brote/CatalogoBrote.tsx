@@ -2,15 +2,25 @@
 
 import { useState } from "react";
 import { EscenaBrote } from "@/components/asistentes/accion/motor";
-import { ESCENAS_EJERCICIO, ESCENAS_HABITO } from "@/components/asistentes/accion/escenas";
+import { ESCENAS_HABITO } from "@/components/asistentes/accion/escenas";
+import { Asistente } from "@/components/asistentes/Asistente";
+import { ejerciciosBrote, extrasBrote } from "@/lib/asistentes/catalogo";
 
 export function CatalogoBrote() {
-  const todas = [...Object.entries(ESCENAS_EJERCICIO), ["Tomar agua", ESCENAS_HABITO.agua] as const, ["Leer", ESCENAS_HABITO.leer] as const];
+  const todas = [["Tomar agua", ESCENAS_HABITO.agua] as const, ["Leer", ESCENAS_HABITO.leer] as const];
   const [ver, setVer] = useState<string | null>(null);
   const sel = todas.find(([n]) => n === ver)?.[1];
   return (
     <div className="mx-auto max-w-[1200px] p-6">
-      <h1 className="text-[24px] font-bold">Brote en acción · {todas.length} escenas</h1>
+      <h1 className="text-[24px] font-bold">Brote en acción · {ejerciciosBrote.length} ejercicios, {extrasBrote.length} extras y {todas.length} escenas</h1>
+      <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[...ejerciciosBrote.map((e) => ["ejercicio", e] as const), ...extrasBrote.map((e) => ["extra", e] as const)].map(([tipo, e]) => (
+          <div key={`${tipo}-${e.slug}`} className="card flex flex-col items-center p-3">
+            <Asistente personaje="brote" estado={`${tipo}:${e.slug}`} tamano="lg" />
+            <span className="mt-1 text-center text-[13px] font-medium">{e.nombre}</span>
+          </div>
+        ))}
+      </div>
       {sel ? (
         <div className="card mt-4 p-4" data-detalle={ver}>
           <div className="flex items-center justify-between">

@@ -35,7 +35,6 @@ import type { Carga } from "@/lib/salud/entrenos";
 const textoCarga = (ejercicio: string, c: Carga) =>
   esPorTiempo(ejercicio) ? `${c.reps} s` : c.kg ? `${String(c.kg).replace(".", ",")} kg × ${c.reps}` : `× ${c.reps}`;
 import { BroteEnAccion } from "@/components/asistentes/accion/BroteEnAccion";
-import { ESCENAS_EJERCICIO } from "@/components/asistentes/accion/escenas";
 
 const LUGARES: { value: Lugar; label: string }[] = [
   { value: "gym", label: "Gimnasio" },
@@ -279,7 +278,7 @@ export function EntrenamientoPanel() {
                         const contenido = (
                           <>
                             {/* Brote haciendo el ejercicio (animado; quieto con «reducir movimiento») */}
-                            <BroteEnAccion escena={ESCENAS_EJERCICIO[e.nombre]} size={76} className="-my-1 rounded-[10px] bg-bg" />
+                            <BroteEnAccion nombre={e.nombre} respaldo="expresion:vamos" size={76} className="-my-1 rounded-[10px] bg-bg" />
                             <span className="min-w-0 flex-1">
                               <span className="line-clamp-2 text-[14px] leading-snug">{e.nombre}</span>
                               {anotable ? (

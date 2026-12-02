@@ -5,12 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import Link from "@/components/Enlace";
 import { ArrowUpRight, X } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
+import { ESTADO_DE_EXPRESION_VIEJA, ESTADO_RACHA_ROTA, ESTADO_RECORDATORIO, estadoDeAnimo } from "@/lib/asistentes/mapeoLegado";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
 import { getMensajeAsistente } from "@/lib/asistentes/motor";
-import { ANIMO_LABEL, poseDeAnimo } from "@/lib/asistentes/animo";
+import { ANIMO_LABEL } from "@/lib/asistentes/animo";
 import { REACCION } from "@/lib/asistentes/reacciones";
 import { ASISTENTE_IDS, type AsistenteId } from "@/lib/asistentes/tipos";
 import { addDays, relativeDay } from "@/utils/dates";
@@ -53,7 +54,7 @@ export function HeroAsistente({ nombreUsuario }: { nombreUsuario?: string }) {
     () => getMensajeAsistente(id, { db, today, tono: a.tono, forzarSalud: g.demo ? g.forzarSalud : undefined, presupuestos }),
     [id, db, today, a.tono, g.demo, g.forzarSalud, presupuestos],
   );
-  const pose = a.expresion !== "idle" ? a.expresion : msg.expresion;
+  const pose = a.expresion !== "idle" ? ESTADO_DE_EXPRESION_VIEJA[a.expresion] : estadoDeAnimo(g.saludes[id].animo, today);
   const radiante = g.general.animo === "radiante";
   const animo = msg.animo ? ANIMO_LABEL[msg.animo].toLowerCase() : "";
 
@@ -62,10 +63,10 @@ export function HeroAsistente({ nombreUsuario }: { nombreUsuario?: string }) {
       {/* Personaje grande que sobresale del borde superior */}
       <div className="-mt-16 flex justify-center lg:-mt-24 lg:justify-start">
         <div className="hidden lg:block">
-          <Asistente id={id} size={230} pose={pose} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={elegido ? 1 : 0} />
+          <Asistente id={id} size={230} estado={pose} prioridad colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={elegido ? 1 : 0} />
         </div>
         <div className="lg:hidden">
-          <Asistente id={id} size={168} pose={pose} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo />
+          <Asistente id={id} size={168} estado={pose} prioridad colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo />
         </div>
       </div>
 
@@ -102,7 +103,7 @@ export function HeroAsistente({ nombreUsuario }: { nombreUsuario?: string }) {
                 onClick={() => setElegido(x)}
                 className={cn("focus-ring grid h-11 w-11 cursor-pointer place-items-center rounded-full transition-colors", sel ? "bg-bg ring-2 ring-fg" : "bg-bg/70 hover:bg-bg")}
               >
-                <Asistente id={x} size={32} pose={poseDeAnimo(s.animo, today)} colores={estado.ajustes[x].colores} animado={false} fx={false} decorativo />
+                <Asistente id={x} size={32} estado="pose:icono" colores={estado.ajustes[x].colores} animado={false} fx={false} decorativo />
               </button>
             );
           })}
@@ -241,7 +242,7 @@ export function ReaccionNegativa() {
   return (
     <div className="fixed inset-x-3 bottom-24 z-[85] flex justify-center md:inset-x-auto md:bottom-6 md:right-6">
       <div role="status" aria-live="polite" className="flex w-full max-w-[380px] items-center gap-3 rounded-[22px] bg-bg p-3 shadow-[0_0_0_1px_var(--color-line)] animate-in">
-        <Asistente id={visible.id} size={64} pose={visible.pose} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} decorativo />
+        <Asistente id={visible.id} size={64} estado={visible.id === "tic" ? ESTADO_RECORDATORIO : ESTADO_RACHA_ROTA} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} decorativo />
         <div className="min-w-0 flex-1">
           <p className="text-[14px] text-fg">{visible.texto}</p>
           <Link href={visible.accion.href} onClick={() => setVisible(null)} className="focus-ring mt-2 inline-flex h-8 items-center gap-1 rounded-full bg-fg px-3 text-[12.5px] font-medium text-on-fg">

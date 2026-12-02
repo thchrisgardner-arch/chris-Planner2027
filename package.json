@@ -4,12 +4,16 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/optimizar-asistentes.mjs && node --no-warnings scripts/verificar-asistentes.mjs",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
     "test:db": "node supabase/pruebas/migraciones.mjs && node supabase/pruebas/negocio.mjs",
-    "datos:parametros": "node scripts/generar-parametros-sql.mjs"
+    "datos:parametros": "node scripts/generar-parametros-sql.mjs",
+    "asistentes:optimizar": "node scripts/optimizar-asistentes.mjs",
+    "asistentes:verificar": "node --no-warnings scripts/verificar-asistentes.mjs",
+    "asistentes:ejercicios": "node scripts/generar-ejercicios-brote.mjs"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
@@ -42,6 +46,7 @@
     "@types/web-push": "^3.6.4",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
+    "sharp": "^0.35.6",
     "tailwindcss": "4.3.3",
     "typescript": "^5",
     "vitest": "^3.2.7"

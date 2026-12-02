@@ -22,6 +22,7 @@ import { cn } from "@/utils/cn";
 import { completion, isScheduled, logFor, streak } from "./selectors";
 import { BroteEnAccion } from "@/components/asistentes/accion/BroteEnAccion";
 import { escenaDeHabito } from "@/components/asistentes/accion/escenas";
+import { ejercicioDeTexto } from "@/lib/asistentes/catalogo";
 
 type Vista = "habitos" | "entrenamiento" | "alimentacion";
 const VISTAS: { value: Vista; label: string }[] = [
@@ -127,9 +128,9 @@ function HabitCard({ habit, today }: { habit: Habit; today: string }) {
     <Card>
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          {/* Tomar agua y leer: Brote lo hace; los demás hábitos, su punto de color */}
-          {escenaDeHabito(habit.name) ? (
-            <BroteEnAccion escena={escenaDeHabito(habit.name)} size={80} className="-my-2 rounded-[14px] bg-bg" />
+          {/* Ejercicios con GIF, tomar agua y leer: Brote lo hace; los demás hábitos, su punto de color */}
+          {ejercicioDeTexto(habit.name) || escenaDeHabito(habit.name) ? (
+            <BroteEnAccion nombre={habit.name} escena={escenaDeHabito(habit.name)} size={80} className="-my-2 rounded-[14px] bg-bg" />
           ) : (
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: habit.color }} aria-hidden />
           )}

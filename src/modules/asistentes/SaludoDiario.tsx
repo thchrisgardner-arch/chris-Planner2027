@@ -9,6 +9,7 @@ import { createPortal } from "react-dom";
 import Link from "@/components/Enlace";
 import { Check, ShieldCheck, Wrench } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
+import { ESTADO_RACHA_ROTA } from "@/lib/asistentes/mapeoLegado";
 import { Button } from "@/components/ui/Button";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
@@ -105,7 +106,7 @@ export function SaludoDiario() {
         className="relative w-full max-w-[420px] overflow-hidden rounded-[28px] bg-bg px-6 pb-6 pt-5 text-center animate-in"
       >
         <div className="mx-auto flex items-end justify-center gap-1">
-          <Asistente id={id} size={150} pose={pose} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} />
+          <Asistente id={id} size={150} estado={pose === "triste" ? ESTADO_RACHA_ROTA : pose === "celebrando" ? "pose:celebrando" : "pose:saludando"} prioridad colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} />
           <div className="mb-4 flex flex-col items-center">
             <IconoRacha size={60} apagado={!hoyHecho && r.actual === 0} />
             <span className="figure mt-1 text-[34px] leading-none" aria-label={`Racha de ${r.actual} días`}>

@@ -5,7 +5,8 @@ import { MOMENTO_DE_EXPRESION, MOMENTO_DE_LUGAR } from "@/lib/asistentes/momento
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "@/components/Enlace";
 import { ArrowUpRight, X } from "lucide-react";
-import { Asistente } from "@/components/asistentes/Asistente";
+import { Asistente, useReaccionBreve } from "@/components/asistentes/Asistente";
+import { ESTADO_DE_EXPRESION_VIEJA, estadoDeAnimo } from "@/lib/asistentes/mapeoLegado";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
 import { useAsistentes } from "@/lib/asistentes/estado";
@@ -41,6 +42,7 @@ export function TarjetaAsistentePrincipal() {
   const id = estado.principal;
   const a = estado.ajustes[id];
   const msg = useMensaje(id);
+  const g = useGamificacion();
   if (estado.ocultoInicio === today) return null;
   const conAvisos = a.avisos !== "nunca";
 
@@ -50,7 +52,9 @@ export function TarjetaAsistentePrincipal() {
         id={id}
         size={96}
         colores={a.colores}
-        momento={MOMENTO_DE_EXPRESION[a.expresion !== "idle" ? a.expresion : msg.expresion]}
+        momento={a.expresion !== "idle" ? MOMENTO_DE_EXPRESION[a.expresion] : undefined}
+        estado={a.expresion !== "idle" ? undefined : estadoDeAnimo(g.saludes[id].animo, today)}
+        prioridad
         accesorio={a.accesorio}
         mostrarProp={a.mostrarProp}
         nombre={a.nombre}
@@ -103,17 +107,20 @@ export function AsistenteModulo({ id, celebrar, oculto }: { id: AsistenteId; cel
   const a = estado.ajustes[id];
   const msg = useMensaje(id);
   const [abierto, setAbierto] = useState(false);
+  const today = useToday();
+  // Logro: celebra al instante y a los 3 s vuelve a su ánimo
+  const reaccionando = useReaccionBreve(celebrar);
   if (!a.activo || oculto) return null;
 
   const conBurbuja = a.avisos !== "nunca" && msg.prioridad > 0;
-  const pose = celebrar ? "celebrando" : a.expresion !== "idle" ? a.expresion : msg.expresion;
   const salud = g.saludes[id];
+  const estadoAsis = reaccionando ? "pose:celebrando" : a.expresion !== "idle" ? ESTADO_DE_EXPRESION_VIEJA[a.expresion] : estadoDeAnimo(salud.animo, today);
   const v = g.vinculos[id];
   const color = salud.animo === "radiante" || salud.animo === "feliz" ? "bg-brand" : salud.animo === "tranquilo" ? "bg-warn-fill" : "bg-line-strong";
 
   return (
     <div className="mt-4 flex items-center gap-3">
-      <Asistente id={id} size={72} pose={pose} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={celebrar} />
+      <Asistente id={id} size={72} estado={estadoAsis} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={celebrar} />
       <div className="min-w-0 flex-1">
         {conBurbuja ? (
           <button
