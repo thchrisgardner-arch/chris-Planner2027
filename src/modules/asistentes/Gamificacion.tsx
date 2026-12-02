@@ -111,6 +111,8 @@ export type Celebracion =
   | { tipo: "reparada"; dias: number }
   /* Fase 5 */
   | { tipo: "coronacion"; asistente: AsistenteId }
+  /** Paquete v2: el vínculo pasa a Crece (4) o Experto (7); Leyenda (10) es la coronación */
+  | { tipo: "etapa"; asistente: AsistenteId; etapa: "crece" | "experto" }
   | { tipo: "closet"; acc: Accesorio; condicion: string }
   /* Fase 4: meta de ahorro completada */
   | { tipo: "ahorro"; xp: number };
@@ -259,6 +261,7 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
         const a = vinculoDeXP(vA[id]).nivel;
         const b = vinculoDeXP(vB[id]).nivel;
         if (b > a) for (const d of DESBLOQUEOS.filter((x) => x.vinculo > a && x.vinculo <= b)) cola.push({ tipo: "desbloqueo", asistente: id, item: d });
+        if (b < 10 && crecimientoDeVinculo(b) !== crecimientoDeVinculo(a)) cola.push({ tipo: "etapa", asistente: id, etapa: crecimientoDeVinculo(b) as "crece" | "experto" });
         if (a < 10 && b >= 10) cola.push({ tipo: "coronacion", asistente: id });
       }
       // Recomendar la app: justo después de un momento positivo, nunca tras uno negativo

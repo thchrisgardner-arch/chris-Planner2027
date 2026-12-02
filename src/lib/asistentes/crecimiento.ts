@@ -1,6 +1,6 @@
 /**
  * Etapas de crecimiento (Fase 5), derivadas del vínculo 1–10 que ya existe:
- * Inicial 1–3 · Crece 4–6 · Experto 7–9 · Rey 10.
+ * Inicial 1–3 · Crece 4–6 · Experto 7–9 · Leyenda 10 (clave «rey»).
  * El personaje nunca cambia de forma ni de tamaño: cada etapa solo suma detalles encima.
  */
 import { createContext, useContext } from "react";
@@ -13,7 +13,7 @@ export const CRECIMIENTO_LABEL: Record<EtapaCrecimiento, string> = {
   inicial: "Inicial",
   crece: "Crece",
   experto: "Experto",
-  rey: "Rey",
+  rey: "Leyenda",
 };
 
 export const RANGO_CRECIMIENTO: Record<EtapaCrecimiento, [number, number]> = {

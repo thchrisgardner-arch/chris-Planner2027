@@ -8,6 +8,8 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { BarChart } from "@/components/ui/viz";
 import { Asistente } from "@/components/asistentes/Asistente";
+import { ETAPAS_VINCULO, etapaVinculo, NOMBRE_ETAPA } from "@/lib/asistentes/catalogo";
+import type { EtapaCrecimiento } from "@/lib/asistentes/crecimiento";
 import { useToday } from "@/hooks/useToday";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
@@ -329,6 +331,39 @@ function Logros({ className }: { className?: string }) {
   );
 }
 
+/**
+ * Las 4 etapas del vínculo (Inicial 1–3 · Crece 4–6 · Experto 7–9 · Leyenda 10), a escala para que se note el
+ * crecimiento. Alcanzadas en color (la actual animada, las anteriores quietas); las que faltan, quietas y apagadas.
+ * La Leyenda sin alcanzar es una silueta con candado.
+ */
+function EtapasVinculo({ id, etapa, nombre }: { id: AsistenteId; etapa: EtapaCrecimiento; nombre: string }) {
+  const iActual = ETAPAS_VINCULO.indexOf(etapaVinculo(etapa));
+  return (
+    <>
+      <ol className="mt-2.5 grid grid-cols-4 gap-1.5" aria-label={`Etapas del vínculo con ${nombre}`}>
+        {ETAPAS_VINCULO.map((e, k) => {
+          const alcanzada = k <= iActual;
+          const silueta = e === "leyenda" && !alcanzada;
+          return (
+            <li key={e} className={cn("relative flex flex-col items-center rounded-[14px] px-1 pb-1.5 pt-1", k === iActual ? "bg-card" : "bg-transparent")}>
+              <span className={cn(!alcanzada && !silueta && "opacity-35 grayscale")}>
+                <Asistente id={id} size={56} estado={silueta ? "vinculo:leyenda-silueta" : `vinculo:${e}`} animado={k === iActual} escalaVinculo nombre={nombre} />
+              </span>
+              {silueta ? (
+                <span className="absolute right-1.5 top-1.5 grid h-5 w-5 place-items-center rounded-full bg-fg text-on-fg" aria-hidden>
+                  <Lock size={11} />
+                </span>
+              ) : null}
+              <span className={cn("mt-0.5 text-[11.5px]", k === iActual ? "font-bold" : "text-muted")}>{silueta ? "???" : NOMBRE_ETAPA[e]}</span>
+            </li>
+          );
+        })}
+      </ol>
+      {iActual < 3 ? <p className="mt-1 text-right text-[11.5px] text-muted">Llega al vínculo 10 y descúbrelo</p> : null}
+    </>
+  );
+}
+
 /* ═════════ Vínculos con cada asistente ═════════ */
 function Vinculos({ className }: { className?: string }) {
   const g = useGamificacion();
@@ -343,7 +378,7 @@ function Vinculos({ className }: { className?: string }) {
           const v = g.vinculos[id];
           const prox = DESBLOQUEOS.find((d) => d.vinculo > v.nivel);
           return (
-            <li key={id} className="flex items-center gap-3 rounded-[18px] bg-bg p-2.5">
+            <li key={id} className="flex items-start gap-3 rounded-[18px] bg-bg p-2.5">
               <Asistente id={id} size={44} pose="idle" colores={a.colores} accesorio={a.accesorio} animado={false} fx={false} decorativo />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline justify-between gap-2">
@@ -356,6 +391,7 @@ function Vinculos({ className }: { className?: string }) {
                   <div className="h-full rounded-full bg-fg" style={{ width: `${v.pct}%` }} />
                 </div>
                 <p className="mt-1 truncate text-[11.5px] text-muted">{prox ? `Vínculo ${prox.vinculo}: ${prox.label}` : "Todo desbloqueado"}</p>
+                <EtapasVinculo id={id} etapa={g.crecimientos[id]} nombre={a.nombre} />
               </div>
             </li>
           );

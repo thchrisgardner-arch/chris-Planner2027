@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Asistente } from "@/components/asistentes/Asistente";
+import { accesorioArte, NOMBRE_ETAPA, type EstadoAsistente } from "@/lib/asistentes/catalogo";
 import { Button } from "@/components/ui/Button";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS, type Tono } from "@/lib/asistentes/definiciones";
@@ -137,6 +138,12 @@ export function CapaCelebraciones() {
   const { estado } = useAsistentes();
   const router = useRouter();
   const [i, setI] = useState(0);
+  // Subir de etapa de vínculo: primero celebra y a los 1,6 s aparece la etapa nueva animada
+  const [faseEtapa, setFaseEtapa] = useState(-1);
+  useEffect(() => {
+    const t = setTimeout(() => setFaseEtapa(i), 1600);
+    return () => clearTimeout(t);
+  }, [i]);
   const panel = useRef<HTMLDivElement>(null);
   const cola = g.celebraciones;
   // Espera a que se cierre el pop-up diario de racha
@@ -263,8 +270,15 @@ export function CapaCelebraciones() {
     const a = estado.ajustes[id];
     momento = MOMENTO_DE_LUGAR.coronacion;
     etiqueta = "Coronación · Vínculo 10";
-    titulo = `${a.nombre}, rey de ${FICHAS[id].modulo.toLowerCase()}`;
+    titulo = `${a.nombre}, leyenda de ${FICHAS[id].modulo.toLowerCase()}`;
     sub = `Llegaron juntos a lo más alto. ${a.nombre} ya tiene su corona y su trono.`;
+    probar = `/configuracion?seccion=asistentes&asis=${id}`;
+  } else if (c.tipo === "etapa") {
+    id = c.asistente;
+    const a = estado.ajustes[id];
+    etiqueta = `Nueva etapa · Vínculo ${c.etapa === "crece" ? 4 : 7}`;
+    titulo = `${a.nombre} ${c.etapa === "crece" ? "crece" : "ya es experto"}`;
+    sub = `Su vínculo contigo subió a la etapa ${NOMBRE_ETAPA[c.etapa]}. Así se verá en tu inicio.`;
     probar = `/configuracion?seccion=asistentes&asis=${id}`;
   } else if (c.tipo === "closet") {
     accesorio = c.acc;
@@ -281,6 +295,15 @@ export function CapaCelebraciones() {
     probar = `/configuracion?seccion=asistentes&asis=${id}`;
   }
   const a = estado.ajustes[id];
+  const etapaNueva = c.tipo === "etapa" ? c.etapa : c.tipo === "coronacion" ? ("leyenda" as const) : null;
+  const artePieza = c.tipo === "closet" ? accesorioArte(c.acc) : null;
+  const estadoArte: EstadoAsistente | undefined = artePieza
+    ? `closet:${artePieza}`
+    : etapaNueva
+      ? faseEtapa === i
+        ? `vinculo:${etapaNueva}`
+        : "pose:celebrando"
+      : undefined;
 
   // Subir de nivel: pantalla completa. Arriba, escena verde con estrellas y la mascota;
   // abajo, el número que rueda del nivel anterior al nuevo.
@@ -380,6 +403,7 @@ export function CapaCelebraciones() {
             momento={momento}
             colores={colores ?? a.colores}
             accesorio={accesorio ?? a.accesorio}
+            estado={estadoArte}
             mostrarProp={a.mostrarProp}
             nombre={a.nombre}
             celebrar={i + 1}

@@ -1,6 +1,6 @@
 /**
  * Escribe src/lib/asistentes/ejerciciosBrote.ts a partir de los archivos reales de
- * public/asistentes/brote/entrenamiento (y extras/). Los slugs salen tal cual del nombre del archivo;
+ * public/asistentes/animaciones/brote/entrenamiento (y extras/). Los slugs salen tal cual del nombre del archivo;
  * el nombre legible solo agrega tildes y mayúscula inicial.
  *
  *   node scripts/generar-ejercicios-brote.mjs
@@ -8,7 +8,7 @@
 import { readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const DIR = join(process.cwd(), "public", "asistentes", "brote", "entrenamiento");
+const DIR = join(process.cwd(), "public", "asistentes", "animaciones", "brote", "entrenamiento");
 const TILDES = {
   maquina: "máquina", biceps: "bíceps", triceps: "tríceps", cuadriceps: "cuádriceps", extension: "extensión",
   elevacion: "elevación", jalon: "jalón", gluteo: "glúteo", bulgara: "búlgara", eliptica: "elíptica",
@@ -36,7 +36,7 @@ if (process.argv[1]?.endsWith("generar-ejercicios-brote.mjs")) {
   const { principales, extras } = leerEjercicios();
   const fila = (o) => `  { ${Object.entries(o).map(([k, v]) => `${k}: ${JSON.stringify(v)}`).join(", ")} },`;
   const ts = `/**
- * Generado por scripts/generar-ejercicios-brote.mjs a partir de public/asistentes/brote/entrenamiento.
+ * Generado por scripts/generar-ejercicios-brote.mjs a partir de public/asistentes/animaciones/brote/entrenamiento.
  * No lo edites a mano: vuelve a correr el script si cambian los archivos.
  */
 

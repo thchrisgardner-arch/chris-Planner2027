@@ -1,5 +1,5 @@
 /**
- * Generado por scripts/generar-ejercicios-brote.mjs a partir de public/asistentes/brote/entrenamiento.
+ * Generado por scripts/generar-ejercicios-brote.mjs a partir de public/asistentes/animaciones/brote/entrenamiento.
  * No lo edites a mano: vuelve a correr el script si cambian los archivos.
  */
 

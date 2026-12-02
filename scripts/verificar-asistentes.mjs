@@ -1,5 +1,5 @@
 /**
- * Comprueba que cada ruta del catálogo (src/lib/asistentes/catalogo.ts) exista en public/, en GIF, WebP y póster,
+ * Comprueba que cada ruta del catálogo (src/lib/asistentes/catalogo.ts) exista en public/, animada y estática, en WebP y respaldo,
  * y que la lista de ejercicios de Brote coincida con los archivos de la carpeta. Sale con código 1 si falta algo.
  *
  *   node scripts/verificar-asistentes.mjs

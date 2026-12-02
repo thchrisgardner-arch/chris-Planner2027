@@ -47,6 +47,7 @@ export function RostroAsistente({ id, size }: { id: AsistenteId; size: number })
           pose="feliz"
           expresion="feliz"
           accesorio={a.accesorio}
+          presencia
           mostrarProp={false}
           fx={false}
           animado={false}

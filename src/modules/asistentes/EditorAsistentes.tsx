@@ -25,9 +25,12 @@ import {
   type Expresion,
 } from "@/lib/asistentes/tipos";
 import { cn } from "@/utils/cn";
-import { Lock } from "lucide-react";
+import { Ban, Lock } from "lucide-react";
 import { useGamificacion } from "./Gamificacion";
 import { vinculoRequerido } from "@/lib/asistentes/progreso";
+import { CATALOGO_CLOSET, condicionPieza, enCloset, piezaDe, useCloset } from "@/lib/asistentes/closet";
+import { accesorioArte } from "@/lib/asistentes/catalogo";
+import { ACCESORIO_LABEL, type Accesorio } from "@/lib/asistentes/tipos";
 
 
 /** Vista previa del escenario (no se guarda): momento y ángulo elegidos en "Pose y ánimo" */
@@ -167,7 +170,7 @@ function Lista({
                 onClick={() => onSel(id)}
                 className="focus-ring flex min-w-0 flex-1 cursor-pointer flex-col items-center gap-1 rounded-[18px] p-2 text-left xl:flex-row xl:gap-3"
               >
-                <Asistente id={id} size={40} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} animado={false} decorativo />
+                <Asistente id={id} size={40} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} animado={false} decorativo presencia />
                 <div className="hidden min-w-0 flex-1 xl:block">
                   <div className="flex items-center gap-1.5">
                     <span className="truncate text-[14px] font-medium">{a.nombre}</span>
@@ -228,6 +231,9 @@ function Escenario({
   const expresion = a.expresion !== "idle" ? a.expresion : mensaje.expresion;
   // Con un momento o un ángulo en vista previa, el escenario muestra el sistema nuevo
   const momento = vista.momento ?? (vista.angulo !== "auto" ? "base" : undefined);
+  // Sin pose elegida en la vista previa, se ve con el accesorio del clóset que tiene puesto
+  const arteAcc = vista.momento ? null : accesorioArte(a.accesorio);
+  const estadoAcc = arteAcc ? (`closet:${arteAcc}` as const) : undefined;
 
   const enviar = (e: React.FormEvent) => {
     e.preventDefault();
@@ -276,10 +282,10 @@ function Escenario({
           {a.avisos === "nunca" && !respuesta ? <span className="text-muted">Avisos apagados: {a.nombre} no mostrará burbujas en la app.</span> : mensaje.texto}
         </div>
         <div className="max-md:hidden">
-          <Asistente id={id} size={tamano} colores={a.colores} expresion={expresion} momento={momento} angulo={vista.angulo} entrada={momento ? "pop" : undefined} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={salto} />
+          <Asistente id={id} size={tamano} colores={a.colores} expresion={expresion} momento={momento} angulo={vista.angulo} entrada={momento ? "pop" : undefined} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} estado={estadoAcc} interactivo presencia celebrar={salto} />
         </div>
         <div className="md:hidden">
-          <Asistente id={id} size={Math.min(tamano, 200)} colores={a.colores} expresion={expresion} momento={momento} angulo={vista.angulo} entrada={momento ? "pop" : undefined} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={salto} />
+          <Asistente id={id} size={Math.min(tamano, 200)} colores={a.colores} expresion={expresion} momento={momento} angulo={vista.angulo} entrada={momento ? "pop" : undefined} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} estado={estadoAcc} interactivo presencia celebrar={salto} />
         </div>
       </div>
 
@@ -490,6 +496,8 @@ function Propiedades({
         {g.activo ? <ProximoDesbloqueo vinculo={vinculo} nombre={a.nombre} /> : null}
       </Bloque>
 
+      <BloqueCloset key={id} id={id} a={a} vinculo={vinculo} activo={g.activo} onCambio={onCambio} />
+
       <Bloque titulo="Personalidad">
         <Segmented size="sm" label="Tono" value={a.tono} onChange={(t) => onCambio({ tono: t })} options={TONOS.map((t) => ({ value: t.value, label: t.label }))} />
         <p className="mt-2 text-[12.5px] text-muted">{TONOS.find((t) => t.value === a.tono)?.descripcion}</p>
@@ -513,6 +521,95 @@ function Propiedades({
         <p className="mt-2 text-[12.5px] text-muted">Aparece en el inicio. Solo uno puede serlo a la vez.</p>
       </Bloque>
     </div>
+  );
+}
+
+/**
+ * El clóset: al tocar un accesorio, la tarjeta muestra al asistente con él puesto (animado), con el nombre y la
+ * condición debajo. Si está ganado, se lo pone (queda guardado en sus ajustes y aparece en el inicio, el saludo
+ * y aquí). Los bloqueados se ven quietos, apagados y con candado.
+ */
+function BloqueCloset({
+  id,
+  a,
+  vinculo,
+  activo,
+  onCambio,
+}: {
+  id: AsistenteId;
+  a: AjustesAsistente;
+  vinculo: number;
+  activo: boolean;
+  onCambio: (p: Partial<AjustesAsistente>) => void;
+}) {
+  const closet = useCloset();
+  const puesto = CATALOGO_CLOSET.some((p) => p.acc === a.accesorio) ? a.accesorio : null;
+  const [visto, setVisto] = useState<Accesorio | null>(puesto);
+  const pieza = visto ? piezaDe(visto) : undefined;
+  const ganado = (acc: Accesorio) => !activo || enCloset(acc, closet, vinculo);
+  const arte = accesorioArte(visto);
+  const bloqueadoVisto = visto ? !ganado(visto) : false;
+
+  return (
+    <Bloque titulo="Clóset">
+      <div className="flex items-center gap-4 rounded-[20px] bg-bg p-3">
+        <span className={cn("shrink-0", bloqueadoVisto && "opacity-40 grayscale")}>
+          <Asistente id={id} size={96} estado={arte ? `closet:${arte}` : "expresion:feliz"} animado={!bloqueadoVisto} nombre={a.nombre} />
+        </span>
+        <div className="min-w-0">
+          <p className="text-[14.5px] font-bold">{visto ? ACCESORIO_LABEL[visto] : "Sin accesorio"}</p>
+          <p className="text-[12.5px] text-muted">
+            {pieza ? (bloqueadoVisto ? `Se gana con: ${condicionPieza(pieza)}` : condicionPieza(pieza)) : `Toca uno y ${a.nombre} se lo pone.`}
+          </p>
+          {visto && puesto === visto ? <p className="mt-1 text-[12.5px] font-medium">Lo tiene puesto</p> : null}
+        </div>
+      </div>
+      <div className="mt-2 grid max-w-[300px] grid-cols-4 gap-1.5" role="radiogroup" aria-label="Accesorios del clóset">
+        <button
+          type="button"
+          role="radio"
+          aria-checked={!puesto}
+          aria-label="Sin accesorio"
+          title="Sin accesorio"
+          onClick={() => {
+            setVisto(null);
+            if (puesto) onCambio({ accesorio: "ninguno" });
+          }}
+          className={cn("focus-ring grid aspect-square cursor-pointer place-items-center rounded-[14px] bg-bg text-muted", !puesto && "ring-2 ring-fg")}
+        >
+          <Ban size={18} aria-hidden />
+        </button>
+        {CATALOGO_CLOSET.map((p) => {
+          const bloqueado = !ganado(p.acc);
+          const cond = condicionPieza(p);
+          const x = accesorioArte(p.acc);
+          return (
+            <button
+              key={p.acc}
+              type="button"
+              role="radio"
+              aria-checked={puesto === p.acc}
+              aria-label={bloqueado ? `${ACCESORIO_LABEL[p.acc]}, bloqueado: ${cond}` : ACCESORIO_LABEL[p.acc]}
+              title={bloqueado ? cond : ACCESORIO_LABEL[p.acc]}
+              onClick={() => {
+                setVisto(p.acc);
+                if (!bloqueado) onCambio({ accesorio: p.acc });
+              }}
+              className={cn(
+                "focus-ring relative grid aspect-square cursor-pointer place-items-center overflow-hidden rounded-[14px] bg-bg",
+                puesto === p.acc && "ring-2 ring-fg",
+                visto === p.acc && puesto !== p.acc && "ring-2 ring-line-strong",
+              )}
+            >
+              <span className={cn(bloqueado && "opacity-35 grayscale")}>
+                {x ? <Asistente id={id} size={48} estado={`closet:${x}`} animado={false} decorativo /> : null}
+              </span>
+              {bloqueado ? <Candado /> : null}
+            </button>
+          );
+        })}
+      </div>
+    </Bloque>
   );
 }
 

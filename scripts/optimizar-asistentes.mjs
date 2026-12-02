@@ -1,66 +1,93 @@
 /**
- * Genera, junto a cada GIF de public/asistentes, un WebP animado y un póster PNG (primer cuadro).
- * Idempotente: si la salida existe y es más nueva que el GIF, no la vuelve a generar.
- * El GIF se conserva como respaldo. Solo se usa en desarrollo o build (sharp es dependencia de desarrollo).
+ * Optimiza el arte de los asistentes (public/asistentes):
+ *  - animaciones/**.gif → .webp animado al lado (se sirve primero; el GIF queda de respaldo).
+ *  - estaticos/**.png   → .webp estático al lado (el PNG queda de respaldo).
+ *  - Las estáticas sirven de póster con movimiento reducido. Si una animación no tiene estática con el
+ *    mismo nombre (entrenamiento de Brote y vínculo), se extrae su primer cuadro como <nombre>-poster.png/.webp.
+ *  - Vínculo: <p>-vinculo-4-leyenda-silueta.png/.webp sale de la forma del primer cuadro de la Leyenda.
+ * Idempotente: si la salida existe y es más nueva que el original, no la vuelve a generar.
+ * Solo en desarrollo o build (sharp es dependencia de desarrollo).
  *
  *   node scripts/optimizar-asistentes.mjs [--forzar]
  */
 import { readdir, stat } from "node:fs/promises";
-import { join } from "node:path";
+import { join, sep } from "node:path";
 import sharp from "sharp";
 
 const RAIZ = join(process.cwd(), "public", "asistentes");
 const forzar = process.argv.includes("--forzar");
+const SIN_ESTATICA = ["entrenamiento", "vinculo"];
 
-async function gifs(dir) {
+async function archivos(dir, fin) {
   const salida = [];
-  for (const e of await readdir(dir, { withFileTypes: true })) {
+  for (const e of await readdir(dir, { withFileTypes: true }).catch(() => [])) {
     const ruta = join(dir, e.name);
-    if (e.isDirectory()) salida.push(...(await gifs(ruta)));
-    else if (e.name.endsWith(".gif")) salida.push(ruta);
+    if (e.isDirectory()) salida.push(...(await archivos(ruta, fin)));
+    else if (fin(e.name)) salida.push(ruta);
   }
   return salida;
 }
 
 const mtime = async (f) => (await stat(f).catch(() => null))?.mtimeMs ?? 0;
+const vieja = async (salida, fuente) => forzar || (await mtime(salida)) <= (await mtime(fuente));
 
-async function pesoTotal(dir, ext) {
+async function peso(fin) {
   let total = 0;
-  for (const e of await readdir(dir, { withFileTypes: true })) {
-    const ruta = join(dir, e.name);
-    if (e.isDirectory()) total += await pesoTotal(ruta, ext);
-    else if (!ext || e.name.endsWith(ext)) total += (await stat(ruta)).size;
-  }
+  for (const f of await archivos(RAIZ, fin)) total += (await stat(f)).size;
   return total;
 }
-
 const mb = (n) => `${(n / 1024 / 1024).toFixed(1)} MB`;
 
-const lista = await gifs(RAIZ);
-let hechos = 0;
-let saltados = 0;
-const COLA = 4;
-for (let i = 0; i < lista.length; i += COLA) {
-  await Promise.all(
-    lista.slice(i, i + COLA).map(async (gif) => {
-      const base = gif.slice(0, -4);
-      const fuente = await mtime(gif);
-      const webp = `${base}.webp`;
-      const poster = `${base}-poster.png`;
-      let trabajo = false;
-      if (forzar || (await mtime(webp)) <= fuente) {
-        await sharp(gif, { animated: true, limitInputPixels: false }).webp({ quality: 78, alphaQuality: 90, effort: 4, loop: 0 }).toFile(webp);
-        trabajo = true;
-      }
-      if (forzar || (await mtime(poster)) <= fuente) {
-        await sharp(gif, { page: 0 }).png({ compressionLevel: 9, palette: true }).toFile(poster);
-        trabajo = true;
-      }
-      if (trabajo) hechos++;
-      else saltados++;
-    }),
-  );
+/** Corre tareas de a `cola` a la vez */
+async function enCola(lista, cola, fn) {
+  for (let i = 0; i < lista.length; i += cola) await Promise.all(lista.slice(i, i + cola).map(fn));
 }
 
-console.log(`Asistentes: ${lista.length} GIF, ${hechos} optimizados, ${saltados} ya estaban al día.`);
-console.log(`Peso: GIF ${mb(await pesoTotal(RAIZ, ".gif"))} · WebP ${mb(await pesoTotal(RAIZ, ".webp"))} · pósteres ${mb(await pesoTotal(RAIZ, "-poster.png"))} · total ${mb(await pesoTotal(RAIZ))}`);
+const gifs = await archivos(join(RAIZ, "animaciones"), (n) => n.endsWith(".gif"));
+const pngs = await archivos(join(RAIZ, "estaticos"), (n) => n.endsWith(".png"));
+let hechos = 0;
+let saltados = 0;
+
+await enCola(gifs, 4, async (gif) => {
+  const base = gif.slice(0, -4);
+  let trabajo = false;
+  if (await vieja(`${base}.webp`, gif)) {
+    await sharp(gif, { animated: true, limitInputPixels: false }).webp({ quality: 78, alphaQuality: 90, effort: 4, loop: 0 }).toFile(`${base}.webp`);
+    trabajo = true;
+  }
+  // Póster (PNG + WebP) solo donde no hay estática con el mismo nombre: entrenamiento de Brote y vínculo
+  // (las estáticas de vínculo del paquete v2 venían mal recortadas; ver assets-fuente/personajes/zip-v2-vinculo-recortes-defectuosos)
+  if (SIN_ESTATICA.some((d) => gif.includes(`${sep}${d}${sep}`)) && ((await vieja(`${base}-poster.png`, gif)) || (await vieja(`${base}-poster.webp`, gif)))) {
+    await sharp(gif, { page: 0 }).png({ compressionLevel: 9, palette: true }).toFile(`${base}-poster.png`);
+    await sharp(gif, { page: 0 }).webp({ quality: 82, alphaQuality: 90, effort: 5 }).toFile(`${base}-poster.webp`);
+    trabajo = true;
+  }
+  // Silueta de la etapa Leyenda bloqueada: la forma del primer cuadro, en un solo tono oscuro
+  if (gif.endsWith("-vinculo-4-leyenda.gif") && (await vieja(`${base}-silueta.png`, gif))) {
+    const { data, info } = await sharp(gif, { page: 0 }).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+    for (let i = 0; i < data.length; i += 4) {
+      data[i] = 0x2b;
+      data[i + 1] = 0x2b;
+      data[i + 2] = 0x2e;
+    }
+    const silueta = sharp(data, { raw: { width: info.width, height: info.height, channels: 4 } });
+    await silueta.clone().png({ compressionLevel: 9, palette: true }).toFile(`${base}-silueta.png`);
+    await silueta.clone().webp({ quality: 82, alphaQuality: 90, effort: 5 }).toFile(`${base}-silueta.webp`);
+    trabajo = true;
+  }
+  if (trabajo) hechos++;
+  else saltados++;
+});
+
+await enCola(pngs, 8, async (png) => {
+  const webp = `${png.slice(0, -4)}.webp`;
+  if (await vieja(webp, png)) {
+    await sharp(png).webp({ quality: 82, alphaQuality: 90, effort: 5 }).toFile(webp);
+    hechos++;
+  } else saltados++;
+});
+
+console.log(`Asistentes: ${gifs.length} GIF y ${pngs.length} PNG; ${hechos} optimizados, ${saltados} ya estaban al día.`);
+console.log(
+  `Peso: GIF ${mb(await peso((n) => n.endsWith(".gif")))} · WebP ${mb(await peso((n) => n.endsWith(".webp")))} · PNG ${mb(await peso((n) => n.endsWith(".png")))} · total ${mb(await peso(() => true))}`,
+);

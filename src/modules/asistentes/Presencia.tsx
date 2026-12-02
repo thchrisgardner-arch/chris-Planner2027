@@ -56,6 +56,7 @@ export function TarjetaAsistentePrincipal() {
         estado={a.expresion !== "idle" ? undefined : estadoDeAnimo(g.saludes[id].animo, today)}
         prioridad
         accesorio={a.accesorio}
+        presencia
         mostrarProp={a.mostrarProp}
         nombre={a.nombre}
         interactivo

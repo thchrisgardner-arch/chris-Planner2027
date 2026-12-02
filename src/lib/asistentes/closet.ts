@@ -46,7 +46,7 @@ export function condicionPieza(p: PiezaCloset): string {
     case "temporada":
       return `Usa la app en ${p.nombreMes}`;
     case "vinculo":
-      return p.vinculo >= 10 ? "Vínculo 10 (Rey)" : `Vínculo ${p.vinculo}`;
+      return p.vinculo >= 10 ? "Vínculo 10 (Leyenda)" : `Vínculo ${p.vinculo}`;
     case "pack":
       return `Pack ${p.pack}`;
   }

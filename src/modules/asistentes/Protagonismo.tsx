@@ -63,10 +63,10 @@ export function HeroAsistente({ nombreUsuario }: { nombreUsuario?: string }) {
       {/* Personaje grande que sobresale del borde superior */}
       <div className="-mt-16 flex justify-center lg:-mt-24 lg:justify-start">
         <div className="hidden lg:block">
-          <Asistente id={id} size={230} estado={pose} prioridad colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={elegido ? 1 : 0} />
+          <Asistente id={id} size={230} estado={pose} prioridad presencia colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo celebrar={elegido ? 1 : 0} />
         </div>
         <div className="lg:hidden">
-          <Asistente id={id} size={168} estado={pose} prioridad colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo />
+          <Asistente id={id} size={168} estado={pose} prioridad presencia colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo />
         </div>
       </div>
 
