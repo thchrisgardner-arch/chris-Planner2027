@@ -4,7 +4,8 @@
  * Así las pantallas que ya usaban <Asistente momento="aprobando" size={96} /> siguen igual.
  */
 import type { PosePersonaje } from "@/components/personajes/Personaje";
-import type { Animo } from "./animo";
+/** Igual a `Animo` de lib/asistentes/animo.ts (se repite aquí para que el sitio web copie este archivo sin el motor) */
+type Animo = "radiante" | "feliz" | "tranquilo" | "preocupado" | "triste" | "dormido";
 import type { EstadoAsistente, Personaje } from "./catalogo";
 import type { Expresion as ExpresionVieja, Momento } from "./tipos";
 
