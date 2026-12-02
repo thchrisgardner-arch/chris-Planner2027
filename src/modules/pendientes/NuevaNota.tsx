@@ -14,6 +14,7 @@ import { Button } from "@/components/ui/Button";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { almacenPendientes, COLORES_NOTA, etiquetas, type ColorNota } from "@/lib/pendientes/pendientes";
 import { usePendientes } from "./usePendientes";
+import { CampoEtiqueta } from "./CampoEtiqueta";
 import { cn } from "@/utils/cn";
 
 import { cerrarNuevaNota as cerrar, etiquetaDeNuevaNota, notaAbierta, suscribirNuevaNota as suscribir } from "./abrirNota";
@@ -108,23 +109,8 @@ function Formulario({ onListo }: { onListo: () => void }) {
           <p className="mb-2 text-[13px] text-muted">Color</p>
           <SelectorColor valor={color} onCambio={setColor} />
         </div>
-        <label className="min-w-[160px] flex-1">
-          <span className="mb-2 block text-[13px] text-muted">Etiqueta (opcional)</span>
-          <input
-            value={etiqueta}
-            list={`${listaId}-e`}
-            maxLength={24}
-            onChange={(e) => setEtiqueta(e.target.value)}
-            placeholder="Casa, Compras, Moto…"
-            className="focus-ring h-11 w-full rounded-full border border-line-strong bg-bg px-4 text-[14px]"
-          />
-          <datalist id={`${listaId}-e`}>
-            {sugeridas.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-        </label>
       </div>
+      <CampoEtiqueta etiqueta="Etiqueta (opcional)" valor={etiqueta} onCambio={setEtiqueta} usadas={sugeridas} />
     </form>
   );
 }

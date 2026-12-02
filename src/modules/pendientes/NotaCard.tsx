@@ -26,6 +26,7 @@ import {
   type Pendiente,
 } from "@/lib/pendientes/pendientes";
 import { SelectorColor } from "./NuevaNota";
+import { CampoEtiqueta } from "./CampoEtiqueta";
 import { usePendientes } from "./usePendientes";
 import { cn } from "@/utils/cn";
 
@@ -403,32 +404,7 @@ export function NotaCard({ nota, hoy }: { nota: Pendiente; hoy: string }) {
             cerrarDialogo();
           }}
         >
-          <label className="block">
-            <span className="mb-2 block text-[13px] text-muted">Etiqueta (vacía para quitarla)</span>
-            <input
-              value={etiqueta}
-              list={`${listaId}-e`}
-              maxLength={24}
-              autoFocus
-              onChange={(e) => setEtiqueta(e.target.value)}
-              placeholder="Casa, Compras, Moto…"
-              className="focus-ring h-11 w-full rounded-full border border-line-strong bg-bg px-4 text-[14px]"
-            />
-          </label>
-          <datalist id={`${listaId}-e`}>
-            {sugeridas.map((s) => (
-              <option key={s} value={s} />
-            ))}
-          </datalist>
-          {sugeridas.length ? (
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {sugeridas.map((s) => (
-                <button key={s} type="button" onClick={() => setEtiqueta(s)} className="focus-ring h-8 cursor-pointer rounded-full bg-card px-3 text-[13px] hover:bg-elev">
-                  {s}
-                </button>
-              ))}
-            </div>
-          ) : null}
+          <CampoEtiqueta etiqueta="Etiqueta (vacía para quitarla)" valor={etiqueta} onCambio={setEtiqueta} usadas={sugeridas} autoFocus />
         </form>
       </Modal>
     </article>
