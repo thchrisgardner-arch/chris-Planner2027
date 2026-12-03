@@ -3,13 +3,27 @@
 /**
  * Solo en la app nativa (el layout no lo monta en la web):
  *  - Espejo de los datos en un archivo de la app (espejoNativo).
+ *  - Enlaces pokupoku:// de regreso del inicio de sesión (enlacesApp).
  *  - Barra de estado: texto oscuro en el tema claro y claro en el oscuro (sigue a data-theme).
  *  - Enlaces externos (http/https de otro origen): se abren con @capacitor/browser en lugar de sacar
  *    a la persona de la app. mailto:, tel: y similares los maneja iOS.
  */
 import { useEffect } from "react";
+import { useRouter } from "next/navigation";
+
+// Una sola vez por carga (el efecto puede montarse dos veces)
+let enlacesIniciados = false;
 
 export function ArranqueNativo() {
+  const router = useRouter();
+
+  useEffect(() => {
+    if (enlacesIniciados) return;
+    enlacesIniciados = true;
+    // Regreso del correo o de Google (pokupoku://…): guarda la sesión y lleva a la pantalla
+    void import("./enlacesApp").then((m) => m.escucharEnlaces((ruta) => router.replace(ruta))).catch(() => {});
+  }, [router]);
+
   useEffect(() => {
     // Copia de los datos en un archivo de la app (se restaura sola si iOS vacía el almacenamiento del WebView)
     void import("./espejoNativo").then((m) => m.iniciarEspejo()).catch(() => {});

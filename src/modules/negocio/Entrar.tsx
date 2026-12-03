@@ -5,7 +5,9 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Mail } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
-import { getSupabase } from "@/lib/supabase";
+import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { esNativo } from "@/lib/nativo/plataforma";
+import { urlDeRegreso } from "@/lib/nativo/regreso";
 import { useNegocio } from "@/lib/negocio/NegocioDataProvider";
 import { mensajeDeError } from "@/lib/negocio/adaptador";
 import { claseBotonCobalto, estiloBotonCobalto } from "./ui";
@@ -17,9 +19,19 @@ function destinoSeguro(siguiente: string | null): string {
   return siguiente && /^\/negocio(\/|$|\?)/.test(siguiente) ? siguiente : "/negocio";
 }
 
+/** Error que llega del regreso a la app (?error_sesion=…), en español */
+function textoErrorSesion(e: string): string {
+  if (e === "sin_nube") return "Esta versión de la app no tiene la nube configurada.";
+  if (/expired|invalid/i.test(e)) return "El enlace venció o ya se usó. Pide uno nuevo.";
+  if (/denied|cancel/i.test(e)) return "Cancelaste el inicio de sesión.";
+  return "No se pudo iniciar sesión. Inténtalo de nuevo.";
+}
+
 /**
  * Entrar al espacio Negocio: enlace mágico por correo o Google (Supabase Auth). Personal sigue sin
  * cuenta: esta sesión es solo para el negocio y no enciende la sincronización de Personal.
+ * En la app nativa (iPhone/Mac) el correo trae además un código que se escribe aquí, Google se abre en el
+ * navegador del sistema y ambos vuelven a la app con pokupoku:// (lib/nativo/enlacesApp).
  */
 export function Entrar() {
   const { estado, recargar } = useNegocio();
@@ -28,15 +40,36 @@ export function Entrar() {
   const destino = destinoSeguro(params.get("siguiente"));
   const [correo, setCorreo] = useState("");
   const [enviado, setEnviado] = useState(false);
-  const [cargando, setCargando] = useState<"correo" | "google" | null>(null);
+  const [cargando, setCargando] = useState<"correo" | "codigo" | "google" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [codigo, setCodigo] = useState("");
+  const nativo = esNativo();
+  const errorRegreso = params.get("error_sesion");
+  const errorVisible = error ?? (errorRegreso ? textoErrorSesion(errorRegreso) : null);
+
+  // App nativa: la sesión llega por el enlace pokupoku:// o por el código; al entrar se recarga el negocio
+  useEffect(() => {
+    if (!nativo || !isSupabaseConfigured) return;
+    let sub: { unsubscribe: () => void } | null = null;
+    let vivo = true;
+    void getSupabase().then((s) => {
+      if (!vivo) return;
+      sub = s.auth.onAuthStateChange((evento) => {
+        if (evento === "SIGNED_IN") void recargar();
+      }).data.subscription;
+    });
+    return () => {
+      vivo = false;
+      sub?.unsubscribe();
+    };
+  }, [nativo, recargar]);
 
   // Ya con sesión (o al volver del enlace mágico / Google): seguir
   useEffect(() => {
     if (estado === "listo" || estado === "sin_negocio") router.replace(estado === "sin_negocio" && destino === "/negocio" ? "/negocio/crear" : destino);
   }, [estado, destino, router]);
 
-  const volverA = () => `${window.location.origin}/negocio/entrar?siguiente=${encodeURIComponent(destino)}`;
+  const volverA = () => urlDeRegreso(`/negocio/entrar?siguiente=${encodeURIComponent(destino)}`);
 
   const enviarEnlace = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,12 +90,39 @@ export function Entrar() {
     }
   };
 
+  /** App nativa: el código de 6 dígitos del correo */
+  const verificarCodigo = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const token = codigo.replace(/\s/g, "");
+    if (!/^\d{6,10}$/.test(token)) {
+      setError("Escribe el código que te llegó al correo.");
+      return;
+    }
+    setCargando("codigo");
+    setError(null);
+    try {
+      const { error: err } = await (await getSupabase()).auth.verifyOtp({ email: correo.trim(), token, type: "email" });
+      if (err) throw err;
+      await recargar();
+    } catch (err) {
+      setError(/expired|invalid/i.test(err instanceof Error ? err.message : "") ? "Ese código no sirve o ya venció. Pide uno nuevo." : mensajeDeError(err));
+    } finally {
+      setCargando(null);
+    }
+  };
+
   const conGoogle = async () => {
     setCargando("google");
     setError(null);
     try {
-      const { error: err } = await (await getSupabase()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: volverA() } });
+      // En la app nativa Google se abre en el navegador del sistema y vuelve con pokupoku://
+      const { data, error: err } = await (await getSupabase()).auth.signInWithOAuth({ provider: "google", options: { redirectTo: volverA(), skipBrowserRedirect: nativo } });
       if (err) throw err;
+      if (nativo && data.url) {
+        const { Browser } = await import("@capacitor/browser");
+        await Browser.open({ url: data.url });
+        setCargando(null);
+      }
     } catch (err) {
       setError(mensajeDeError(err));
       setCargando(null);
@@ -76,7 +136,37 @@ export function Entrar() {
       <h1 className="text-[26px] font-bold leading-tight">Entra a tu negocio</h1>
       <p className="mt-2 text-[14px] text-muted">Tu equipo comparte este espacio, por eso necesita una cuenta. Lo personal sigue en tu dispositivo, sin cuenta.</p>
 
-      {enviado ? (
+      {enviado && nativo ? (
+        <div className="mt-6 flex flex-col gap-4">
+          <div className="rounded-[20px] p-4" style={{ background: "var(--char-cobalt-soft)", color: "var(--char-cobalt-ink)" }} role="status">
+            <p className="font-medium">Revisa tu correo</p>
+            <p className="mt-1 text-[14px]">Te mandamos un código a {correo.trim()}. Escríbelo aquí, o abre el enlace del correo en este dispositivo.</p>
+          </div>
+          <form onSubmit={verificarCodigo} className="flex flex-col gap-4">
+            <Field label="Código" error={errorVisible}>
+              {(id) => (
+                <Input
+                  id={id}
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  maxLength={12}
+                  value={codigo}
+                  onChange={(e) => setCodigo(e.target.value)}
+                  placeholder="123456"
+                  className="num tracking-[0.2em]"
+                />
+              )}
+            </Field>
+            <button type="submit" disabled={!!cargando} className={claseBotonCobalto} style={estiloBotonCobalto}>
+              {cargando === "codigo" ? "Entrando…" : "Entrar"}
+            </button>
+          </form>
+          <button type="button" onClick={() => setEnviado(false)} className="focus-ring cursor-pointer self-start text-[13.5px] font-medium underline underline-offset-4">
+            Usar otro correo
+          </button>
+        </div>
+      ) : enviado ? (
         <div className="mt-6 rounded-[20px] p-4" style={{ background: "var(--char-cobalt-soft)", color: "var(--char-cobalt-ink)" }} role="status">
           <p className="font-medium">Revisa tu correo</p>
           <p className="mt-1 text-[14px]">Te mandamos un enlace a {correo.trim()}. Ábrelo en este dispositivo y entras directo.</p>
@@ -86,7 +176,7 @@ export function Entrar() {
         </div>
       ) : (
         <form onSubmit={enviarEnlace} className="mt-6 flex flex-col gap-4">
-          <Field label="Correo" error={error}>
+          <Field label="Correo" error={errorVisible}>
             {(id) => <Input id={id} type="email" autoComplete="email" inputMode="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />}
           </Field>
           <button type="submit" disabled={!!cargando} className={claseBotonCobalto} style={estiloBotonCobalto}>

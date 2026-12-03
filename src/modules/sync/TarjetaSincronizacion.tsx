@@ -15,6 +15,7 @@ import { Switch } from "@/components/ui/Switch";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useData } from "@/lib/store/DataProvider";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
+import { urlDeRegreso } from "@/lib/nativo/regreso";
 import { almacenPendientes, almacenSync } from "@/lib/sync/almacenes";
 import { activar, borrarNube, cicloSync, desactivar, sesionNube, situacion } from "@/lib/sync/cliente";
 import type { ModoConexion } from "@/lib/sync/motor";
@@ -92,7 +93,7 @@ export function TarjetaSincronizacion({ respaldar }: { respaldar: () => void }) 
     try {
       const auth = (await getSupabase()).auth;
       const { data, error: err } = crear
-        ? await auth.signUp({ email: correo.trim(), password: clave, options: { emailRedirectTo: `${window.location.origin}/configuracion?seccion=datos&sincronizar=1` } })
+        ? await auth.signUp({ email: correo.trim(), password: clave, options: { emailRedirectTo: urlDeRegreso("/configuracion?seccion=datos&sincronizar=1") } })
         : await auth.signInWithPassword({ email: correo.trim(), password: clave });
       if (err) throw err;
       setClave("");
@@ -115,7 +116,7 @@ export function TarjetaSincronizacion({ respaldar }: { respaldar: () => void }) 
     try {
       const { error: err } = await (await getSupabase()).auth.signInWithOtp({
         email: correo.trim(),
-        options: { emailRedirectTo: `${window.location.origin}/configuracion?seccion=datos&sincronizar=1` },
+        options: { emailRedirectTo: urlDeRegreso("/configuracion?seccion=datos&sincronizar=1") },
       });
       if (err) throw err;
       setEnlace(true);
