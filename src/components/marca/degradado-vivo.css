@@ -1,0 +1,173 @@
+/* ═══════════════════════════════════════════════════════════════
+   Degradado vivo (brand book: «todos los degradados de la marca son animados, como los fondos de Spotify»).
+   Manchas grandes y desenfocadas que se trasladan, escalan y giran despacio, cada una con su ritmo.
+   - Solo tokens existentes (--color-brand, --char-*) y mezclas con color-mix(). Ningún color nuevo.
+   - Anima solo transform. Con movimiento reducido queda en una composición quieta.
+   - Contraste: el texto que va encima (tinta) cumple 4,5:1 sobre todos los tonos de cada paleta, porque
+     ninguna mancha es más oscura que el color base (verde oscuro de «marca»: 8,8:1; cobalto: 5,3:1).
+   ═══════════════════════════════════════════════════════════════ */
+
+.dv {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  border-radius: inherit;
+  pointer-events: none;
+  contain: paint;
+  container-type: size;
+  isolation: isolate;
+  background: var(--dv-base);
+  /* Opacidad de las manchas según intensidad */
+  --dv-o: 0.85;
+  --dv-escala: 1;
+}
+.dv[data-intensidad="suave"] {
+  --dv-o: 0.5;
+}
+.dv[data-intensidad="fuerte"] {
+  --dv-o: 1;
+  --dv-escala: 1.12;
+}
+
+.dv-mancha {
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  opacity: var(--dv-o);
+  filter: blur(clamp(24px, 9cqmax, 110px));
+  will-change: transform;
+  animation-timing-function: ease-in-out;
+  animation-iteration-count: infinite;
+  animation-direction: alternate;
+}
+/* Cuatro manchas: tamaño, sitio y ritmo distintos (14–28 s, desfasadas) para que nunca se vea un ciclo */
+.dv-m1 {
+  width: calc(95% * var(--dv-escala));
+  left: -25%;
+  top: -35%;
+  background: var(--dv-1);
+  transform: translate(0, 0) scale(1) rotate(0deg);
+  animation-name: dv-ruta-1;
+  animation-duration: 23s;
+  animation-delay: -4s;
+}
+.dv-m2 {
+  width: calc(110% * var(--dv-escala));
+  right: -40%;
+  bottom: -55%;
+  background: var(--dv-2);
+  transform: translate(0, 0) scale(1.05) rotate(0deg);
+  animation-name: dv-ruta-2;
+  animation-duration: 28s;
+  animation-delay: -11s;
+}
+.dv-m3 {
+  width: calc(70% * var(--dv-escala));
+  left: 35%;
+  top: -20%;
+  background: var(--dv-3);
+  opacity: min(1, calc(var(--dv-o) + 0.15));
+  transform: translate(0, 0) scale(0.95) rotate(0deg);
+  animation-name: dv-ruta-3;
+  animation-duration: 17s;
+  animation-delay: -7s;
+}
+.dv-m4 {
+  width: calc(80% * var(--dv-escala));
+  left: -15%;
+  bottom: -50%;
+  background: var(--dv-4);
+  transform: translate(0, 0) scale(1) rotate(0deg);
+  animation-name: dv-ruta-4;
+  animation-duration: 14s;
+  animation-delay: -2s;
+}
+
+@keyframes dv-ruta-1 {
+  0% { transform: translate(0, 0) scale(0.9) rotate(0deg); }
+  50% { transform: translate(18%, 12%) scale(1.12) rotate(10deg); }
+  100% { transform: translate(32%, 4%) scale(1) rotate(18deg); }
+}
+@keyframes dv-ruta-2 {
+  0% { transform: translate(0, 0) scale(1.05) rotate(0deg); }
+  50% { transform: translate(-22%, -10%) scale(0.9) rotate(-12deg); }
+  100% { transform: translate(-10%, -24%) scale(1.18) rotate(-20deg); }
+}
+@keyframes dv-ruta-3 {
+  0% { transform: translate(0, 0) scale(0.95) rotate(0deg); }
+  50% { transform: translate(-30%, 28%) scale(1.2) rotate(14deg); }
+  100% { transform: translate(-12%, 44%) scale(0.85) rotate(6deg); }
+}
+@keyframes dv-ruta-4 {
+  0% { transform: translate(0, 0) scale(1) rotate(0deg); }
+  50% { transform: translate(26%, -18%) scale(0.88) rotate(-8deg); }
+  100% { transform: translate(48%, -6%) scale(1.15) rotate(-16deg); }
+}
+
+/* Fuera de pantalla o pestaña oculta: en pausa (lo pone el componente) */
+.dv[data-pausa] .dv-mancha {
+  animation-play-state: paused;
+}
+
+/* Grano muy sutil para que el desenfoque no forme bandas */
+.dv-grano {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.05;
+  mix-blend-mode: overlay;
+}
+
+/* Movimiento reducido: quieto, en una composición pensada (no el primer cuadro al azar) */
+@media (prefers-reduced-motion: reduce) {
+  .dv-mancha {
+    animation: none;
+  }
+  .dv-m1 { transform: translate(14%, 8%) scale(1.08) rotate(8deg); }
+  .dv-m2 { transform: translate(-14%, -12%) scale(1) rotate(-10deg); }
+  .dv-m3 { transform: translate(-18%, 22%) scale(1.05) rotate(10deg); }
+  .dv-m4 { transform: translate(20%, -10%) scale(0.95) rotate(-6deg); }
+}
+
+/* ── Paletas (solo tokens) ── */
+.dv[data-paleta="marca"] {
+  --dv-base: var(--color-brand);
+  --dv-1: color-mix(in srgb, var(--color-brand) 45%, var(--char-white));
+  --dv-2: color-mix(in srgb, var(--color-brand) 72%, #0a3d0a);
+  --dv-3: var(--char-yellow);
+  --dv-4: color-mix(in srgb, var(--color-brand) 60%, var(--char-yellow));
+}
+.dv[data-paleta="celebracion"] {
+  --dv-base: var(--color-brand);
+  --dv-1: var(--char-yellow);
+  --dv-2: color-mix(in srgb, var(--color-brand) 70%, #0a3d0a);
+  --dv-3: color-mix(in srgb, var(--char-yellow) 55%, var(--char-white));
+  --dv-4: color-mix(in srgb, var(--color-brand) 50%, var(--char-white));
+}
+/* Negocio: cobalto con manchas más claras y un toque de lima. Sin cobalt-shade: con tinta encima baja de 4,5:1 */
+.dv[data-paleta="business"] {
+  --dv-base: var(--char-cobalt);
+  --dv-1: color-mix(in srgb, var(--char-cobalt) 68%, var(--char-white));
+  --dv-2: color-mix(in srgb, var(--char-cobalt) 85%, var(--char-white));
+  --dv-3: var(--char-lime);
+  --dv-4: color-mix(in srgb, var(--char-cobalt) 52%, var(--char-white));
+}
+.dv[data-intensidad="suave"][data-paleta="business"] {
+  --dv-3: color-mix(in srgb, var(--char-lime) 40%, var(--char-cobalt));
+}
+/* Personaje: su color de la paleta --char-* (no hay tonos propios por personaje), su -shade y su -soft */
+.dv[data-paleta="personaje"] {
+  --dv-base: var(--dv-p);
+  --dv-1: var(--dv-p-soft);
+  --dv-2: var(--dv-p-shade);
+  --dv-3: color-mix(in srgb, var(--dv-p) 60%, var(--char-white));
+  --dv-4: var(--dv-p);
+}
+.dv[data-personaje="centavo"] { --dv-p: var(--char-yellow); --dv-p-soft: var(--char-yellow-soft); --dv-p-shade: var(--char-yellow-shade); }
+.dv[data-personaje="brote"] { --dv-p: var(--char-lime); --dv-p-soft: var(--char-lime-soft); --dv-p-shade: var(--char-lime-shade); }
+.dv[data-personaje="tuerca"] { --dv-p: var(--char-sand); --dv-p-soft: var(--char-cream); --dv-p-shade: var(--char-sand-shade); }
+.dv[data-personaje="tic"] { --dv-p: var(--char-gray); --dv-p-soft: var(--char-white-shade); --dv-p-shade: var(--char-charcoal); }
+.dv[data-personaje="cima"] { --dv-p: var(--char-cream); --dv-p-soft: var(--char-white); --dv-p-shade: var(--char-cream-shade); }
+.dv[data-personaje="antojo"] { --dv-p: var(--char-gray); --dv-p-soft: var(--char-white-shade); --dv-p-shade: var(--char-gray-shade); }

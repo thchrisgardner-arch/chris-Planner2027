@@ -23,6 +23,7 @@ const PERMITIDOS = [
   "components/asistentes/asistentes.css",
   "components/espacio/DondeTrabajas.tsx", // la tarjeta «Mi negocio», dentro de su propio data-espacio
   "components/graficas/graficas.css", // tokens de las gráficas por espacio (data-graf="negocio" toma el cobalto)
+  "components/marca/degradado-vivo.css", // paleta «business» del degradado vivo (solo bajo data-paleta="business")
 ];
 const esNegocio = (rel: string) => /^(modules|lib|app)\/negocio\//.test(rel);
 
