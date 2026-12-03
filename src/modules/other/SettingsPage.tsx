@@ -1,6 +1,6 @@
 "use client";
 
-import { almacenDocumentos, documentos } from "@/lib/proyectos/documentos";
+import { documentos } from "@/lib/proyectos/documentos";
 import { almacenVistas } from "@/lib/proyectos/vistas";
 import { almacenDinero } from "@/lib/proyectos/avisosDinero";
 import { almacenEntrenos } from "@/lib/salud/entrenos";
@@ -24,16 +24,16 @@ import { ASISTENTE_IDS } from "@/lib/asistentes/tipos";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
-import { TABLES, type Database, type Profile } from "@/types/db";
+import { TABLES } from "@/types/db";
 import { useTheme, type ThemePref } from "@/lib/theme";
 import { cn } from "@/utils/cn";
 import { TIMEZONE } from "@/utils/dates";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "@/modules/finance/constants";
-import { borrarAsistentes, exportarAsistentes } from "@/lib/asistentes/estado";
+import { borrarAsistentes } from "@/lib/asistentes/estado";
 import { EditorAsistentes } from "@/modules/asistentes/EditorAsistentes";
-import { borrarProgreso, exportarProgreso } from "@/modules/asistentes/Gamificacion";
+import { borrarProgreso } from "@/modules/asistentes/Gamificacion";
 import { borrarPerfil } from "@/lib/salud/perfil";
-import { borrarTodoEspacio, guardarArchivo, leerArchivo, leerEspacio } from "@/lib/proyectos/espacio";
+import { borrarTodoEspacio } from "@/lib/proyectos/espacio";
 import { almacenCaptura } from "@/lib/captura/aprendizaje";
 import { TarjetaInstalar } from "@/modules/pwa/AppInstalable";
 import { almacenAnimo } from "@/lib/animoUsuario";
@@ -46,6 +46,8 @@ import { TarjetaSincronizacion } from "@/modules/sync/TarjetaSincronizacion";
 import { almacenSync } from "@/lib/sync/almacenes";
 import { MenuExportar } from "@/components/ui/MenuExportar";
 import { documentoDatos } from "@/lib/exportar/datos";
+import { aplicarRespaldo, crearRespaldo, leerRespaldo, nombreRespaldo } from "@/modules/respaldo/respaldo";
+import { entregarArchivo } from "@/lib/nativo/archivos";
 
 type Seccion = "perfil" | "apariencia" | "asistentes" | "progreso" | "datos";
 const SECCIONES: { value: Seccion; label: string }[] = [
@@ -388,90 +390,20 @@ function ProfileCard() {
   );
 }
 
-/** Claves extra del navegador que viajan en el respaldo (perfil físico, espacio de proyectos, captura y pagos fijos) */
-const EXTRAS = {
-  salud: "lifeos:salud",
-  espacio: "lifeos:espacio",
-  captura: almacenCaptura.clave,
-  pagosFijos: almacenPagosFijos.clave,
-  animo: almacenAnimo.clave,
-  enfoque: almacenEnfoque.clave,
-  conexiones: almacenConexiones.clave,
-  documentos: almacenDocumentos.clave,
-  vistas: almacenVistas.clave,
-  dinero: almacenDinero.clave,
-  entrenos: almacenEntrenos.clave,
-  aportes: almacenAportes.clave,
-  conceptos: almacenConceptos.clave,
-  recomendar: almacenRecomendar.clave,
-  cobrosIgnorados: almacenCobrosIgnorados.clave,
-  presupuestos: almacenPresupuestos.clave,
-} as const;
-const leerExtra = (k: string) => {
-  try {
-    const raw = window.localStorage.getItem(k);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-};
-
-/** Descarga un respaldo completo de este dispositivo (lo usan «Exportar» y la activación de la sincronización) */
+/** Entrega un respaldo completo de este dispositivo (lo usan «Exportar» y la activación de la sincronización) */
 function useRespaldo() {
   const { db, profile } = useData();
   const { toast } = useFeedback();
   const today = useToday();
   const total = TABLES.reduce((n, t) => n + db[t].length, 0);
   return async (silencioso = false) => {
-    // Notas de voz con su audio (en base64): así el respaldo se restaura completo en otro equipo
-    const notasVoz: { id: string; tipo: string; audio: string }[] = [];
-    for (const v of leerEspacio().voz) {
-      const blob = await leerArchivo(v.id);
-      if (blob) notasVoz.push({ id: v.id, tipo: blob.type || v.tipo, audio: await aDataUrl(blob) });
-    }
-    const respaldo = {
-      app: "Poku Poku",
-      exported_at: new Date().toISOString(),
-      profile,
-      data: db,
-      asistentes: exportarAsistentes(),
-      progreso: exportarProgreso(),
-      salud: leerExtra(EXTRAS.salud),
-      espacio: leerExtra(EXTRAS.espacio),
-      captura: leerExtra(EXTRAS.captura),
-      pagosFijos: leerExtra(EXTRAS.pagosFijos),
-      animo: leerExtra(EXTRAS.animo),
-      enfoque: leerExtra(EXTRAS.enfoque),
-      conexiones: leerExtra(EXTRAS.conexiones),
-      documentos: leerExtra(EXTRAS.documentos),
-      vistas: leerExtra(EXTRAS.vistas),
-      dinero: leerExtra(EXTRAS.dinero),
-      entrenos: leerExtra(EXTRAS.entrenos),
-      aportes: leerExtra(EXTRAS.aportes),
-      conceptos: leerExtra(EXTRAS.conceptos),
-      recomendar: leerExtra(EXTRAS.recomendar),
-      cobrosIgnorados: leerExtra(EXTRAS.cobrosIgnorados),
-      presupuestos: leerExtra(EXTRAS.presupuestos),
-      notasVoz,
-    };
+    const respaldo = await crearRespaldo(db, profile);
     const blob = new Blob([JSON.stringify(respaldo, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `life-for-life-respaldo-${today}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-    if (!silencioso) toast(`Exportados ${total} registros.`);
+    // En la web se descarga; en la app nativa se abre la hoja de compartir (Guardar en Archivos)
+    const entregado = await entregarArchivo(blob, nombreRespaldo(today ?? new Date().toISOString().slice(0, 10)));
+    if (entregado && !silencioso) toast(`Exportados ${total} registros.`);
   };
 }
-
-const aDataUrl = (blob: Blob) =>
-  new Promise<string>((ok, mal) => {
-    const lector = new FileReader();
-    lector.onload = () => ok(String(lector.result));
-    lector.onerror = () => mal(lector.error);
-    lector.readAsDataURL(blob);
-  });
 
 function TarjetaRespaldoYSync() {
   const respaldar = useRespaldo();
@@ -489,19 +421,12 @@ function StorageCard() {
   const sincronizado = almacenSync.useValor().activo && mode === "local";
 
   const importar = async (file: File) => {
-    let r: { exported_at?: string; profile?: Profile | null; data?: Record<string, unknown>; asistentes?: unknown; progreso?: unknown; salud?: unknown; espacio?: unknown; captura?: unknown; pagosFijos?: unknown; animo?: unknown; enfoque?: unknown; conexiones?: unknown; documentos?: unknown; vistas?: unknown; dinero?: unknown; entrenos?: unknown; aportes?: unknown; conceptos?: unknown; recomendar?: unknown; cobrosIgnorados?: unknown; presupuestos?: unknown; notasVoz?: { id: string; tipo?: string; audio: string }[] };
-    try {
-      r = JSON.parse(await file.text());
-    } catch {
-      toast("Ese archivo no es un respaldo válido (no es JSON).", "error");
+    const lectura = leerRespaldo(await file.text());
+    if (!lectura.ok) {
+      toast(lectura.error, "error");
       return;
     }
-    if (!r?.data || !TABLES.some((t) => Array.isArray(r.data![t]))) {
-      toast("Ese archivo no parece un respaldo de Poku Poku.", "error");
-      return;
-    }
-    const nuevos = TABLES.reduce((n, t) => n + (Array.isArray(r.data![t]) ? (r.data![t] as unknown[]).length : 0), 0);
-    const fecha = r.exported_at ? new Intl.DateTimeFormat("es-CO", { day: "numeric", month: "long", year: "numeric" }).format(new Date(r.exported_at)) : "fecha desconocida";
+    const { respaldo: r, registros: nuevos, fecha } = lectura;
     const ok = await confirm({
       title: "¿Reemplazar tus datos con este respaldo?",
       description: `Respaldo del ${fecha} con ${nuevos} registros. Reemplaza los ${total} registros actuales de este dispositivo.${total ? " Antes te descargamos una copia de lo actual por si acaso." : ""}`,
@@ -512,31 +437,7 @@ function StorageCard() {
     setImportando(true);
     try {
       if (total) await exportJSON(true);
-      const escribir = (k: string, v: unknown) => (v == null ? window.localStorage.removeItem(k) : window.localStorage.setItem(k, JSON.stringify(v)));
-      if (r.asistentes) escribir("lifeos:asistentes", r.asistentes);
-      if (r.progreso) escribir("lifeos:progreso", r.progreso);
-      if (r.salud) escribir(EXTRAS.salud, r.salud);
-      if (r.espacio) escribir(EXTRAS.espacio, r.espacio);
-      if (r.captura) escribir(EXTRAS.captura, r.captura);
-      if (r.pagosFijos) escribir(EXTRAS.pagosFijos, r.pagosFijos);
-      if (r.animo) escribir(EXTRAS.animo, r.animo);
-      if (r.enfoque) escribir(EXTRAS.enfoque, r.enfoque);
-      if (r.conexiones) escribir(EXTRAS.conexiones, r.conexiones);
-      if (r.documentos) escribir(EXTRAS.documentos, r.documentos);
-      if (r.vistas) escribir(EXTRAS.vistas, r.vistas);
-      if (r.dinero) escribir(EXTRAS.dinero, r.dinero);
-      if (r.entrenos) escribir(EXTRAS.entrenos, r.entrenos);
-      if (r.aportes) escribir(EXTRAS.aportes, r.aportes);
-      if (r.conceptos) escribir(EXTRAS.conceptos, r.conceptos);
-      if (r.recomendar) escribir(EXTRAS.recomendar, r.recomendar);
-      if (r.cobrosIgnorados) escribir(EXTRAS.cobrosIgnorados, r.cobrosIgnorados);
-      if (r.presupuestos) escribir(EXTRAS.presupuestos, r.presupuestos);
-      // Audios de las notas de voz
-      for (const n of Array.isArray(r.notasVoz) ? r.notasVoz : []) {
-        if (typeof n?.id !== "string" || typeof n.audio !== "string" || !n.audio.startsWith("data:")) continue;
-        await guardarArchivo(n.id, await (await fetch(n.audio)).blob());
-      }
-      await importAll(r.data as unknown as Database, r.profile ?? null);
+      await aplicarRespaldo(r, importAll);
       toast(`Respaldo importado: ${nuevos} registros.`);
       // Recarga para que asistentes, progreso y demás partes lean lo importado
       setTimeout(() => window.location.reload(), 600);

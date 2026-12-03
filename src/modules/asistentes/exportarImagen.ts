@@ -2,6 +2,8 @@
  * Exporta la tarjeta "Resumen de la semana" como PNG, dibujada en el cliente con Canvas
  * (sin librerías). El personaje se copia del SVG en pantalla con sus colores ya resueltos.
  */
+import { entregarArchivo } from "@/lib/nativo/archivos";
+
 export interface FilaResumen {
   label: string;
   valor: string;
@@ -122,8 +124,6 @@ export async function descargarResumen({ titulo, filas, svg, svg2, archivo }: { 
   const marca = "Poku Poku";
   ctx.fillText(marca, (W - ctx.measureText(marca).width) / 2, H - 90);
 
-  const a = document.createElement("a");
-  a.href = canvas.toDataURL("image/png");
-  a.download = archivo;
-  a.click();
+  const png = await new Promise<Blob>((ok, mal) => canvas.toBlob((b) => (b ? ok(b) : mal(new Error("sin imagen"))), "image/png"));
+  await entregarArchivo(png, archivo);
 }

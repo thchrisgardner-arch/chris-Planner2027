@@ -2,6 +2,7 @@
 
 /**
  * Solo en la app nativa (el layout no lo monta en la web):
+ *  - Espejo de los datos en un archivo de la app (espejoNativo).
  *  - Barra de estado: texto oscuro en el tema claro y claro en el oscuro (sigue a data-theme).
  *  - Enlaces externos (http/https de otro origen): se abren con @capacitor/browser en lugar de sacar
  *    a la persona de la app. mailto:, tel: y similares los maneja iOS.
@@ -10,6 +11,8 @@ import { useEffect } from "react";
 
 export function ArranqueNativo() {
   useEffect(() => {
+    // Copia de los datos en un archivo de la app (se restaura sola si iOS vacía el almacenamiento del WebView)
+    void import("./espejoNativo").then((m) => m.iniciarEspejo()).catch(() => {});
     let vivo = true;
     let observador: MutationObserver | null = null;
 

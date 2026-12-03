@@ -26,6 +26,7 @@ import { formatoKpi, formatoMonto, leerMonto } from "@/lib/negocio/cartera";
 import { alertaPagos, calcularPagoEmpleado, csvLote, pagosPlaneados, primaSemestral, textoDia, type PagoPlaneado } from "@/lib/negocio/pagos";
 import type { Empleado } from "@/lib/negocio/tipos";
 import { cn } from "@/utils/cn";
+import { entregarArchivo } from "@/lib/nativo/archivos";
 import { SoloPara } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
 import { hoyNegocio } from "../cobros/piezas";
@@ -80,12 +81,7 @@ function Contenido() {
 
   const exportar = () => {
     const blob = new Blob(["﻿" + csvLote(planeados)], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `pagos-${hoy}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    void entregarArchivo(blob, `pagos-${hoy}.csv`).catch(() => {});
   };
 
   return (

@@ -3,6 +3,7 @@
  * Negro, grises y una línea verde de marca; cifras en negrita. Se carga solo cuando se descarga.
  */
 import { formatoMonto } from "@/lib/negocio/cartera";
+import { entregarArchivo } from "@/lib/nativo/archivos";
 import { numeroCotizacion } from "@/lib/negocio/proyectos";
 import type { Cliente, Cotizacion, CotizacionItem, Negocio } from "@/lib/negocio/tipos";
 
@@ -16,7 +17,7 @@ const cantidad = (n: number) => n.toLocaleString("es-CO", { maximumFractionDigit
 
 export async function descargarCotizacionPdf(c: Cotizacion, items: CotizacionItem[], negocio: Pick<Negocio, "nombre" | "llave_breb">, cliente: Cliente | null) {
   const { doc, archivo } = await armarCotizacionPdf(c, items, negocio, cliente);
-  doc.save(archivo);
+  await entregarArchivo(doc.output("blob"), archivo);
 }
 
 /** Arma el PDF (sin descargarlo): sirve para descargar y para las pruebas */

@@ -6,6 +6,7 @@
 import type { ResumenAnio } from "@/lib/resumen/anio";
 import { NOMBRE_PERSONAJE, rutasEstado } from "@/lib/asistentes/catalogo";
 import { formatKpiCOP } from "@/utils/money";
+import { entregarArchivo } from "@/lib/nativo/archivos";
 
 /** Colores de los tokens de la marca (--char-*), leídos en vivo: ningún color nuevo */
 function tokens() {
@@ -171,11 +172,6 @@ export async function compartirTarjeta(r: ResumenAnio, montos: boolean): Promise
       if ((e as Error).name === "AbortError") return "compartida";
     }
   }
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = archivo.name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  await entregarArchivo(blob, archivo.name);
   return "descargada";
 }

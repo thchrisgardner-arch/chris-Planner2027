@@ -18,6 +18,9 @@ import { NuevaNotaGlobal } from "@/modules/pendientes/NuevaNota";
 import { GenerarPagosFijos } from "@/modules/finance/GenerarPagosFijos";
 import { Diferido } from "@/components/Diferido";
 import { isOnboardingDone } from "@/lib/onboarding";
+import { esNativo } from "@/lib/nativo/plataforma";
+import { preguntaRespaldoVista } from "@/modules/respaldo/pregunta";
+import { TABLES } from "@/types/db";
 
 // Ventanas que se abren encima de la página (celebraciones, racha del día, tutorial, ánimo,
 // bienvenida): se descargan aparte y no compiten con la primera vista
@@ -26,6 +29,7 @@ const SaludoDiario = lazy(() => import("@/modules/asistentes/SaludoDiario").then
 const Tutorial = lazy(() => import("@/modules/tutorial/Tutorial").then((m) => ({ default: m.Tutorial })));
 const ChequeoAnimo = lazy(() => import("@/modules/asistentes/ChequeoAnimo").then((m) => ({ default: m.ChequeoAnimo })));
 const WelcomeModal = lazy(() => import("./WelcomeModal").then((m) => ({ default: m.WelcomeModal })));
+const PreguntaRespaldo = lazy(() => import("@/modules/respaldo/PreguntaRespaldo").then((m) => ({ default: m.PreguntaRespaldo })));
 import { PrecargarRutas } from "@/components/PrecargarRutas";
 
 // Piezas que no se ven en la primera pantalla: su código se descarga con el navegador libre
@@ -48,17 +52,19 @@ const RAIL_KEY = "lifeos:ui:rail-expanded";
  *  <768      barra superior + barra inferior flotante con botón "+".
  */
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { status, error, reload, profile, mode } = useData();
+  const { status, error, reload, profile, mode, db } = useData();
   const router = useRouter();
   const [expanded, setExpanded] = useState(false);
   const [drawer, setDrawer] = useState(false);
   const [onboarded, setOnboarded] = useState(true);
+  const [preguntaVista, setPreguntaVista] = useState(true);
 
   useEffect(() => {
     // Preferencias guardadas en este navegador
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setExpanded(localStorage.getItem(RAIL_KEY) === "1");
     setOnboarded(isOnboardingDone());
+    if (esNativo()) setPreguntaVista(preguntaRespaldoVista());
   }, []);
 
   useEffect(() => {
@@ -72,6 +78,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     });
   const closeDrawer = useCallback(() => setDrawer(false), []);
   const bienvenida = status === "ready" && !!profile && !profile.full_name && !onboarded;
+  // App nativa, primer arranque y sin datos: antes de la bienvenida se ofrece importar el respaldo de la web
+  const preguntaRespaldo = bienvenida && mode === "local" && !preguntaVista && TABLES.every((t) => db[t].length === 0);
 
   return (
     <GamificacionProvider>
@@ -152,7 +160,11 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </Diferido>
         </>
       ) : null}
-      {bienvenida ? (
+      {preguntaRespaldo ? (
+        <Suspense fallback={null}>
+          <PreguntaRespaldo onDone={() => setPreguntaVista(true)} />
+        </Suspense>
+      ) : bienvenida ? (
         <Suspense fallback={null}>
           <WelcomeModal onDone={() => setOnboarded(true)} />
         </Suspense>

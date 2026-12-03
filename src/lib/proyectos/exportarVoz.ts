@@ -7,6 +7,7 @@
 import { todayISO } from "@/utils/dates";
 import { crearZip, type EntradaZip } from "@/utils/zip";
 import { tituloVoz, type NotaVoz } from "./espacio";
+import { entregarArchivo } from "@/lib/nativo/archivos";
 
 export function extensionAudio(mime: string | undefined): string {
   const m = (mime ?? "").toLowerCase();
@@ -44,15 +45,9 @@ export function transcripcionTxt(n: NotaVoz): string {
   return `${tituloVoz(n)}\n${fecha} · ${tiempoTexto(n.duracion)}\n\n${lineas.join("\n")}\n`;
 }
 
+/** Descarga en la web; en la app nativa abre la hoja de compartir (el WebView no descarga) */
 export function descargar(blob: Blob, nombre: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = nombre;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  void entregarArchivo(blob, nombre).catch(() => {});
 }
 
 /** En el celular usa «Compartir» del sistema si puede con archivos; si no, descarga */
