@@ -16,12 +16,13 @@ describe("personajes de entrenamiento", () => {
   });
 
   it("rutas por personaje, nivel y variante", () => {
-    expect(rutaArte("gorilla", 3)).toBe("/personajes/entrenamiento/gorilla/level-03.svg");
-    expect(rutaArte("tiger", 1, "pose:flexionando")).toBe("/personajes/entrenamiento/tiger/poses/flexionando/level-01.svg");
-    expect(rutaArte("kangaroo", 5, "expresion:feliz")).toBe("/personajes/entrenamiento/kangaroo/expresiones/feliz/level-05.svg");
+    expect(rutaArte("gorilla", 3)).toBe("/personajes/entrenamiento/gorilla/level-03.webp");
+    expect(rutaArte("tiger", 1, "pose:flexionando")).toBe("/personajes/entrenamiento/tiger/poses/flexionando/level-01.webp");
+    expect(rutaArte("kangaroo", 5, "expresion:feliz")).toBe("/personajes/entrenamiento/kangaroo/expresiones/feliz/level-05.webp");
   });
 
-  it("sin arte aprobado todavía, todo es placeholder", () => {
-    for (const id of PERSONAJES_ENTRENO) for (const n of NIVELES_CORPORALES) expect(tieneArte(id, n)).toBe(false);
+  it("los 6 personajes tienen sus 5 niveles con arte aprobado", () => {
+    for (const id of PERSONAJES_ENTRENO) for (const n of NIVELES_CORPORALES) expect(tieneArte(id, n)).toBe(true);
+    expect(tieneArte("gorilla", 1, "pose:flexionando")).toBe(false);
   });
 });

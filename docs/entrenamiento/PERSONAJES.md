@@ -15,34 +15,40 @@ Niveles: 1 Delgado · 2 Delgado atlético · 3 Atlético · 4 Musculoso · 5 Fis
 
 **Nivel actual:** sube solo con la constancia, igual para todos: cada 4 semanas completas de gym (acumuladas, no hace falta que sean seguidas; nunca baja) sube un nivel. 0–3 → 1, 4–7 → 2, 8–11 → 3, 12–15 → 4, 16+ → 5 (`nivelPorSemanas` en `src/lib/entrenamiento/personajes.ts`; semanas con `semanasCompletasTotales` en `src/lib/salud/semanaEntreno.ts`). La persona elige su animal, no su cuerpo.
 
-**Estado del arte:** todavía no hay SVG aprobados. La interfaz muestra placeholders con borde punteado y el texto «Arte pendiente». La tarjeta de rangos ya muestra el personaje elegido en su nivel (con su placeholder mientras no haya SVG); el mapa del cuerpo anterior se quitó.
+**Estado del arte:** los 6 personajes tienen sus 5 niveles aprobados (diciembre 2026). Salen de la hoja «Progresión muscular de animales tiernos», recortada figura por figura sin redibujar: se quitó el fondo blanco por relleno desde el borde (los blancos de adentro, como las barrigas, se conservan). La tarjeta de rangos muestra el personaje elegido en su nivel, en lugar del mapa del cuerpo anterior. Lo que no tenga arte se ve como placeholder con borde punteado y «Arte pendiente».
 
 ## Archivos
 
 ```
-assets-fuente/personajes/entrenamiento/   ← originales aprobados (SVG del diseñador)
-public/personajes/entrenamiento/          ← lo que sirve la app (copia de los aprobados)
-  <id>/level-01.svg … level-05.svg        ← base: el personaje de pie
-  <id>/poses/<pose>/level-0N.svg          ← poses (futuro)
-  <id>/expresiones/<expresion>/level-0N.svg ← expresiones (futuro)
+assets-fuente/personajes/entrenamiento/
+  hoja-progresion.png                     ← la hoja original aprobada
+  <id>/level-01.png … level-05.png        ← recortes en PNG (originales)
+public/personajes/entrenamiento/          ← lo que sirve la app
+  <id>/level-01.webp … level-05.webp      ← base: el personaje de pie
+  <id>/poses/<pose>/level-0N.webp         ← poses (futuro)
+  <id>/expresiones/<expresion>/level-0N.webp ← expresiones (futuro)
 ```
 
-Requisitos de cada SVG: fondo transparente, mismo lienzo cuadrado en los cinco niveles (para que no salte al cambiar de nivel), el personaje centrado y apoyado en la misma línea de piso, y nada de imágenes incrustadas (vector real).
+Requisitos de cada archivo: fondo transparente y el mismo lienzo cuadrado para todos (196 px, a la escala de la hoja). El personaje va centrado y apoyado en la misma línea de piso, para que no salte al cambiar de nivel y se note cuánto crece. Si llegan SVG, sirven igual: cambia la extensión en `rutaArte`.
+
+## Trofeos de las ligas
+
+`assets-fuente/trofeos/hoja-trofeos.png` es la hoja original de 7 copas. Los recortes van a `assets-fuente/trofeos/<liga>.png` y a `public/trofeos/<liga>.webp` (160 px), uno por liga: hierro, bronce, plata, oro, platino, diamante y leyenda. La placa se deja en blanco, como viene el arte: a tamaño de lista no se alcanzaría a leer, y el nombre de al lado ya dice la división («Bronce II»).
 
 ## Agregar el arte de un personaje
 
-1. Copia los SVG aprobados a `assets-fuente/personajes/entrenamiento/<id>/` y a `public/personajes/entrenamiento/<id>/` con los nombres `level-01.svg` … `level-05.svg`.
+1. Copia los archivos aprobados a `assets-fuente/personajes/entrenamiento/<id>/` y a `public/personajes/entrenamiento/<id>/` con los nombres `level-01.webp` … `level-05.webp`.
 2. En `src/lib/entrenamiento/personajes.ts`, anótalos en `ARTE`:
    ```ts
    export const ARTE = {
      gorilla: { base: [1, 2, 3, 4, 5] },
    };
    ```
-3. Listo: el selector, la evolución y la tarjeta de rangos usan el SVG en lugar del placeholder.
+3. Listo: el selector, la evolución y la tarjeta de rangos usan el arte en lugar del placeholder.
 
 ## Agregar una pose o una expresión
 
-1. Guarda los archivos en `public/personajes/entrenamiento/<id>/poses/<pose>/level-0N.svg` (o `expresiones/<expresion>/…`). Usa nombres en minúsculas y con guiones: `flexionando`, `levantando-pesas`.
+1. Guarda los archivos en `public/personajes/entrenamiento/<id>/poses/<pose>/level-0N.webp` (o `expresiones/<expresion>/…`). Usa nombres en minúsculas y con guiones: `flexionando`, `levantando-pesas`.
 2. Anótala en `ARTE` con su variante y sus niveles:
    ```ts
    gorilla: { base: [1, 2, 3, 4, 5], "pose:flexionando": [3, 4, 5] },

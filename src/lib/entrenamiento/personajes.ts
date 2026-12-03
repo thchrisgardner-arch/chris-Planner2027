@@ -1,11 +1,12 @@
 /**
  * Personajes de entrenamiento (estilo LINE Character): 6 especies × 5 niveles corporales.
- * El arte final lo entrega diseño en SVG; mientras no esté, la interfaz muestra placeholders marcados.
+ * Arte aprobado: la hoja «Progresión muscular» (assets-fuente/personajes/entrenamiento/hoja-progresion.png),
+ * recortada figura por figura sin redibujar. Lo que no tenga arte en ARTE se ve como placeholder marcado.
  *
- * Recursos servidos:  public/personajes/entrenamiento/<id>/level-0N.svg
- * Poses futuras:      public/personajes/entrenamiento/<id>/poses/<pose>/level-0N.svg
- * Expresiones futuras: public/personajes/entrenamiento/<id>/expresiones/<expresion>/level-0N.svg
- * Originales:         assets-fuente/personajes/entrenamiento/ (misma estructura)
+ * Recursos servidos:  public/personajes/entrenamiento/<id>/level-0N.webp (lienzo 196 px, misma escala para todos)
+ * Poses futuras:      public/personajes/entrenamiento/<id>/poses/<pose>/level-0N.webp
+ * Expresiones futuras: public/personajes/entrenamiento/<id>/expresiones/<expresion>/level-0N.webp
+ * Originales:         assets-fuente/personajes/entrenamiento/<id>/level-0N.png
  *
  * Para activar un archivo nuevo: copiarlo a public/… y anotarlo en ARTE (abajo). Ver docs/entrenamiento/PERSONAJES.md.
  */
@@ -37,17 +38,25 @@ export const NOMBRE_NIVEL: Record<NivelCorporal, string> = {
 export type VarianteEntreno = "base" | `pose:${string}` | `expresion:${string}`;
 
 /**
- * Arte disponible por personaje y variante: los niveles que ya tienen su SVG aprobado en public/.
- * Vacío = todavía no hay archivos (se muestran placeholders, sin pedir nada a la red).
+ * Arte disponible por personaje y variante: los niveles que ya tienen su archivo aprobado en public/.
+ * Lo que falte se muestra como placeholder, sin pedir nada a la red.
  */
-export const ARTE: Partial<Record<PersonajeEntreno, Partial<Record<VarianteEntreno, NivelCorporal[]>>>> = {};
+const TODOS: NivelCorporal[] = [1, 2, 3, 4, 5];
+export const ARTE: Partial<Record<PersonajeEntreno, Partial<Record<VarianteEntreno, NivelCorporal[]>>>> = {
+  gorilla: { base: TODOS },
+  tiger: { base: TODOS },
+  capybara: { base: TODOS },
+  donkey: { base: TODOS },
+  rhinoceros: { base: TODOS },
+  kangaroo: { base: TODOS },
+};
 
 export function tieneArte(id: PersonajeEntreno, nivel: NivelCorporal, variante: VarianteEntreno = "base") {
   return ARTE[id]?.[variante]?.includes(nivel) ?? false;
 }
 
 export function rutaArte(id: PersonajeEntreno, nivel: NivelCorporal, variante: VarianteEntreno = "base") {
-  const archivo = `level-0${nivel}.svg`;
+  const archivo = `level-0${nivel}.webp`;
   if (variante === "base") return `/personajes/entrenamiento/${id}/${archivo}`;
   const [tipo, nombre] = variante.split(":");
   return `/personajes/entrenamiento/${id}/${tipo === "pose" ? "poses" : "expresiones"}/${nombre}/${archivo}`;

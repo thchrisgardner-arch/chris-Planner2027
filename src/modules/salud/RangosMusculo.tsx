@@ -6,7 +6,7 @@
  * músculos olvidados y la celebración cuando sube un rango (una sola vez cada subida).
  * Sube anotando el peso de cada ejercicio en la rutina de abajo.
  */
-import { useEffect, useId } from "react";
+import { useEffect } from "react";
 import { TrendingUp } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -25,41 +25,18 @@ import { marcasDe } from "@/lib/salud/entrenos";
 import { semanasCompletasTotales } from "@/lib/salud/semanaEntreno";
 import { cn } from "@/utils/cn";
 
-/** Trofeo de la liga: copa con asas, pie y base, con brillo; la división (III, II, I) va grabada en la copa */
+/** Trofeo de la liga (arte aprobado, public/trofeos/<liga>.webp). La división se lee en el nombre de al lado */
 function Trofeo({ rango, size }: { rango: Rango; size: number }) {
-  const id = useId().replace(/:/g, "");
-  const { color, sombra } = rango.liga;
-  const grabado = rango.division ? ["", "I", "II", "III"][rango.division] : "★";
   return (
-    <svg viewBox="0 0 48 52" width={size} height={(size * 52) / 48} aria-hidden className="shrink-0">
-      <defs>
-        <linearGradient id={`t${id}`} x1="0" x2="1" y1="0" y2="0">
-          <stop offset="0" stopColor={color} />
-          <stop offset="0.55" stopColor={color} />
-          <stop offset="1" stopColor={sombra} />
-        </linearGradient>
-      </defs>
-      {/* Asas */}
-      <path d="M11 9 H5 Q3 9 3 12 Q3 22 13 24" fill="none" stroke={sombra} strokeWidth="3.5" strokeLinecap="round" />
-      <path d="M37 9 H43 Q45 9 45 12 Q45 22 35 24" fill="none" stroke={sombra} strokeWidth="3.5" strokeLinecap="round" />
-      {/* Copa */}
-      <path d="M9 5 H39 V14 Q39 30 24 32 Q9 30 9 14 Z" fill={`url(#t${id})`} stroke={sombra} strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M14 9 V15 Q14 22 18 26" fill="none" stroke="#ffffff" strokeWidth="2.5" strokeLinecap="round" opacity="0.7" />
-      {/* Pie y base */}
-      <rect x="21" y="31" width="6" height="7" fill={sombra} />
-      <rect x="14" y="38" width="20" height="5" rx="1.5" fill={`url(#t${id})`} stroke={sombra} strokeWidth="1.5" />
-      <rect x="10" y="43" width="28" height="7" rx="2" fill="var(--char-charcoal)" />
-      <text x="24" y="21" textAnchor="middle" fontSize={rango.division === 3 ? 9 : 10} fontWeight="800" fill="#0a0a0a" opacity="0.75" fontFamily="Inter, sans-serif">
-        {grabado}
-      </text>
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={`/trofeos/${rango.liga.id}.webp`} alt="" aria-hidden width={size} height={size} className="shrink-0 object-contain" draggable={false} />
   );
 }
 
 function Insignia({ rango, grande = false }: { rango: Rango; grande?: boolean }) {
   return (
     <span className={cn("inline-flex items-center font-bold", grande ? "gap-2 text-[17px]" : "gap-1.5 text-[13.5px]")}>
-      <Trofeo rango={rango} size={grande ? 52 : 34} />
+      <Trofeo rango={rango} size={grande ? 56 : 36} />
       {rango.nombre}
     </span>
   );
