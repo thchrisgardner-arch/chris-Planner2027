@@ -2,7 +2,7 @@ import { iconoMarca } from "@/lib/avisos/iconoMarca";
 
 const TAMANOS = [96, 180, 192, 512];
 
-/** Los 4 tamaños se generan al compilar (también en la build nativa, que no tiene servidor) */
+/** Los 4 tamaños se generan al compilar (solo web: la app nativa usa sus propios íconos) */
 export function generateStaticParams() {
   return TAMANOS.map((t) => ({ tam: String(t) }));
 }

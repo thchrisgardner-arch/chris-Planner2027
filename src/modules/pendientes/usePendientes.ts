@@ -18,6 +18,7 @@ import {
   type Pendiente,
 } from "@/lib/pendientes/pendientes";
 import type { TableName } from "@/types/db";
+import { vibrarSuave } from "@/lib/nativo/haptica";
 
 const ahora = () => new Date().toISOString();
 
@@ -41,7 +42,10 @@ export function usePendientes() {
   const tachar = (n: Pendiente) => {
     almacenPendientes.cambiar((d) => alternarHecho(d, n.id, ahora()));
     // +2 XP la primera vez que se tacha cada nota (máx. 10 al día; desmarcar y volver a marcar no suma)
-    if (!n.hecho) g.registrarPendiente(`pd:${n.id}`);
+    if (!n.hecho) {
+      g.registrarPendiente(`pd:${n.id}`);
+      vibrarSuave();
+    }
   };
 
   const archivarNota = (n: Pendiente) => {

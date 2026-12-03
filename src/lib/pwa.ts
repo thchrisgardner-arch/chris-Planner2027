@@ -4,12 +4,14 @@
  */
 import { useSyncExternalStore } from "react";
 import { crearAlmacen } from "@/lib/almacenLocal";
+import { esNativo } from "@/lib/nativo/plataforma";
 
 /** En producción el service worker también guarda la app en caché (funciona sin conexión) */
 export const URL_SW = process.env.NODE_ENV === "production" ? "/sw.js?cache=1" : "/sw.js";
 
 export async function registrarSW() {
-  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
+  // En la app nativa la app ya viene dentro del binario: no hace falta (ni funciona) el service worker
+  if (esNativo() || typeof navigator === "undefined" || !("serviceWorker" in navigator)) return null;
   return navigator.serviceWorker.register(URL_SW, { scope: "/", updateViaCache: "none" });
 }
 
@@ -45,7 +47,7 @@ export const esIOS = () =>
   typeof navigator !== "undefined" && (/iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1));
 export const esInstalada = () =>
   typeof window !== "undefined" &&
-  (instaladaAhora || window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
+  (esNativo() || instaladaAhora || window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true);
 export const esMovil = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches && window.innerWidth < 1024;
 
 export type EstadoInstalacion = "instalada" | "disponible" | "ios" | "no-disponible";

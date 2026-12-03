@@ -3,6 +3,7 @@
 import { createContext, startTransition, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { localAdapter } from "@/services/localAdapter";
 import { demoAdapter, setDemoVariant } from "@/services/demoAdapter";
+import { vibrarSuave } from "@/lib/nativo/haptica";
 import type { DataAdapter, DataMode } from "@/services/types";
 import {
   CASCADES,
@@ -117,6 +118,8 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const insert = useCallback(async <T extends TableName>(table: T, data: NewRow<T>) => {
     const row = await getAdapter().insert(table, data);
     setDb((prev) => ({ ...prev, [table]: [...prev[table], row] }));
+    // Marcar un hábito (o «Fui» al gym) vibra suave en la app nativa
+    if (table === "habit_logs") vibrarSuave();
     return row;
   }, []);
 

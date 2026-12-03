@@ -4,11 +4,13 @@
  * La web usa Cache Components y `export const instant = false;` en páginas y layouts; la exportación estática
  * no admite ninguno de los dos. Este script quita esas líneas solo mientras dura la build y SIEMPRE las
  * restaura (también si la build falla o se interrumpe con Ctrl+C). La web no cambia.
+ * Después ajusta out/ para el WebView de iOS: quita los GIF de respaldo y copia los segmentos de precarga
+ * con el nombre que pide el navegador.
  *
  * Uso:  npm run build:nativo
  */
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -59,5 +61,51 @@ try {
   codigo = r.status ?? 1;
 } finally {
   restaurar();
+}
+
+// Los GIF de los personajes son el respaldo para navegadores sin WebP animado; el WebView de iOS (16+) sí lo
+// tiene, así que en la app no se descargan nunca. Se quitan del paquete solo los que tienen su .webp al lado.
+if (codigo === 0) {
+  let quitados = 0;
+  let bytes = 0;
+  const limpiar = (dir) => {
+    for (const n of readdirSync(dir)) {
+      const ruta = join(dir, n);
+      if (statSync(ruta).isDirectory()) limpiar(ruta);
+      else if (n.endsWith(".gif") && existsSync(ruta.slice(0, -4) + ".webp")) {
+        bytes += statSync(ruta).size;
+        rmSync(ruta);
+        quitados++;
+      }
+    }
+  };
+  const asistentes = join(raiz, "out", "asistentes");
+  if (existsSync(asistentes)) limpiar(asistentes);
+  console.log(`build:nativo · ${quitados} GIF de respaldo fuera del paquete (${Math.round(bytes / 1048576)} MB)`);
+
+  // Precarga de páginas: la exportación guarda los segmentos en carpetas (salud/__next.!KGFwcCk/salud/__PAGE__.txt)
+  // pero el navegador los pide con nombre plano (salud/__next.!KGFwcCk.salud.__PAGE__.txt). Se copian también así.
+  let planos = 0;
+  const aplanar = (dir) => {
+    for (const n of readdirSync(dir)) {
+      const ruta = join(dir, n);
+      if (!statSync(ruta).isDirectory()) continue;
+      if (n.startsWith("__next.")) {
+        const copiar = (sub, prefijo) => {
+          for (const m of readdirSync(sub)) {
+            const r = join(sub, m);
+            if (statSync(r).isDirectory()) copiar(r, `${prefijo}.${m}`);
+            else {
+              copyFileSync(r, join(dir, `${prefijo}.${m}`));
+              planos++;
+            }
+          }
+        };
+        copiar(ruta, n);
+      } else aplanar(ruta);
+    }
+  };
+  aplanar(join(raiz, "out"));
+  console.log(`build:nativo · ${planos} segmentos de precarga con nombre plano`);
 }
 process.exit(codigo);

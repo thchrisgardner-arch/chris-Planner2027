@@ -1,0 +1,32 @@
+/*
+ * Solo la app nativa (html.nativo, viewport-fit=cover): la parte de arriba respeta la muesca / Dynamic Island.
+ * La web no lleva la clase, así que nada de esto le aplica.
+ */
+
+/* El contenido empieza debajo de la barra de estado */
+html.nativo body {
+  padding-top: env(safe-area-inset-top);
+}
+
+/* Franja del color de fondo detrás de la barra de estado: lo que se desplaza no se ve bajo la hora */
+html.nativo body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto 0;
+  height: env(safe-area-inset-top);
+  background: var(--color-canvas);
+  z-index: 1000;
+  pointer-events: none;
+}
+
+/* Encabezados pegados arriba: se pegan debajo de la barra de estado */
+html.nativo .sticky.top-0 {
+  top: env(safe-area-inset-top);
+}
+
+/* Capas a pantalla completa (modales, visor de imágenes, enfoque, celebraciones…): empiezan debajo de la
+   barra de estado para que sus botones de arriba se puedan tocar. El SVG del tutorial no: su recorte usa
+   coordenadas de la pantalla. */
+html.nativo .fixed.inset-0:not(svg) {
+  top: env(safe-area-inset-top);
+}

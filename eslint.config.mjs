@@ -94,6 +94,8 @@ const eslintConfig = defineConfig([
     ".next/**",
     ".next-crec/**",
     "out/**",
+    // Proyecto de Xcode: lleva una copia de out/ en ios/App/App/public
+    "ios/**",
     "build/**",
     "next-env.d.ts",
   ]),

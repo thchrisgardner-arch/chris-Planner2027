@@ -7,6 +7,8 @@
     "prebuild": "node scripts/optimizar-asistentes.mjs && node --no-warnings scripts/verificar-asistentes.mjs",
     "build": "next build",
     "build:nativo": "node scripts/nativo/build.mjs",
+    "build:ios": "npm run build:nativo && npx cap sync ios",
+    "iconos:nativo": "node scripts/nativo/iconos.mjs && npx capacitor-assets generate --ios --iconBackgroundColor \"#111412\" --splashBackgroundColor \"#f4f4f2\" --splashBackgroundColorDark \"#111412\"",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
@@ -18,6 +20,14 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.14.0",
+    "@capacitor/app": "^9.0.2",
+    "@capacitor/browser": "^9.0.2",
+    "@capacitor/core": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.0.0",
+    "@capacitor/keyboard": "^9.0.0",
+    "@capacitor/splash-screen": "^9.0.2",
+    "@capacitor/status-bar": "^9.0.2",
     "@supabase/supabase-js": "^2.119.2",
     "@tiptap/extension-list": "3.33.1",
     "@tiptap/extensions": "3.33.1",
@@ -39,6 +49,8 @@
     "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
+    "@capacitor/assets": "^4.0.0",
+    "@capacitor/cli": "^9.0.0",
     "@electric-sql/pglite": "^0.2.17",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",

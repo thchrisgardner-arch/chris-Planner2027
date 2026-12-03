@@ -3,6 +3,11 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Providers } from "@/components/providers/Providers";
 import { THEME_INIT_SCRIPT } from "@/lib/themeScript";
+import "@/lib/nativo/nativo.css";
+import { ArranqueNativo } from "@/lib/nativo/ArranqueNativo";
+
+// App nativa (npm run build:nativo): pantalla completa con áreas seguras. En la web no cambia nada.
+const NATIVO = process.env.NEXT_PUBLIC_NATIVO === "1";
 
 // Inter en todo el proyecto: 300 cifras, 400 texto, 500 controles, 700 títulos, 900 titulares grandes
 // en mayúsculas (como la web: «¿Dónde trabajas hoy?»)
@@ -20,17 +25,19 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#f4f4f2" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
+  ...(NATIVO ? { viewportFit: "cover" as const } : {}),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // data-theme lo corrige el script antes de pintar; por eso se suprime el aviso de hidratación
-    <html lang="es-CO" data-theme="light" suppressHydrationWarning className={`${inter.variable} h-full antialiased`}>
+    <html lang="es-CO" data-theme="light" suppressHydrationWarning className={`${inter.variable} h-full antialiased${NATIVO ? " nativo" : ""}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full">
         <Providers>{children}</Providers>
+        {NATIVO ? <ArranqueNativo /> : null}
       </body>
     </html>
   );
