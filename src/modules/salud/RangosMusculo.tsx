@@ -17,6 +17,8 @@ import { almacenEntrenos, verRangos } from "@/lib/salud/entrenos";
 import { usePerfilFisico } from "@/lib/salud/perfil";
 import { GRUPOS, gruposOlvidados, puntajeGeneral, puntajes, rangoDe, subidaSemana, subidasNuevas, type Rango } from "@/lib/salud/fuerza";
 import type { Grupo } from "@/lib/salud/entrenamiento";
+import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelDeLiga, tieneArte } from "@/lib/entrenamiento/personajes";
+import { EvolucionCorporal, PersonajeEntreno, SelectorPersonaje } from "./personajes/PersonajeEntreno";
 import { cn } from "@/utils/cn";
 
 /** Trofeo de la liga: copa con asas, pie y base, con brillo; la división (III, II, I) va grabada en la copa */
@@ -102,6 +104,7 @@ export function RangosMusculo() {
   const datos = almacenEntrenos.useValor();
   const pesoKg = usePerfilFisico().pesoKg;
   const brote = useAsistentes().estado.ajustes.brote;
+  const personaje = almacenPersonajeEntreno.useValor().personaje;
   const p = today ? puntajes(datos.cargas, pesoKg, today) : null;
   const sinVistos = Object.keys(datos.rangosVistos).length === 0;
 
@@ -119,6 +122,8 @@ export function RangosMusculo() {
   const olvidados = gruposOlvidados(p, today);
   const nuevas = sinVistos ? [] : subidasNuevas(p, datos.rangosVistos);
   const nada = Object.keys(datos.cargas).length === 0;
+  // El cuerpo del personaje sigue al rango general (nunca baja)
+  const nivel = nivelDeLiga(rGeneral.liga.id);
 
   return (
     <Card>
@@ -151,8 +156,9 @@ export function RangosMusculo() {
       ) : null}
 
       <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
-        <div className="mx-auto h-[190px] w-[170px]">
-          <MapaMuscular rangos={rangos} />
+        <div className="mx-auto grid h-[190px] w-[170px] place-items-center">
+          {/* Con el arte aprobado, el personaje elegido en su nivel; mientras tanto, el mapa del cuerpo de siempre */}
+          {tieneArte(personaje, nivel) ? <PersonajeEntreno id={personaje} nivel={nivel} size={170} /> : <MapaMuscular rangos={rangos} />}
         </div>
         <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
           {GRUPOS.map((g) => {
@@ -181,6 +187,23 @@ export function RangosMusculo() {
           })}
         </ul>
       </div>
+
+      <section className="mt-5 rounded-[22px] bg-bg p-4" aria-labelledby="tu-personaje-entreno">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h3 id="tu-personaje-entreno" className="text-[16px] font-bold">
+            Tu personaje
+          </h3>
+          <p className="text-[13px] text-muted">
+            {NOMBRE_ENTRENO[personaje]} · nivel {nivel}, {NOMBRE_NIVEL[nivel].toLowerCase()} · crece con tu rango general
+          </p>
+        </div>
+        <div className="mt-3">
+          <SelectorPersonaje actual={personaje} nivel={nivel} onElegir={elegirPersonajeEntreno} />
+        </div>
+        <div className="mt-4">
+          <EvolucionCorporal id={personaje} nivel={nivel} />
+        </div>
+      </section>
 
       <p className="mt-3 text-[12.5px] text-muted">
         {nada ? "Toca un ejercicio de tu rutina y anota el peso para empezar a subir." : "Anota el peso de cada ejercicio en tu rutina: tu mejor serie del día."} Pronto podrás comparar tu rango con tus amigos
