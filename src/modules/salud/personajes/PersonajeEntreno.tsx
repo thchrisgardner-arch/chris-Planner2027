@@ -52,7 +52,8 @@ export function PersonajeEntreno({
       style={medida}
     >
       <span className="px-1 leading-tight">
-        <span className="block font-bold text-fg" style={{ fontSize: Math.max(10, size * 0.13) }}>
+        {/* El nombre cabe entero en el cuadro: los largos («Rinoceronte») bajan de tamaño en vez de cortarse */}
+        <span className="block font-bold text-fg" style={{ fontSize: Math.max(8, Math.min(size * 0.13, (size - 12) / (NOMBRE_ENTRENO[id].length * 0.6))) }}>
           {NOMBRE_ENTRENO[id]}
         </span>
         <span className="block" style={{ fontSize: Math.max(9, size * 0.1) }}>
