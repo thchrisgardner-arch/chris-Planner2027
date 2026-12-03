@@ -1,9 +1,10 @@
 /**
  * Personajes de entrenamiento (estilo LINE Character): 6 especies × 5 niveles corporales.
  * Arte aprobado: la hoja «Progresión muscular» (assets-fuente/personajes/entrenamiento/hoja-progresion.png),
- * recortada figura por figura sin redibujar. Lo que no tenga arte en ARTE se ve como placeholder marcado.
+ * mejorada con ChatGPT (alta resolución y fondo transparente, mismo diseño) y cortada figura por figura.
+ * Lo que no tenga arte en ARTE se ve como placeholder marcado.
  *
- * Recursos servidos:  public/personajes/entrenamiento/<id>/level-0N.webp (lienzo 196 px, misma escala para todos)
+ * Recursos servidos:  public/personajes/entrenamiento/<id>/level-0N.webp (lienzo 480 px, misma escala para todos)
  * Poses futuras:      public/personajes/entrenamiento/<id>/poses/<pose>/level-0N.webp
  * Expresiones futuras: public/personajes/entrenamiento/<id>/expresiones/<expresion>/level-0N.webp
  * Originales:         assets-fuente/personajes/entrenamiento/<id>/level-0N.png

@@ -15,21 +15,22 @@ Niveles: 1 Delgado · 2 Delgado atlético · 3 Atlético · 4 Musculoso · 5 Fis
 
 **Nivel actual:** sube solo con la constancia, igual para todos: cada 4 semanas completas de gym (acumuladas, no hace falta que sean seguidas; nunca baja) sube un nivel. 0–3 → 1, 4–7 → 2, 8–11 → 3, 12–15 → 4, 16+ → 5 (`nivelPorSemanas` en `src/lib/entrenamiento/personajes.ts`; semanas con `semanasCompletasTotales` en `src/lib/salud/semanaEntreno.ts`). La persona elige su animal, no su cuerpo.
 
-**Estado del arte:** los 6 personajes tienen sus 5 niveles aprobados (diciembre 2026). Salen de la hoja «Progresión muscular de animales tiernos», recortada figura por figura sin redibujar: se quitó el fondo blanco por relleno desde el borde (los blancos de adentro, como las barrigas, se conservan). La tarjeta de rangos muestra el personaje elegido en su nivel, en lugar del mapa del cuerpo anterior. Lo que no tenga arte se ve como placeholder con borde punteado y «Arte pendiente».
+**Estado del arte:** los 6 personajes tienen sus 5 niveles aprobados (diciembre 2026). Salen de la hoja «Progresión muscular de animales tiernos». Cada animal se mejoró con ChatGPT: alta resolución y fondo transparente, mismo diseño, la fila de 5 niveles en una sola imagen. Luego se cortó figura por figura con la misma escala relativa de la hoja original (para que se note cuánto crece cada uno). La tarjeta de rangos muestra el personaje elegido en su nivel, en lugar del mapa del cuerpo anterior. Lo que no tenga arte se ve como placeholder con borde punteado y «Arte pendiente».
 
 ## Archivos
 
 ```
 assets-fuente/personajes/entrenamiento/
   hoja-progresion.png                     ← la hoja original aprobada
-  <id>/level-01.png … level-05.png        ← recortes en PNG (originales)
+  <id>/chatgpt-fila.png                   ← la fila de 5 niveles mejorada con ChatGPT
+  <id>/level-01.png … level-05.png        ← cortes en PNG (480 px)
 public/personajes/entrenamiento/          ← lo que sirve la app
   <id>/level-01.webp … level-05.webp      ← base: el personaje de pie
   <id>/poses/<pose>/level-0N.webp         ← poses (futuro)
   <id>/expresiones/<expresion>/level-0N.webp ← expresiones (futuro)
 ```
 
-Requisitos de cada archivo: fondo transparente y el mismo lienzo cuadrado para todos (196 px, a la escala de la hoja). El personaje va centrado y apoyado en la misma línea de piso, para que no salte al cambiar de nivel y se note cuánto crece. Si llegan SVG, sirven igual: cambia la extensión en `rutaArte`.
+Requisitos de cada archivo: fondo transparente y el mismo lienzo cuadrado para todos (480 px, a la escala relativa de la hoja). El personaje va centrado y apoyado en la misma línea de piso, para que no salte al cambiar de nivel y se note cuánto crece. Si llegan SVG, sirven igual: cambia la extensión en `rutaArte`.
 
 ## Trofeos de las ligas
 
