@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Habit, HabitLog } from "../../types/db";
 import { completion, isScheduled, streak } from "../../modules/habits/selectors";
-import { diasDeSemana, estadoDia, etiquetaDia, rachaSemanasEntreno, reaccionEntreno, resumenSemana, semanaCompleta } from "./semanaEntreno";
+import { diasDeSemana, estadoDia, etiquetaDia, rachaSemanasEntreno, reaccionEntreno, resumenSemana, semanaCompleta, semanasCompletasTotales } from "./semanaEntreno";
 
 const HOY = "2026-11-26"; // jueves
 const LUNES = "2026-11-23";
@@ -141,6 +141,11 @@ describe("racha de semanas completas", () => {
     expect(rachaSemanasEntreno(entrenar, logs, HOY)).toEqual({ actual: 2, mejor: 2 });
     const larga = [...semanaCompletaDe("2026-10-12"), ...logs];
     expect(rachaSemanasEntreno(entrenar, larga, HOY)).toEqual({ actual: 2, mejor: 3 });
+  });
+  it("las semanas completas en total se acumulan aunque se corte la racha", () => {
+    const logs = [...semanaCompletaDe("2026-10-12"), ...semanaCompletaDe("2026-10-19"), ...semanaCompletaDe("2026-10-26"), log("h", "2026-11-02"), ...semanaCompletaDe("2026-11-09"), ...semanaCompletaDe("2026-11-16"), log("h", "2026-11-23")];
+    expect(semanasCompletasTotales(entrenar, logs, HOY)).toBe(5);
+    expect(semanasCompletasTotales(entrenar, [], HOY)).toBe(0);
   });
   it("sin registros, sin racha", () => {
     expect(rachaSemanasEntreno(entrenar, [], HOY)).toEqual({ actual: 0, mejor: 0 });

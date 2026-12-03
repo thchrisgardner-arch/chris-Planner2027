@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { LIGAS } from "@/lib/salud/fuerza";
-import { NIVELES_CORPORALES, NOMBRE_NIVEL, PERSONAJES_ENTRENO, nivelDeLiga, rutaArte, tieneArte } from "./personajes";
+import { NIVELES_CORPORALES, NOMBRE_NIVEL, PERSONAJES_ENTRENO, nivelPorSemanas, rutaArte, semanasParaSubir, tieneArte } from "./personajes";
 
 describe("personajes de entrenamiento", () => {
   it("son 6 personajes con 5 niveles: 30 ilustraciones", () => {
@@ -9,10 +8,11 @@ describe("personajes de entrenamiento", () => {
     expect(NOMBRE_NIVEL[5]).toBe("Fisicoculturista");
   });
 
-  it("el nivel corporal sigue a la liga y nunca baja al subir de liga", () => {
-    const niveles = LIGAS.map((l) => nivelDeLiga(l.id));
-    expect(niveles).toEqual([1, 2, 3, 4, 5, 5, 5]);
-    for (let i = 1; i < niveles.length; i++) expect(niveles[i]).toBeGreaterThanOrEqual(niveles[i - 1]);
+  it("cada 4 semanas completas de gym sube un nivel, hasta el 5", () => {
+    expect([0, 3, 4, 7, 8, 12, 16, 40].map(nivelPorSemanas)).toEqual([1, 1, 2, 2, 3, 4, 5, 5]);
+    expect(semanasParaSubir(0)).toBe(4);
+    expect(semanasParaSubir(5)).toBe(3);
+    expect(semanasParaSubir(16)).toBeNull();
   });
 
   it("rutas por personaje, nivel y variante", () => {

@@ -10,7 +10,6 @@
  * Para activar un archivo nuevo: copiarlo a public/… y anotarlo en ARTE (abajo). Ver docs/entrenamiento/PERSONAJES.md.
  */
 import { crearAlmacen } from "@/lib/almacenLocal";
-import type { Liga } from "@/lib/salud/fuerza";
 
 export const PERSONAJES_ENTRENO = ["gorilla", "tiger", "capybara", "donkey", "rhinoceros", "kangaroo"] as const;
 export type PersonajeEntreno = (typeof PERSONAJES_ENTRENO)[number];
@@ -54,17 +53,20 @@ export function rutaArte(id: PersonajeEntreno, nivel: NivelCorporal, variante: V
   return `/personajes/entrenamiento/${id}/${tipo === "pose" ? "poses" : "expresiones"}/${nombre}/${archivo}`;
 }
 
-/** El cuerpo sigue al rango general (que nunca baja, así que el personaje tampoco «adelgaza») */
-const NIVEL_POR_LIGA: Record<Liga, NivelCorporal> = {
-  hierro: 1,
-  bronce: 2,
-  plata: 3,
-  oro: 4,
-  platino: 5,
-  diamante: 5,
-  leyenda: 5,
-};
-export const nivelDeLiga = (liga: Liga): NivelCorporal => NIVEL_POR_LIGA[liga];
+/**
+ * El cuerpo crece con la constancia en el gimnasio, igual para todos: cada 4 semanas completas de entrenamiento
+ * (acumuladas, no hace falta que sean seguidas) sube un nivel. Nunca baja. La persona elige su animal, no su cuerpo.
+ */
+export const SEMANAS_POR_NIVEL = 4;
+export function nivelPorSemanas(semanasCompletas: number): NivelCorporal {
+  return Math.min(5, 1 + Math.floor(Math.max(0, semanasCompletas) / SEMANAS_POR_NIVEL)) as NivelCorporal;
+}
+/** Semanas completas que faltan para el siguiente nivel (null en el nivel 5) */
+export function semanasParaSubir(semanasCompletas: number): number | null {
+  const nivel = nivelPorSemanas(semanasCompletas);
+  if (nivel === 5) return null;
+  return nivel * SEMANAS_POR_NIVEL - Math.max(0, semanasCompletas);
+}
 
 /** Personaje elegido (preferencia del dispositivo; en demo vive solo en memoria) */
 interface PreferenciaEntreno {

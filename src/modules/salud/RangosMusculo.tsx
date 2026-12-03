@@ -17,8 +17,12 @@ import { almacenEntrenos, verRangos } from "@/lib/salud/entrenos";
 import { usePerfilFisico } from "@/lib/salud/perfil";
 import { GRUPOS, gruposOlvidados, puntajeGeneral, puntajes, rangoDe, subidaSemana, subidasNuevas, type Rango } from "@/lib/salud/fuerza";
 import type { Grupo } from "@/lib/salud/entrenamiento";
-import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelDeLiga, tieneArte } from "@/lib/entrenamiento/personajes";
+import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelPorSemanas, semanasParaSubir, tieneArte } from "@/lib/entrenamiento/personajes";
 import { EvolucionCorporal, PersonajeEntreno, SelectorPersonaje } from "./personajes/PersonajeEntreno";
+import { useData } from "@/lib/store/DataProvider";
+import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
+import { marcasDe } from "@/lib/salud/entrenos";
+import { semanasCompletasTotales } from "@/lib/salud/semanaEntreno";
 import { cn } from "@/utils/cn";
 
 /** Trofeo de la liga: copa con asas, pie y base, con brillo; la división (III, II, I) va grabada en la copa */
@@ -105,6 +109,7 @@ export function RangosMusculo() {
   const pesoKg = usePerfilFisico().pesoKg;
   const brote = useAsistentes().estado.ajustes.brote;
   const personaje = almacenPersonajeEntreno.useValor().personaje;
+  const { db } = useData();
   const p = today ? puntajes(datos.cargas, pesoKg, today) : null;
   const sinVistos = Object.keys(datos.rangosVistos).length === 0;
 
@@ -122,8 +127,11 @@ export function RangosMusculo() {
   const olvidados = gruposOlvidados(p, today);
   const nuevas = sinVistos ? [] : subidasNuevas(p, datos.rangosVistos);
   const nada = Object.keys(datos.cargas).length === 0;
-  // El cuerpo del personaje sigue al rango general (nunca baja)
-  const nivel = nivelDeLiga(rGeneral.liga.id);
+  // El cuerpo crece con la constancia: cada 4 semanas completas de gym (acumuladas) sube un nivel
+  const habitoGym = habitoDeEntreno(db.habits);
+  const semanasGym = habitoGym ? semanasCompletasTotales(habitoGym, db.habit_logs, today, marcasDe(habitoGym.id, datos)) : 0;
+  const nivel = nivelPorSemanas(semanasGym);
+  const faltanSemanas = semanasParaSubir(semanasGym);
 
   return (
     <Card>
@@ -194,7 +202,7 @@ export function RangosMusculo() {
             Tu personaje
           </h3>
           <p className="text-[13px] text-muted">
-            {NOMBRE_ENTRENO[personaje]} · nivel {nivel}, {NOMBRE_NIVEL[nivel].toLowerCase()} · crece con tu rango general
+            {NOMBRE_ENTRENO[personaje]} · nivel {nivel}, {NOMBRE_NIVEL[nivel].toLowerCase()} · {semanasGym} {semanasGym === 1 ? "semana completa" : "semanas completas"} de gym{faltanSemanas !== null ? ` · faltan ${faltanSemanas} para subir` : ""}
           </p>
         </div>
         <div className="mt-3">

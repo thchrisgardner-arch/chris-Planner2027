@@ -159,6 +159,23 @@ export function rachaSemanasEntreno(habit: Habit, logs: HabitLog[], hoy: string,
   return { actual, mejor: Math.max(mejor, actual) };
 }
 
+/**
+ * Semanas de entrenamiento completas en total (acumuladas, no tienen que ser seguidas). La semana en
+ * curso cuenta solo cuando ya está completa. Es lo que hace crecer al personaje de entrenamiento.
+ */
+export function semanasCompletasTotales(habit: Habit, logs: HabitLog[], hoy: string, marcas: MarcasHabito = SIN_MARCAS): number {
+  const propios = logs.filter((l) => l.habit_id === habit.id);
+  if (!propios.length) return 0;
+  const esta = startOfWeek(hoy);
+  const primera = startOfWeek(propios.reduce((m, l) => (l.date < m ? l.date : m), propios[0].date));
+  let total = 0;
+  for (let l = primera; l <= esta; l = addDays(l, 7)) {
+    const c = conteoSemana(habit, diasDeSemana(habit, propios, l, hoy, marcas));
+    if (c.meta > 0 && c.hechos >= c.meta) total++;
+  }
+  return total;
+}
+
 /* ═════ Estado de un día ═════ */
 export type EstadoDia = "fui" | "no_fui" | "pausa" | "pendiente" | "sin_marcar" | "proximo" | "descanso";
 

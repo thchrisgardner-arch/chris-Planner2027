@@ -13,7 +13,7 @@ Seis personajes estilo LINE Character con cinco niveles corporales cada uno (30 
 
 Niveles: 1 Delgado · 2 Delgado atlético · 3 Atlético · 4 Musculoso · 5 Fisicoculturista.
 
-**Nivel actual:** sigue al rango general de «Tus rangos», que nunca baja: Hierro → 1, Bronce → 2, Plata → 3, Oro → 4, Platino, Diamante y Leyenda → 5 (`nivelDeLiga` en `src/lib/entrenamiento/personajes.ts`).
+**Nivel actual:** sube solo con la constancia, igual para todos: cada 4 semanas completas de gym (acumuladas, no hace falta que sean seguidas; nunca baja) sube un nivel. 0–3 → 1, 4–7 → 2, 8–11 → 3, 12–15 → 4, 16+ → 5 (`nivelPorSemanas` en `src/lib/entrenamiento/personajes.ts`; semanas con `semanasCompletasTotales` en `src/lib/salud/semanaEntreno.ts`). La persona elige su animal, no su cuerpo.
 
 **Estado del arte:** todavía no hay SVG aprobados. La interfaz muestra placeholders con borde punteado y el texto «Arte pendiente». En la tarjeta de rangos sigue el mapa del cuerpo de siempre hasta que exista el SVG del personaje elegido en su nivel.
 
