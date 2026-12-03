@@ -15,7 +15,7 @@ Niveles: 1 Delgado · 2 Delgado atlético · 3 Atlético · 4 Musculoso · 5 Fis
 
 **Nivel actual:** sube solo con la constancia, igual para todos: cada 4 semanas completas de gym (acumuladas, no hace falta que sean seguidas; nunca baja) sube un nivel. 0–3 → 1, 4–7 → 2, 8–11 → 3, 12–15 → 4, 16+ → 5 (`nivelPorSemanas` en `src/lib/entrenamiento/personajes.ts`; semanas con `semanasCompletasTotales` en `src/lib/salud/semanaEntreno.ts`). La persona elige su animal, no su cuerpo.
 
-**Estado del arte:** todavía no hay SVG aprobados. La interfaz muestra placeholders con borde punteado y el texto «Arte pendiente». En la tarjeta de rangos sigue el mapa del cuerpo de siempre hasta que exista el SVG del personaje elegido en su nivel.
+**Estado del arte:** todavía no hay SVG aprobados. La interfaz muestra placeholders con borde punteado y el texto «Arte pendiente». La tarjeta de rangos ya muestra el personaje elegido en su nivel (con su placeholder mientras no haya SVG); el mapa del cuerpo anterior se quitó.
 
 ## Archivos
 

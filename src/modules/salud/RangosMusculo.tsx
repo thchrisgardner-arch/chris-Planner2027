@@ -1,8 +1,8 @@
 "use client";
 
 /**
- * «Tus rangos»: rango por músculo (Hierro → Leyenda) y general, el mapa del cuerpo pintado con el color
- * de cada rango (el caparazón de Brote es la espalda), lo que subiste esta semana, el aviso de los
+ * «Tus rangos»: rango por músculo (Hierro → Leyenda) y general, tu personaje de entrenamiento en el nivel
+ * de tu cuerpo (sube con las semanas completas de gym), lo que subiste esta semana, el aviso de los
  * músculos olvidados y la celebración cuando sube un rango (una sola vez cada subida).
  * Sube anotando el peso de cada ejercicio en la rutina de abajo.
  */
@@ -17,7 +17,7 @@ import { almacenEntrenos, verRangos } from "@/lib/salud/entrenos";
 import { usePerfilFisico } from "@/lib/salud/perfil";
 import { GRUPOS, gruposOlvidados, puntajeGeneral, puntajes, rangoDe, subidaSemana, subidasNuevas, type Rango } from "@/lib/salud/fuerza";
 import type { Grupo } from "@/lib/salud/entrenamiento";
-import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelPorSemanas, semanasParaSubir, tieneArte } from "@/lib/entrenamiento/personajes";
+import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelPorSemanas, semanasParaSubir } from "@/lib/entrenamiento/personajes";
 import { EvolucionCorporal, PersonajeEntreno, SelectorPersonaje } from "./personajes/PersonajeEntreno";
 import { useData } from "@/lib/store/DataProvider";
 import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
@@ -62,44 +62,6 @@ function Insignia({ rango, grande = false }: { rango: Rango; grande?: boolean })
       <Trofeo rango={rango} size={grande ? 52 : 34} />
       {rango.nombre}
     </span>
-  );
-}
-
-/** Mapa del cuerpo: Brote de frente, cada músculo con el color de su rango */
-function MapaMuscular({ rangos }: { rangos: Record<Grupo, Rango> }) {
-  const c = (g: Grupo) => rangos[g].liga.color;
-  const s = (g: Grupo) => rangos[g].liga.sombra;
-  return (
-    <svg viewBox="0 0 200 224" className="h-full w-full" role="img" aria-label={`Mapa del cuerpo: ${GRUPOS.map((g) => `${g.nombre} ${rangos[g.id].nombre}`).join(", ")}`}>
-      {/* Espalda = el caparazón */}
-      <ellipse cx="142" cy="118" rx="48" ry="56" fill={c("espalda")} stroke={s("espalda")} strokeWidth="2" />
-      <ellipse cx="164" cy="138" rx="30" ry="40" fill="#0a0a0a" opacity="0.08" />
-      {/* Piernas */}
-      <rect x="70" y="172" width="22" height="40" rx="11" fill={c("pierna")} stroke={s("pierna")} strokeWidth="2" />
-      <rect x="108" y="172" width="22" height="40" rx="11" fill={c("pierna")} stroke={s("pierna")} strokeWidth="2" />
-      <ellipse cx="81" cy="214" rx="15" ry="6" fill="var(--char-sand)" />
-      <ellipse cx="119" cy="214" rx="15" ry="6" fill="var(--char-sand)" />
-      {/* Cuerpo */}
-      <rect x="46" y="34" width="108" height="148" rx="52" fill="var(--color-elev)" />
-      {/* Pecho y abdomen */}
-      <rect x="60" y="100" width="80" height="26" rx="13" fill={c("pecho")} stroke={s("pecho")} strokeWidth="2" />
-      <ellipse cx="100" cy="152" rx="30" ry="22" fill={c("core")} stroke={s("core")} strokeWidth="2" />
-      {/* Hombros y brazos */}
-      <circle cx="50" cy="106" r="15" fill={c("hombro")} stroke={s("hombro")} strokeWidth="2" />
-      <circle cx="150" cy="106" r="15" fill={c("hombro")} stroke={s("hombro")} strokeWidth="2" />
-      <rect x="28" y="118" width="20" height="46" rx="10" fill={c("brazos")} stroke={s("brazos")} strokeWidth="2" />
-      <rect x="152" y="118" width="20" height="46" rx="10" fill={c("brazos")} stroke={s("brazos")} strokeWidth="2" />
-      {/* Cara */}
-      <circle cx="84" cy="70" r="8" fill="var(--char-white)" />
-      <circle cx="116" cy="70" r="8" fill="var(--char-white)" />
-      <circle cx="85" cy="71" r="4.4" fill="var(--char-ink)" />
-      <circle cx="117" cy="71" r="4.4" fill="var(--char-ink)" />
-      <path d="M92 84 Q100 90 108 84" fill="none" stroke="var(--char-ink)" strokeWidth="3" strokeLinecap="round" />
-      {/* Hoja */}
-      <path d="M150 34 Q152 22 158 14" fill="none" stroke="var(--char-lime-shade)" strokeWidth="4" strokeLinecap="round" />
-      <ellipse cx="148" cy="14" rx="11" ry="6" fill="var(--char-lime)" transform="rotate(-25 148 14)" />
-      <ellipse cx="168" cy="12" rx="11" ry="6" fill="var(--char-lime-shade)" transform="rotate(20 168 12)" />
-    </svg>
   );
 }
 
@@ -165,8 +127,8 @@ export function RangosMusculo() {
 
       <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
         <div className="mx-auto grid h-[190px] w-[170px] place-items-center">
-          {/* Con el arte aprobado, el personaje elegido en su nivel; mientras tanto, el mapa del cuerpo de siempre */}
-          {tieneArte(personaje, nivel) ? <PersonajeEntreno id={personaje} nivel={nivel} size={170} /> : <MapaMuscular rangos={rangos} />}
+          {/* El personaje que elegiste, en el nivel de tu cuerpo (placeholder «Arte pendiente» hasta tener su SVG) */}
+          <PersonajeEntreno id={personaje} nivel={nivel} size={170} />
         </div>
         <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
           {GRUPOS.map((g) => {
