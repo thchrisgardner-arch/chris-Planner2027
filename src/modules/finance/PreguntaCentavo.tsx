@@ -21,6 +21,7 @@ import { armarResumen, responderPregunta, SUGERENCIAS, type Respuesta } from "@/
 import { monthKey } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { almacenConceptos } from "./EnQueSeVa";
+import { rutaApi } from "@/lib/nativo/api";
 
 export function PreguntaCentavo({ className }: { className?: string }) {
   const { db } = useData();
@@ -58,7 +59,7 @@ export function PreguntaCentavo({ className }: { className?: string }) {
       return;
     }
     // Con IA: la cifra y el enlace salen de la app; la frase, de Claude. Si falla, queda la etapa 1
-    void fetch("/api/centavo", {
+    void fetch(rutaApi("/api/centavo"), {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ pregunta: q.trim(), resumen: resumenParaIA(resumen), tono: tranquilo ? "tranquilo" : "normal" }),

@@ -33,6 +33,7 @@ import { addDays, todayISO } from "@/utils/dates";
 import { cn } from "@/utils/cn";
 import { fechaCorta } from "../comun";
 import { EtiquetaEstado, claseBotonCobalto, estiloBotonCobalto } from "../ui";
+import { rutaCliente } from "@/lib/negocio/rutas";
 
 export const hoyNegocio = () => todayISO();
 
@@ -93,7 +94,7 @@ export function FilaCobro({ fila, mostrarCliente = true }: { fila: FilaCartera; 
       <div className="min-w-0 flex-1 basis-[200px]">
         {mostrarCliente ? (
           cliente ? (
-            <Link href={`/negocio/clientes/${cliente.id}`} className="focus-ring rounded text-[15px] font-medium hover:underline">
+            <Link href={rutaCliente(cliente.id)} className="focus-ring rounded text-[15px] font-medium hover:underline">
               {cliente.nombre}
             </Link>
           ) : (

@@ -6,6 +6,7 @@ import { StoreLogo } from "@/components/ui/StoreLogo";
 import { formatoPrecio } from "@/lib/monedas";
 import { cn } from "@/utils/cn";
 import { detectStore } from "./stores";
+import { rutaApi } from "@/lib/nativo/api";
 
 export interface ProductResult {
   url: string;
@@ -67,7 +68,7 @@ export function ProductLinkFinder({
     ctrl.current = c;
     setState({ kind: "loading", url });
     try {
-      const res = await fetch(`/api/producto?url=${encodeURIComponent(url)}`, { signal: c.signal });
+      const res = await fetch(rutaApi(`/api/producto?url=${encodeURIComponent(url)}`), { signal: c.signal });
       const json = (await res.json()) as ProductResult & { error?: string };
       if (!res.ok || json.error) throw new Error(json.error ?? "No pudimos leer ese enlace.");
       setState({ kind: "done", data: json });

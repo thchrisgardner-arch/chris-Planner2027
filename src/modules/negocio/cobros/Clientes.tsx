@@ -1,7 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
+import { rutaCliente } from "@/lib/negocio/rutas";
 import { ArrowLeft, Mail, MessageCircle, Pencil, Plus, Trash2, Undo2 } from "lucide-react";
 import Link from "@/components/Enlace";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -55,7 +56,7 @@ function Lista() {
         <ul className="card flex flex-col p-2 sm:p-3">
           {visibles.map((r) => (
             <li key={r.cliente.id}>
-              <Link href={`/negocio/clientes/${r.cliente.id}`} className="focus-ring flex flex-wrap items-center gap-3 rounded-[18px] p-3 hover:bg-bg-2">
+              <Link href={rutaCliente(r.cliente.id)} className="focus-ring flex flex-wrap items-center gap-3 rounded-[18px] p-3 hover:bg-bg-2">
                 <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-elev text-[15px] font-medium">{r.cliente.nombre.charAt(0).toUpperCase()}</span>
                 <span className="min-w-0 flex-1 basis-[160px]">
                   <span className="block text-[15px] font-medium">{r.cliente.nombre}</span>
@@ -93,7 +94,10 @@ function Detalle() {
   const { datos, adaptador, recargar } = useNegocio();
   const { toast, confirm } = useFeedback();
   const router = useRouter();
-  const { id } = useParams<{ id: string }>();
+  // En la web el id va en la ruta (/negocio/clientes/abc); en la app nativa, en ?id= (ver lib/negocio/rutas)
+  const params = useParams<{ id?: string }>();
+  const busqueda = useSearchParams();
+  const id = params.id ?? busqueda.get("id") ?? "";
   const [modal, setModal] = useState<"editar" | "cobro" | null>(null);
   const cartera = datos?.cartera;
   const hoy = hoyNegocio();
@@ -306,7 +310,7 @@ export function ModalCliente({ cliente, onClose }: { cliente?: Cliente; onClose:
         await recargar();
         toast("Cliente agregado.");
         onClose();
-        router.push(`/negocio/clientes/${id}`);
+        router.push(rutaCliente(id));
       }
     } catch (err) {
       setError({ campo: "", texto: mensajeDeError(err) });

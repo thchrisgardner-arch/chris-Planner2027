@@ -1,8 +1,14 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { Herramienta } from "@/modules/negocio/herramientas/Herramientas";
+import { CALCULADORAS } from "@/modules/negocio/herramientas/registro";
 
 export const metadata: Metadata = { title: "Herramienta · Mi negocio" };
+
+/** Las calculadoras son una lista fija: se genera una página por cada una (lo necesita la build nativa) */
+export function generateStaticParams() {
+  return CALCULADORAS.map((c) => ({ slug: c.slug }));
+}
 
 // Contenido que depende de datos del navegador: sin validación de navegación instantánea
 export const instant = false;

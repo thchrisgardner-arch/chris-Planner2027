@@ -6,6 +6,7 @@
     "dev": "next dev",
     "prebuild": "node scripts/optimizar-asistentes.mjs && node --no-warnings scripts/verificar-asistentes.mjs",
     "build": "next build",
+    "build:nativo": "node scripts/nativo/build.mjs",
     "start": "next start",
     "lint": "eslint",
     "test": "vitest run",
