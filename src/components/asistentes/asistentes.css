@@ -416,8 +416,9 @@
   from { opacity: 0; }
 }
 
+/* El degradado es <DegradadoVivo paleta="celebracion" intensidad="fuerte">; aquí queda la lima plana de respaldo */
 .nivel-escena {
-  background: linear-gradient(160deg, color-mix(in srgb, var(--color-brand) 82%, #0a3d0a) 0%, var(--color-brand) 45%, color-mix(in srgb, var(--color-brand) 62%, #ffffff) 100%);
+  background: var(--color-brand);
   animation: nivel-escena 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
 }
 @keyframes nivel-escena {
