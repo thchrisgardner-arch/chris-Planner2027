@@ -48,10 +48,9 @@
   --g-acento-suave: var(--char-cobalt-soft);
 }
 
-/* Tarjeta protagonista: el único degradado permitido (máximo uno por pantalla). El degradado es
-   <DegradadoVivo> (components/marca); aquí queda el acento plano de respaldo. */
+/* Tarjeta protagonista: el único degradado lineal permitido (máximo uno por pantalla) */
 .graf-protagonista {
-  background: var(--g-acento);
+  background: linear-gradient(135deg, var(--g-acento), var(--g-degradado-fin));
   color: var(--g-texto-acento);
 }
 

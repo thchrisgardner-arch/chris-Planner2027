@@ -12,7 +12,6 @@ import Link from "@/components/Enlace";
 import { ArrowLeft, CalendarDays, CalendarClock, CheckSquare, FolderDown, Image as ImageIcon, ImagePlus, Mic, NotebookPen, Pencil, Wallet, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Select } from "@/components/ui/Field";
-import { DegradadoVivo } from "@/components/marca/DegradadoVivo";
 import { EmptyState } from "@/components/ui/misc";
 import { useForms } from "@/components/providers/FormsProvider";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
@@ -175,17 +174,12 @@ function Espacio({ proyecto: p, panel }: { proyecto: Project; panel: Panel }) {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={portada} alt="" className="h-full w-full object-cover" />
         ) : (
-          // Sin portada: degradado vivo con el color del proyecto y la lima, sobre el fondo de tarjeta
-          <DegradadoVivo
-            style={
-              {
-                "--dv-base": "var(--color-card)",
-                "--dv-1": `color-mix(in oklab, ${p.color} 70%, var(--color-card))`,
-                "--dv-2": "color-mix(in oklab, var(--color-brand) 60%, var(--color-card))",
-                "--dv-3": `color-mix(in oklab, ${p.color} 45%, var(--color-card))`,
-                "--dv-4": "color-mix(in oklab, var(--color-brand) 40%, var(--color-card))",
-              } as React.CSSProperties
-            }
+          <div
+            aria-hidden
+            className="h-full w-full"
+            style={{
+              background: `radial-gradient(120% 140% at 0% 0%, color-mix(in oklab, ${p.color} 55%, transparent) 0%, transparent 60%), radial-gradient(90% 120% at 100% 100%, color-mix(in oklab, var(--color-brand) 45%, transparent) 0%, transparent 60%), var(--color-card)`,
+            }}
           />
         )}
         <div className="absolute right-3 top-3 flex gap-1.5">

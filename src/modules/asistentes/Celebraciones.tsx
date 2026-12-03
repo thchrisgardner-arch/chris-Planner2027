@@ -10,7 +10,6 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useRouter } from "next/navigation";
 import { Asistente } from "@/components/asistentes/Asistente";
-import { DegradadoVivo } from "@/components/marca/DegradadoVivo";
 import { accesorioArte, NOMBRE_ETAPA, type EstadoAsistente } from "@/lib/asistentes/catalogo";
 import { Button } from "@/components/ui/Button";
 import { useAsistentes } from "@/lib/asistentes/estado";
@@ -320,7 +319,6 @@ export function CapaCelebraciones() {
       >
         {/* Arriba: fondo verde con rayos de sol, estrellas que flotan, la estrella grande y la mascota */}
         <div className="nivel-escena relative flex h-[56%] min-h-[330px] items-center justify-center overflow-hidden" key={`e-${i}`}>
-          <DegradadoVivo paleta="celebracion" intensidad="fuerte" />
           <span className="nivel-sol" aria-hidden />
           {ESTRELLAS_FONDO.map((s, k) => (
             <svg key={k} className="nivel-estrella-fondo absolute" viewBox="-100 -100 200 200" width={s.tam} height={s.tam} style={{ left: s.x, top: s.y, "--retraso": `${s.retraso}s`, "--giro": `${s.giro}deg` } as React.CSSProperties} aria-hidden>
