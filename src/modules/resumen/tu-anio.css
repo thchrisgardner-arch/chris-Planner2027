@@ -1,0 +1,107 @@
+/* «Tu año, poku a poku»: historias a pantalla completa, fondo tinta, como el resumen anual de Spotify.
+   Solo tokens existentes. El degradado vivo (components/marca) va en zonas sin texto encima. */
+
+.tu-anio {
+  --tu-tinta: var(--char-ink);
+  --tu-crema: var(--char-cream);
+  --tu-lima: var(--char-lime);
+  --tu-amarillo: var(--char-yellow);
+  --tu-tarjeta: var(--char-charcoal-shade);
+  --tu-suave: color-mix(in srgb, var(--char-cream) 72%, var(--char-ink));
+  --tu-linea: color-mix(in srgb, var(--char-cream) 18%, var(--char-ink));
+  background: var(--tu-tinta);
+  color: var(--tu-crema);
+}
+
+/* Manchas sobre fondo oscuro: sin color base, solo lima, amarillo y sus mezclas claras */
+.tu-manchas {
+  --dv-base: transparent;
+  --dv-1: var(--char-lime);
+  --dv-2: var(--char-yellow);
+  --dv-3: color-mix(in srgb, var(--char-lime) 45%, var(--char-white));
+  --dv-4: color-mix(in srgb, var(--char-yellow) 50%, var(--char-white));
+}
+.tu-manchas-grises {
+  --dv-base: color-mix(in srgb, var(--char-gray) 40%, var(--char-ink));
+  --dv-1: var(--char-lime);
+  --dv-2: color-mix(in srgb, var(--char-gray) 70%, var(--char-ink));
+  --dv-3: var(--char-cream);
+  --dv-4: color-mix(in srgb, var(--char-lime) 60%, var(--char-yellow));
+}
+/* Las manchas se desvanecen hacia el texto (la máscara solo recorta, no pinta) */
+.tu-desvanece-abajo {
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
+}
+.tu-desvanece-arriba {
+  -webkit-mask-image: linear-gradient(to top, #000 50%, transparent);
+  mask-image: linear-gradient(to top, #000 50%, transparent);
+}
+.tu-desvanece-borde {
+  -webkit-mask-image: radial-gradient(closest-side, #000 45%, transparent);
+  mask-image: radial-gradient(closest-side, #000 45%, transparent);
+}
+
+.tu-segmento {
+  height: 4px;
+  border-radius: 999px;
+  background: var(--tu-linea);
+  overflow: hidden;
+}
+.tu-segmento > span {
+  display: block;
+  height: 100%;
+  background: var(--tu-crema);
+  border-radius: inherit;
+}
+
+.tu-etiqueta {
+  display: inline-flex;
+  align-items: center;
+  border: 2px solid currentColor;
+  border-radius: 12px;
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.tu-titular {
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 0.9;
+}
+
+/* Borde en degradado lima → amarillo → crema (tarjetas destacadas) */
+.tu-borde {
+  border: 3px solid transparent;
+  background:
+    linear-gradient(var(--tu-tarjeta), var(--tu-tarjeta)) padding-box,
+    linear-gradient(135deg, var(--tu-lima), var(--tu-amarillo) 55%, var(--tu-crema)) border-box;
+}
+.tu-franja {
+  background: linear-gradient(to bottom, var(--tu-lima), var(--tu-amarillo) 55%, var(--tu-crema));
+  color: var(--tu-tinta);
+}
+
+.tu-entra {
+  animation: tu-entra 0.45s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes tu-entra {
+  from { opacity: 0; transform: translateY(16px); }
+}
+.tu-carta {
+  rotate: -4deg;
+  animation: tu-carta 0.7s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes tu-carta {
+  from { opacity: 0; rotate: 8deg; scale: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tu-entra,
+  .tu-carta {
+    animation: none;
+  }
+}

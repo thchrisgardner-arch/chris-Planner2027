@@ -18,6 +18,7 @@ const DashboardAbajo = lazy(() => import("./DashboardAbajo"));
 import { HeroAsistente } from "@/modules/asistentes/Protagonismo";
 import { RecomendarApp } from "@/modules/asistentes/RecomendarApp";
 import { InvitacionRevision } from "@/modules/asistentes/Revision";
+import { InvitacionTuAnio } from "@/modules/resumen/InvitacionTuAnio";
 import { TuDia } from "@/modules/asistentes/TuDia";
 import { AvisoRepararRacha } from "@/modules/asistentes/RepararRacha";
 
@@ -61,6 +62,7 @@ export function DashboardPage() {
       </PageHeader>
 
       <div className="flex flex-col gap-3">
+        <InvitacionTuAnio />
         <InvitacionRevision />
         <AvisoRepararRacha />
         <HeroAsistente />

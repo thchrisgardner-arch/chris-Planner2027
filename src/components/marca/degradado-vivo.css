@@ -24,6 +24,7 @@
 }
 .dv[data-intensidad="suave"] {
   --dv-o: 0.5;
+  --dv-escala: 0.8;
 }
 .dv[data-intensidad="fuerte"] {
   --dv-o: 1;
