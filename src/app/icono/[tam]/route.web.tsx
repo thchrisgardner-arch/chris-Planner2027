@@ -8,7 +8,8 @@ export function generateStaticParams() {
 }
 
 /** GET /icono/192 → PNG del ícono de la app (para el manifiesto y los avisos) */
-export async function GET(_req: Request, ctx: RouteContext<"/icono/[tam]">) {
+// Tipo escrito a mano (no RouteContext): en la build nativa esta ruta no existe y Next no genera ese tipo
+export async function GET(_req: Request, ctx: { params: Promise<{ tam: string }> }) {
   const { tam } = await ctx.params;
   const n = Number(tam);
   if (!TAMANOS.includes(n)) return new Response("Tamaño no disponible", { status: 404 });
