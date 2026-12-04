@@ -1,44 +1,34 @@
 "use client";
 
 /**
- * «Tus rangos»: rango por músculo (Hierro → Leyenda) y general, tu personaje de entrenamiento en el nivel
- * de tu cuerpo (sube con las semanas completas de gym), lo que subiste esta semana, el aviso de los
- * músculos olvidados y la celebración cuando sube un rango (una sola vez cada subida).
+ * «Tus rangos»: tu personaje de entrenamiento en el nivel de tu cuerpo (sube con las semanas completas de gym)
+ * y tu rango general (un solo trofeo, Hierro → Leyenda), con lo que subiste esta semana y la celebración
+ * cuando sube un rango (una sola vez cada subida). «Cambiar personaje» abre la elección en una ventana.
  * Sube anotando el peso de cada ejercicio en la rutina de abajo.
  */
-import { useEffect } from "react";
-import { TrendingUp } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Repeat } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
+import { Modal } from "@/components/ui/Modal";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { useToday } from "@/hooks/useToday";
 import { almacenEntrenos, verRangos } from "@/lib/salud/entrenos";
 import { usePerfilFisico } from "@/lib/salud/perfil";
-import { GRUPOS, gruposOlvidados, puntajeGeneral, puntajes, rangoDe, subidaSemana, subidasNuevas, type Rango } from "@/lib/salud/fuerza";
-import type { Grupo } from "@/lib/salud/entrenamiento";
+import { GRUPOS, puntajeGeneral, puntajes, rangoDe, subidaSemana, subidasNuevas, type Rango } from "@/lib/salud/fuerza";
 import { almacenPersonajeEntreno, elegirPersonajeEntreno, NOMBRE_ENTRENO, NOMBRE_NIVEL, nivelPorSemanas, semanasParaSubir } from "@/lib/entrenamiento/personajes";
 import { EvolucionCorporal, PersonajeEntreno, SelectorPersonaje } from "./personajes/PersonajeEntreno";
 import { useData } from "@/lib/store/DataProvider";
 import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
 import { marcasDe } from "@/lib/salud/entrenos";
 import { semanasCompletasTotales } from "@/lib/salud/semanaEntreno";
-import { cn } from "@/utils/cn";
 
 /** Trofeo de la liga (arte aprobado, public/trofeos/<liga>.webp). La división se lee en el nombre de al lado */
 function Trofeo({ rango, size }: { rango: Rango; size: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img src={`/trofeos/${rango.liga.id}.webp`} alt="" aria-hidden width={size} height={size} className="shrink-0 object-contain" draggable={false} />
-  );
-}
-
-function Insignia({ rango, grande = false }: { rango: Rango; grande?: boolean }) {
-  return (
-    <span className={cn("inline-flex items-center font-bold", grande ? "gap-2 text-[17px]" : "gap-1.5 text-[13.5px]")}>
-      <Trofeo rango={rango} size={grande ? 56 : 36} />
-      {rango.nombre}
-    </span>
   );
 }
 
@@ -51,6 +41,7 @@ export function RangosMusculo() {
   const { db } = useData();
   const p = today ? puntajes(datos.cargas, pesoKg, today) : null;
   const sinVistos = Object.keys(datos.rangosVistos).length === 0;
+  const [eligiendo, setEligiendo] = useState(false);
 
   // La primera vez se guardan los rangos actuales sin celebrar (solo se celebran las subidas de ahí en adelante)
   useEffect(() => {
@@ -59,11 +50,9 @@ export function RangosMusculo() {
   }, [p, sinVistos]);
 
   if (!today || !p) return null;
-  const rangos = Object.fromEntries(GRUPOS.map((g) => [g.id, rangoDe(p[g.id].puntaje)])) as Record<Grupo, Rango>;
   const general = puntajeGeneral(p);
   const rGeneral = rangoDe(general);
   const semana = subidaSemana(datos.cargas, pesoKg, today);
-  const olvidados = gruposOlvidados(p, today);
   const nuevas = sinVistos ? [] : subidasNuevas(p, datos.rangosVistos);
   const nada = Object.keys(datos.cargas).length === 0;
   // El cuerpo crece con la constancia: cada 4 semanas completas de gym (acumuladas) sube un nivel
@@ -75,18 +64,8 @@ export function RangosMusculo() {
   return (
     // .lado: en escritorio ancho va al lado de «Tu balance» (EntrenamientoPanel)
     <Card className="lado">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h2 className="text-[18px] font-bold">Tus rangos</h2>
-          <p className="mt-0.5 text-[13px] text-muted">Suben con tu progreso, tu constancia y tu fuerza para tu peso. Nunca bajan.</p>
-        </div>
-        <div className="flex items-center gap-2.5 sm:block sm:text-right">
-          <Insignia rango={rGeneral} grande />
-          <p className="num text-[12.5px] text-muted sm:mt-1">
-            {general} pts{semana.general > 0 ? <span className="font-medium text-fg"> · +{semana.general} esta semana</span> : null}
-          </p>
-        </div>
-      </div>
+      <h2 className="text-[18px] font-bold">Tus rangos</h2>
+      <p className="mt-0.5 text-[13px] text-muted">Suben con tu progreso, tu constancia y tu fuerza para tu peso. Nunca bajan.</p>
 
       {nuevas.length ? (
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-[18px] p-3" style={{ background: "color-mix(in oklab, var(--char-lime) 22%, transparent)" }} role="status">
@@ -103,55 +82,45 @@ export function RangosMusculo() {
         </div>
       ) : null}
 
-      <div className="mt-4 grid grid-cols-1 items-center gap-4 sm:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="mt-4 grid grid-cols-1 items-center gap-5 rounded-[22px] bg-bg p-4 sm:grid-cols-[180px_minmax(0,1fr)]">
         <div className="mx-auto grid h-[190px] w-[170px] place-items-center">
           {/* El personaje que elegiste, en el nivel de tu cuerpo (placeholder «Arte pendiente» hasta tener su SVG) */}
           <PersonajeEntreno id={personaje} nivel={nivel} size={170} />
         </div>
-        <ul className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-2">
-          {GRUPOS.map((g) => {
-            const r = rangos[g.id];
-            const sube = semana.porGrupo[g.id];
-            return (
-              <li key={g.id} className="rounded-[16px] bg-bg px-3.5 py-2.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-[14px] font-medium">{g.nombre}</span>
-                  <Insignia rango={r} />
-                </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-elev" role="progressbar" aria-label={`${g.nombre}: avance hacia el siguiente rango`} aria-valuenow={Math.round(r.avance * 100)} aria-valuemin={0} aria-valuemax={100}>
-                  <div className="h-full rounded-full" style={{ width: `${Math.round(r.avance * 100)}%`, background: r.liga.sombra }} />
-                </div>
-                <p className="num mt-1 flex flex-wrap gap-x-2 text-[11.5px] text-muted">
-                  <span>{r.faltan === null ? "Rango máximo" : r.faltan === 1 ? "Falta 1 pt" : `Faltan ${r.faltan} pts`}</span>
-                  {sube > 0 ? (
-                    <span className="inline-flex items-center gap-0.5 font-medium text-fg">
-                      <TrendingUp size={12} /> +{sube}
-                    </span>
-                  ) : null}
-                  {olvidados.includes(g.id) ? <span>· hace 3 semanas sin entrenarlo</span> : null}
-                </p>
-              </li>
-            );
-          })}
-        </ul>
+        <div className="min-w-0">
+          <div className="flex items-center gap-3">
+            <Trofeo rango={rGeneral} size={88} />
+            <div className="min-w-0">
+              <p className="text-[13px] text-muted">Tu rango</p>
+              <p className="text-[28px] font-bold leading-tight">{rGeneral.nombre}</p>
+              <p className="num text-[13px] text-muted">
+                {general} pts{semana.general > 0 ? <span className="font-medium text-fg"> · +{semana.general} esta semana</span> : null}
+              </p>
+            </div>
+          </div>
+          <div className="mt-3 h-2 overflow-hidden rounded-full bg-elev" role="progressbar" aria-label="Avance hacia el siguiente rango" aria-valuenow={Math.round(rGeneral.avance * 100)} aria-valuemin={0} aria-valuemax={100}>
+            <div className="h-full rounded-full" style={{ width: `${Math.round(rGeneral.avance * 100)}%`, background: rGeneral.liga.sombra }} />
+          </div>
+          <p className="num mt-1.5 text-[12.5px] text-muted">{rGeneral.faltan === null ? "Rango máximo" : rGeneral.faltan === 1 ? "Falta 1 pt para el siguiente rango" : `Faltan ${rGeneral.faltan} pts para el siguiente rango`}</p>
+          <p className="mt-3 text-[13px]">
+            <span className="font-medium">{NOMBRE_ENTRENO[personaje]}</span>
+            <span className="text-muted">
+              {" "}
+              · nivel {nivel}, {NOMBRE_NIVEL[nivel].toLowerCase()} · {semanasGym} {semanasGym === 1 ? "semana completa" : "semanas completas"} de gym{faltanSemanas !== null ? ` · faltan ${faltanSemanas} para subir` : ""}
+            </span>
+          </p>
+          <Button variant="secondary" className="mt-3 bg-card" onClick={() => setEligiendo(true)}>
+            <Repeat size={16} /> Cambiar personaje
+          </Button>
+        </div>
       </div>
 
-      <section className="mt-5 rounded-[22px] bg-bg p-4" aria-labelledby="tu-personaje-entreno">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h3 id="tu-personaje-entreno" className="text-[16px] font-bold">
-            Tu personaje
-          </h3>
-          <p className="text-[13px] text-muted">
-            {NOMBRE_ENTRENO[personaje]} · nivel {nivel}, {NOMBRE_NIVEL[nivel].toLowerCase()} · {semanasGym} {semanasGym === 1 ? "semana completa" : "semanas completas"} de gym{faltanSemanas !== null ? ` · faltan ${faltanSemanas} para subir` : ""}
-          </p>
-        </div>
-        <div className="mt-3">
-          <SelectorPersonaje actual={personaje} nivel={nivel} onElegir={elegirPersonajeEntreno} />
-        </div>
+      <Modal open={eligiendo} onClose={() => setEligiendo(false)} title="Cambiar personaje" description="Tu personaje crece con tus semanas completas de gym." size="lg">
+        <SelectorPersonaje actual={personaje} nivel={nivel} onElegir={elegirPersonajeEntreno} />
         <div className="mt-4">
           <EvolucionCorporal id={personaje} nivel={nivel} />
         </div>
-      </section>
+      </Modal>
 
       <p className="mt-3 text-[12.5px] text-muted">
         {nada ? "Toca un ejercicio de tu rutina y anota el peso para empezar a subir." : "Anota el peso de cada ejercicio en tu rutina: tu mejor serie del día."} Pronto podrás comparar tu rango con tus amigos
