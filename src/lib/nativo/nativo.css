@@ -3,6 +3,13 @@
  * La web no lleva la clase, así que nada de esto le aplica.
  */
 
+/* Nada se desplaza de lado: lo que se asome por un borde (un personaje, una sombra) no ensancha la
+   pantalla. «clip» (no «hidden») para que los encabezados pegados (sticky) sigan funcionando. */
+html.nativo,
+html.nativo body {
+  overflow-x: clip;
+}
+
 /* El contenido empieza debajo de la barra de estado */
 html.nativo body {
   padding-top: env(safe-area-inset-top);

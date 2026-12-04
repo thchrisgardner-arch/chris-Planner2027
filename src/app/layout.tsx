@@ -25,7 +25,9 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#f4f4f2" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
-  ...(NATIVO ? { viewportFit: "cover" as const } : {}),
+  // App nativa: sin zoom. iOS acerca la pantalla al tocar un campo con letra de menos de 16 px y no la
+  // vuelve a alejar: la app quedaba más ancha que el iPhone (cortada a la derecha y la barra de abajo).
+  ...(NATIVO ? { viewportFit: "cover" as const, maximumScale: 1, userScalable: false } : {}),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
