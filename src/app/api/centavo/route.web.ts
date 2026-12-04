@@ -1,4 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
+import { clienteDe, consumirCupo, contadorServidor, enteroEnv, origenPermitido } from "@/lib/limite/limiteUso";
 
 // Pregúntale a Centavo, etapa 2 (PROTOTIPO). Recibe la pregunta y un resumen con solo totales
 // (ver src/lib/finanzas/centavoIA.ts) y responde en la voz de Centavo usando Claude.
@@ -18,10 +19,23 @@ Reglas:
 
 let cliente: Anthropic | null = null;
 
+// Cupos (se pueden cambiar en Vercel sin tocar el código)
+const CUPOS = {
+  porHora: enteroEnv(process.env.CENTAVO_LIMITE_HORA, 15),
+  porDia: enteroEnv(process.env.CENTAVO_LIMITE_DIA, 300),
+};
+
 /** POST /api/centavo  { pregunta, resumen, tono } → { frase } */
 export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
     return Response.json({ error: "La IA no está configurada en el servidor." }, { status: 503 });
+  }
+  // Solo la propia web o la app nativa, y con cupo: cada pregunta cuesta en la cuenta de Anthropic
+  if (!origenPermitido(request)) return Response.json({ error: "Pedido no permitido." }, { status: 403 });
+  const cupo = await consumirCupo(contadorServidor(), "centavo", clienteDe(request), CUPOS);
+  if (!cupo.ok) {
+    const error = cupo.motivo === "cliente" ? "Ya hiciste muchas preguntas esta hora. Prueba más tarde." : "Centavo con IA llegó a su límite de hoy. Vuelve mañana.";
+    return Response.json({ error }, { status: 429, headers: { "retry-after": String(cupo.reintentarEn), "cache-control": "no-store" } });
   }
   let cuerpo: { pregunta?: unknown; resumen?: unknown; tono?: unknown };
   try {
