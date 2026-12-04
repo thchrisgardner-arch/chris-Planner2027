@@ -84,7 +84,9 @@ export function RangosMusculo() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold">Tus rangos</h2>
-          <p className="mt-0.5 text-[13px] text-muted">Suben con tu progreso, tu constancia y tu fuerza para tu peso. Nunca bajan.</p>
+          <p className="mt-0.5 text-[13px] text-muted">
+            {nada ? "Anota el peso de un ejercicio de tu rutina para empezar." : "Suben al anotar el peso de tu rutina y con tu constancia."} Nunca bajan. Pronto, compáralos con tus amigos.
+          </p>
         </div>
         <Button size="sm" variant="secondary" className="bg-bg" onClick={() => setEligiendo(true)}>
           <Repeat size={15} /> Cambiar personaje
@@ -174,10 +176,6 @@ export function RangosMusculo() {
         </div>
       </Modal>
 
-      <p className="mt-3 text-[12.5px] text-muted">
-        {nada ? "Toca un ejercicio de tu rutina y anota el peso para empezar a subir." : "Anota el peso de cada ejercicio en tu rutina: tu mejor serie del día."} Pronto podrás comparar tu rango con tus amigos
-        (solo se comparte tu rango, tu puntaje y tu apodo).
-      </p>
     </Card>
   );
 }
