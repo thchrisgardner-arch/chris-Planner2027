@@ -61,7 +61,8 @@ export function BalanceEntreno({ habito, marcas, viendo, onIr }: { habito: Habit
   ];
 
   return (
-    <Card>
+    // .lado: en escritorio ancho va al lado de «Tus rangos» (EntrenamientoPanel)
+    <Card className="lado">
       <h2 className="text-[18px] font-bold">Tu balance</h2>
       <p className="mt-0.5 text-[13px] text-muted">Toca una barra para ver esa semana.</p>
       <div className="mt-3">

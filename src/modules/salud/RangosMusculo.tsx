@@ -73,7 +73,8 @@ export function RangosMusculo() {
   const faltanSemanas = semanasParaSubir(semanasGym);
 
   return (
-    <Card>
+    // .lado: en escritorio ancho va al lado de «Tu balance» (EntrenamientoPanel)
+    <Card className="lado">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold">Tus rangos</h2>
