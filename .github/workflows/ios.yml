@@ -1,7 +1,8 @@
 # App de iPhone y Mac (Apple silicon) compilada en la nube, en un Mac de GitHub. Guía: docs/nativo/GUIA-IOS.md
 #
 # Qué hace según lo que haya configurado en el repositorio:
-#  - Sin los secretos de Apple: compila para el simulador (comprueba que todo compila). No firma ni sube nada.
+#  - Sin los secretos de Apple: compila para iPhone sin firmar y deja un .ipa de prueba para instalar con Sideloadly
+#    (docs/nativo/PROBAR-SIDELOADLY.md). No sube nada.
 #  - Con los secretos de Apple: archiva y firma la app (firma automática con la llave de App Store Connect).
 #    · Sube a TestFlight SOLO si la variable APPLE_CUENTA_ACTIVA vale «si» y además es una etiqueta v* o
 #      una ejecución manual con «Subir a TestFlight» marcado.
@@ -104,14 +105,33 @@ jobs:
         with:
           xcode-version: latest-stable
 
-      - name: Comprobar que compila (simulador, sin firmar)
+      # Sin cuenta de Apple: .ipa para iPhone SIN firmar, para probar con Sideloadly (docs/nativo/PROBAR-SIDELOADLY.md).
+      # Sideloadly lo firma en tu PC con tu Apple ID gratuito (dura 7 días). No sirve para Mac ni para TestFlight.
+      - name: Compilar para iPhone sin firmar (.ipa de prueba)
         if: steps.version.outputs.firmar != 'true'
         run: |
           set -o pipefail
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Release \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination 'generic/platform=iOS' -archivePath "$RUNNER_TEMP/App.xcarchive" \
             MARKETING_VERSION="${{ steps.version.outputs.version }}" CURRENT_PROJECT_VERSION="${{ steps.version.outputs.build }}" \
-            CODE_SIGNING_ALLOWED=NO build | xcbeautify --renderer github-actions
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            archive | xcbeautify --renderer github-actions
+          APP=$(find "$RUNNER_TEMP/App.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)
+          [ -n "$APP" ] || { echo "::error::No se encontró la .app dentro del archivo"; exit 1; }
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          (cd "$RUNNER_TEMP/ipa" && zip -qry "PokuPoku-prueba-sin-firmar.ipa" Payload)
+          ls -lh "$RUNNER_TEMP/ipa/PokuPoku-prueba-sin-firmar.ipa"
+          echo "Descarga **PokuPoku-prueba-sin-firmar** en *Artifacts* e instálalo con Sideloadly (docs/nativo/PROBAR-SIDELOADLY.md)." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el .ipa de prueba (sin firmar)
+        if: steps.version.outputs.firmar != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokuPoku-prueba-sin-firmar-${{ steps.version.outputs.version }}-${{ steps.version.outputs.build }}
+          path: ${{ runner.temp }}/ipa/PokuPoku-prueba-sin-firmar.ipa
+          retention-days: 14
+          if-no-files-found: error
 
       - name: Llave de App Store Connect
         if: steps.version.outputs.firmar == 'true'

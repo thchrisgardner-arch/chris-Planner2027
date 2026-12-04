@@ -85,7 +85,8 @@ Repositorio en GitHub → **Settings** → **Secrets and variables** → **Actio
 
 Cómo decide el flujo:
 
-- **Sin los 4 secretos:** solo comprueba que la app compila (simulador). No firma ni sube.
+- **Sin los 4 secretos:** compila para iPhone sin firmar y deja un `.ipa` de prueba para instalar con Sideloadly
+  ([PROBAR-SIDELOADLY.md](PROBAR-SIDELOADLY.md)). No sube nada.
 - **Con los secretos, sin `APPLE_CUENTA_ACTIVA = si`:** firma y deja el `.ipa` como artefacto descargable. No sube.
 - **Con los secretos y `APPLE_CUENTA_ACTIVA = si`:** sube a TestFlight, pero solo si es una etiqueta `v…` o un
   lanzamiento manual con la casilla **Subir a TestFlight** marcada.
