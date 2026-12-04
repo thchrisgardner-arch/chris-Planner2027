@@ -1,12 +1,12 @@
-import { esNativo } from "./plataforma";
+import { esIOS } from "./plataforma";
 
 /**
- * Entrega un archivo a la persona. En la web, la descarga de siempre. En la app nativa, el WebView no descarga:
- * se guarda en la caché de la app y se abre la hoja de compartir de iOS/macOS (Guardar en Archivos, AirDrop,
- * WhatsApp…). Devuelve false si la persona cerró la hoja sin elegir nada.
+ * Entrega un archivo a la persona. En la web y en Windows, la descarga de siempre. En la app de iPhone/Mac, el
+ * WebView no descarga: se guarda en la caché de la app y se abre la hoja de compartir de iOS/macOS (Guardar en
+ * Archivos, AirDrop, WhatsApp…). Devuelve false si la persona cerró la hoja sin elegir nada.
  */
 export async function entregarArchivo(blob: Blob, nombre: string): Promise<boolean> {
-  if (!esNativo()) {
+  if (!esIOS()) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;

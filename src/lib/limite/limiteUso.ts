@@ -1,19 +1,20 @@
 /**
  * Límite de uso para las APIs que cuestan dinero (solo servidor). Hoy lo usa /api/centavo (Claude).
- *  - Origen: solo pedidos desde la propia web (mismo host) o desde la app nativa (capacitor://localhost).
+ *  - Origen: solo pedidos desde la propia web (mismo host) o desde las apps instaladas (iPhone: capacitor://localhost;
+ *    Windows: http://tauri.localhost).
  *  - Cupos: por dispositivo/IP por hora y un tope total por día para toda la app.
  * Los contadores viven en Upstash Redis (las mismas variables que los avisos). Sin Redis, o si Redis falla,
  * cuentan en la memoria del servidor: protege menos, pero la app sigue respondiendo.
  */
 import { createHash } from "node:crypto";
 
-const ORIGEN_APP_NATIVA = "capacitor://localhost";
+const ORIGENES_APPS = new Set(["capacitor://localhost", "http://tauri.localhost"]);
 
-/** true si el pedido viene de la propia web o de la app nativa */
+/** true si el pedido viene de la propia web o de una app instalada */
 export function origenPermitido(request: Request): boolean {
   const origen = request.headers.get("origin");
   if (!origen) return false;
-  if (origen === ORIGEN_APP_NATIVA) return true;
+  if (ORIGENES_APPS.has(origen)) return true;
   const host = request.headers.get("x-forwarded-host") ?? request.headers.get("host");
   try {
     return !!host && new URL(origen).host === host;

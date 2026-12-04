@@ -1,30 +1,65 @@
 "use client";
 
 /**
- * Solo en la app nativa (el layout no lo monta en la web):
+ * Solo en las apps instaladas (el layout no lo monta en la web).
+ * iPhone/Mac (Capacitor):
  *  - Espejo de los datos en un archivo de la app (espejoNativo).
  *  - Enlaces pokupoku:// de regreso del inicio de sesión (enlacesApp).
  *  - Barra de estado: texto oscuro en el tema claro y claro en el oscuro (sigue a data-theme).
- *  - Enlaces externos (http/https de otro origen): se abren con @capacitor/browser en lugar de sacar
- *    a la persona de la app. mailto:, tel: y similares los maneja iOS.
+ *  - Enlaces externos: se abren con @capacitor/browser. mailto:, tel: y similares los maneja iOS.
+ * Windows (Tauri):
+ *  - Enlaces externos (http, https, mailto, tel): se abren en el navegador / programa del sistema, no en la ventana
+ *    de la app.
  */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { esIOS, esWindows } from "./plataforma";
 
 // Una sola vez por carga (el efecto puede montarse dos veces)
 let enlacesIniciados = false;
+
+/** Esquemas que salen de la app en cada plataforma */
+const EXTERNOS_IOS = new Set(["http:", "https:"]);
+const EXTERNOS_WINDOWS = new Set(["http:", "https:", "mailto:", "tel:"]);
+
+/** Intercepta los clics en enlaces externos y los entrega a `abrir`. Devuelve la función que lo quita. */
+function interceptarEnlaces(esquemas: Set<string>, abrir: (url: string) => void) {
+  const alClic = (e: MouseEvent) => {
+    if (e.defaultPrevented || e.button !== 0) return;
+    const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
+    if (!a) return;
+    let url: URL;
+    try {
+      url = new URL(a.href, location.href);
+    } catch {
+      return;
+    }
+    if (!esquemas.has(url.protocol) || url.origin === location.origin) return;
+    e.preventDefault();
+    abrir(url.href);
+  };
+  document.addEventListener("click", alClic);
+  return () => document.removeEventListener("click", alClic);
+}
 
 export function ArranqueNativo() {
   const router = useRouter();
 
   useEffect(() => {
-    if (enlacesIniciados) return;
+    if (!esIOS() || enlacesIniciados) return;
     enlacesIniciados = true;
     // Regreso del correo o de Google (pokupoku://…): guarda la sesión y lleva a la pantalla
     void import("./enlacesApp").then((m) => m.escucharEnlaces((ruta) => router.replace(ruta))).catch(() => {});
   }, [router]);
 
   useEffect(() => {
+    if (esWindows()) {
+      return interceptarEnlaces(EXTERNOS_WINDOWS, (url) => {
+        void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(url)).catch(() => {});
+      });
+    }
+    if (!esIOS()) return;
+
     // Copia de los datos en un archivo de la app (se restaura sola si iOS vacía el almacenamiento del WebView)
     void import("./espejoNativo").then((m) => m.iniciarEspejo()).catch(() => {});
     let vivo = true;
@@ -41,26 +76,14 @@ export function ArranqueNativo() {
       observador.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
     });
 
-    const alClic = (e: MouseEvent) => {
-      if (e.defaultPrevented || e.button !== 0) return;
-      const a = (e.target as Element | null)?.closest?.("a[href]") as HTMLAnchorElement | null;
-      if (!a) return;
-      let url: URL;
-      try {
-        url = new URL(a.href, location.href);
-      } catch {
-        return;
-      }
-      if ((url.protocol !== "http:" && url.protocol !== "https:") || url.origin === location.origin) return;
-      e.preventDefault();
-      void import("@capacitor/browser").then(({ Browser }) => Browser.open({ url: url.href }));
-    };
-    document.addEventListener("click", alClic);
+    const quitar = interceptarEnlaces(EXTERNOS_IOS, (url) => {
+      void import("@capacitor/browser").then(({ Browser }) => Browser.open({ url }));
+    });
 
     return () => {
       vivo = false;
       observador?.disconnect();
-      document.removeEventListener("click", alClic);
+      quitar();
     };
   }, []);
 

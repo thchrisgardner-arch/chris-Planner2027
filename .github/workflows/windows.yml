@@ -1,0 +1,91 @@
+# App de Windows (Tauri) compilada en la nube, en un PC Windows de GitHub. Este PC no tiene Rust y Windows
+# bloquea las herramientas de Tauri sin firmar, así que la compilación se hace aquí.
+#
+# Deja dos instaladores como artefacto del flujo (no publica nada):
+#   - Poku Poku_<versión>_x64-setup.exe   instalador normal (para la persona, sin permisos de administrador)
+#   - Poku Poku_<versión>_x64_es-ES.msi   para instalar en equipos administrados
+# Aún no van firmados: Windows mostrará «Windows protegió su PC» → Más información → Ejecutar de todas formas.
+#
+# Se lanza con una etiqueta v* (la misma que compila la de iPhone) o a mano desde Actions.
+# Variables (Settings → Secrets and variables → Actions → Variables), las mismas de la app de iPhone:
+#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY, NEXT_PUBLIC_API_BASE, NEXT_PUBLIC_WHATSAPP_SOPORTE
+name: App Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión (p. ej. 1.0.0)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_API_BASE: ${{ vars.NEXT_PUBLIC_API_BASE }}
+      NEXT_PUBLIC_WHATSAPP_SOPORTE: ${{ vars.NEXT_PUBLIC_WHATSAPP_SOPORTE }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Caché de Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Versión
+        id: version
+        env:
+          VERSION_MANUAL: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$VERSION_MANUAL"; fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Versión no válida: «$VERSION». Usa tres números como 1.0.0 (etiqueta v1.0.0)."; exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          # La versión va en el instalador y en «Agregar o quitar programas»
+          node -e 'const f="src-tauri/tauri.conf.json",fs=require("fs"),c=JSON.parse(fs.readFileSync(f,"utf8"));c.version=process.argv[1];fs.writeFileSync(f,JSON.stringify(c,null,2))' "$VERSION"
+
+      - name: Íconos
+        run: npm run iconos:windows
+
+      - name: Compilar la app y los instaladores
+        # beforeBuildCommand (tauri.conf.json) exporta la interfaz a out/ con npm run build:nativo:windows
+        run: npm run build:windows
+
+      - name: Guardar los instaladores
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokuPoku-Windows-${{ steps.version.outputs.version }}
+          path: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30

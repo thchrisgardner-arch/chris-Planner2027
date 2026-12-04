@@ -42,3 +42,9 @@ yarn-error.log*
 next-env.d.ts
 
 !.env.example
+
+# App de Windows (Tauri): compilación y archivos generados
+/src-tauri/target/
+/src-tauri/gen/
+# Íconos de Windows: los genera el flujo desde assets/icon-only.png (npm run iconos:windows)
+/src-tauri/icons/

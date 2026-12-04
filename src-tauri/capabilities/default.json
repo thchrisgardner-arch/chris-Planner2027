@@ -1,0 +1,6 @@
+{
+  "identifier": "default",
+  "description": "Permisos de la ventana principal: lo básico de la ventana y abrir enlaces en el sistema",
+  "windows": ["main"],
+  "permissions": ["core:default", "opener:default", "window-state:default"]
+}

@@ -4,15 +4,17 @@ import { clienteDe, consumirCupo, contadorEnMemoria, enteroEnv, origenPermitido 
 const pedido = (h: Record<string, string>) => new Request("https://app.ejemplo.com/api/centavo", { method: "POST", headers: h });
 
 describe("origenPermitido", () => {
-  it("acepta la propia web y la app nativa", () => {
+  it("acepta la propia web y las apps instaladas", () => {
     expect(origenPermitido(pedido({ origin: "https://app.ejemplo.com", host: "app.ejemplo.com" }))).toBe(true);
     expect(origenPermitido(pedido({ origin: "https://app.ejemplo.com", host: "interno", "x-forwarded-host": "app.ejemplo.com" }))).toBe(true);
     expect(origenPermitido(pedido({ origin: "capacitor://localhost", host: "app.ejemplo.com" }))).toBe(true);
+    expect(origenPermitido(pedido({ origin: "http://tauri.localhost", host: "app.ejemplo.com" }))).toBe(true);
   });
   it("rechaza otros sitios y pedidos sin origen", () => {
     expect(origenPermitido(pedido({ origin: "https://otro.com", host: "app.ejemplo.com" }))).toBe(false);
     expect(origenPermitido(pedido({ host: "app.ejemplo.com" }))).toBe(false);
     expect(origenPermitido(pedido({ origin: "null", host: "app.ejemplo.com" }))).toBe(false);
+    expect(origenPermitido(pedido({ origin: "https://tauri.localhost.otro.com", host: "app.ejemplo.com" }))).toBe(false);
   });
 });
 

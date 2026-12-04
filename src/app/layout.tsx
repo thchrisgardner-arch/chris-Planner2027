@@ -6,8 +6,10 @@ import { THEME_INIT_SCRIPT } from "@/lib/themeScript";
 import "@/lib/nativo/nativo.css";
 import { ArranqueNativo } from "@/lib/nativo/ArranqueNativo";
 
-// App nativa (npm run build:nativo): pantalla completa con áreas seguras. En la web no cambia nada.
+// Apps instaladas (npm run build:nativo / build:nativo:windows). En la web no cambia nada.
 const NATIVO = process.env.NEXT_PUBLIC_NATIVO === "1";
+// iPhone/Mac: pantalla completa con áreas seguras y sin zoom. Windows es una ventana normal: nada de eso.
+const IOS = NATIVO && process.env.NEXT_PUBLIC_PLATAFORMA !== "windows";
 
 // Inter en todo el proyecto: 300 cifras, 400 texto, 500 controles, 700 títulos, 900 titulares grandes
 // en mayúsculas (como la web: «¿Dónde trabajas hoy?»)
@@ -25,15 +27,15 @@ export const viewport: Viewport = {
     { media: "(prefers-color-scheme: light)", color: "#f4f4f2" },
     { media: "(prefers-color-scheme: dark)", color: "#000000" },
   ],
-  // App nativa: sin zoom. iOS acerca la pantalla al tocar un campo con letra de menos de 16 px y no la
+  // App de iPhone: sin zoom. iOS acerca la pantalla al tocar un campo con letra de menos de 16 px y no la
   // vuelve a alejar: la app quedaba más ancha que el iPhone (cortada a la derecha y la barra de abajo).
-  ...(NATIVO ? { viewportFit: "cover" as const, maximumScale: 1, userScalable: false } : {}),
+  ...(IOS ? { viewportFit: "cover" as const, maximumScale: 1, userScalable: false } : {}),
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // data-theme lo corrige el script antes de pintar; por eso se suprime el aviso de hidratación
-    <html lang="es-CO" data-theme="light" suppressHydrationWarning className={`${inter.variable} h-full antialiased${NATIVO ? " nativo" : ""}`}>
+    <html lang="es-CO" data-theme="light" suppressHydrationWarning className={`${inter.variable} h-full antialiased${NATIVO ? ` nativo ${IOS ? "ios" : "windows"}` : ""}`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>

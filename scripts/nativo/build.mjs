@@ -1,13 +1,13 @@
 /**
- * Build de la app nativa (iPhone/Mac con Capacitor): exportación estática en out/.
+ * Build de las apps instaladas: exportación estática en out/.
+ *  - iPhone/Mac (Capacitor):  npm run build:nativo
+ *  - Windows (Tauri):         npm run build:nativo:windows  (= este script con --windows → PLATAFORMA=windows)
  *
  * La web usa Cache Components y `export const instant = false;` en páginas y layouts; la exportación estática
  * no admite ninguno de los dos. Este script quita esas líneas solo mientras dura la build y SIEMPRE las
  * restaura (también si la build falla o se interrumpe con Ctrl+C). La web no cambia.
- * Después ajusta out/ para el WebView de iOS: quita los GIF de respaldo y copia los segmentos de precarga
+ * Después ajusta out/ para el WebView (iOS o WebView2 de Windows): quita los GIF de respaldo y copia los segmentos de precarga
  * con el nombre que pide el navegador.
- *
- * Uso:  npm run build:nativo
  */
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
@@ -15,6 +15,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const PLATAFORMA = process.argv.includes("--windows") ? "windows" : "ios";
 const LINEA = /^export const instant = false;\r?\n?/m;
 
 function archivos(dir) {
@@ -56,15 +57,15 @@ let codigo = 1;
 try {
   for (const [ruta, texto] of originales) writeFileSync(ruta, texto.replace(LINEA, ""));
   for (const ruta of APARTAR) renameSync(ruta, `${ruta}.nativo-aparte`);
-  console.log(`build:nativo · ${originales.size} páginas sin «instant» durante la build`);
-  const r = spawnSync("npx", ["next", "build"], { cwd: raiz, stdio: "inherit", shell: true, env: { ...process.env, NATIVO: "1" } });
+  console.log(`build:nativo (${PLATAFORMA}) · ${originales.size} páginas sin «instant» durante la build`);
+  const r = spawnSync("npx", ["next", "build"], { cwd: raiz, stdio: "inherit", shell: true, env: { ...process.env, NATIVO: "1", PLATAFORMA } });
   codigo = r.status ?? 1;
 } finally {
   restaurar();
 }
 
 // Los GIF de los personajes son el respaldo para navegadores sin WebP animado; el WebView de iOS (16+) sí lo
-// tiene, así que en la app no se descargan nunca. Se quitan del paquete solo los que tienen su .webp al lado.
+// tiene, igual que WebView2 en Windows, así que en la app no se descargan nunca. Se quitan del paquete solo los que tienen su .webp al lado.
 if (codigo === 0) {
   let quitados = 0;
   let bytes = 0;

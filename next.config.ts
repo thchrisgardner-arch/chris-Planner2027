@@ -1,9 +1,17 @@
 import type { NextConfig } from "next";
 
-// NATIVO=1: build de la app de iPhone (Capacitor). Exporta HTML estático a out/ para empaquetarlo en el binario.
+// NATIVO=1: build de una app instalada: iPhone/Mac (Capacitor) o, con PLATAFORMA=windows, Windows (Tauri).
+// Exporta HTML estático a out/ para empaquetarlo en el binario.
 // Los archivos *.web.ts(x) (rutas de API con llaves secretas y páginas que solo existen en la web, como
 // /pagar/[token]) no entran en esa build: en la app, la API se llama en Vercel (src/lib/nativo/api.ts).
 const NATIVO = process.env.NATIVO === "1";
+const PLATAFORMA = NATIVO ? (process.env.PLATAFORMA === "windows" ? "windows" : "ios") : "web";
+
+// Orígenes de las apps instaladas. `patron` es la expresión con la que Next compara la cabecera Origin.
+const ORIGENES_APPS = [
+  { origen: "capacitor://localhost", patron: "capacitor://localhost" },
+  { origen: "http://tauri.localhost", patron: "http://tauri\\.localhost" },
+];
 
 async function cabecerasWeb() {
   return [
@@ -16,23 +24,27 @@ async function cabecerasWeb() {
         { key: "Content-Security-Policy", value: "default-src 'self'; script-src 'self'" },
       ],
     },
-    // La app de iPhone (origen capacitor://localhost) llama a estas dos rutas en Vercel; solo a ellas
-    ...["/api/centavo", "/api/producto"].map((source) => ({
-      source,
-      headers: [
-        { key: "Access-Control-Allow-Origin", value: "capacitor://localhost" },
-        { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
-        { key: "Access-Control-Allow-Headers", value: "content-type" },
-        { key: "Vary", value: "Origin" },
-      ],
-    })),
+    // Las apps instaladas llaman a estas dos rutas en Vercel; solo a ellas. Se responde con el origen que
+    // pidió, si es una de las apps: iPhone (capacitor://localhost) o Windows (http://tauri.localhost).
+    ...["/api/centavo", "/api/producto"].flatMap((source) =>
+      ORIGENES_APPS.map(({ origen, patron }) => ({
+        source,
+        has: [{ type: "header" as const, key: "origin", value: patron }],
+        headers: [
+          { key: "Access-Control-Allow-Origin", value: origen },
+          { key: "Access-Control-Allow-Methods", value: "GET, POST, OPTIONS" },
+          { key: "Access-Control-Allow-Headers", value: "content-type" },
+          { key: "Vary", value: "Origin" },
+        ],
+      })),
+    ),
   ];
 }
 
 const nextConfig: NextConfig = {
   ...(NATIVO ? { output: "export" as const, trailingSlash: true } : {}),
   pageExtensions: NATIVO ? ["tsx", "ts"] : ["web.tsx", "web.ts", "tsx", "ts"],
-  env: { NEXT_PUBLIC_NATIVO: NATIVO ? "1" : "" },
+  env: { NEXT_PUBLIC_NATIVO: NATIVO ? "1" : "", NEXT_PUBLIC_PLATAFORMA: PLATAFORMA },
   // Carpeta de compilación configurable: permite medir una build de producción (Lighthouse) sin
   // tocar la de un servidor de desarrollo que esté corriendo. Por defecto, .next
   distDir: process.env.NEXT_DIST_DIR || ".next",
