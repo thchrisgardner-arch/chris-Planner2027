@@ -108,5 +108,18 @@ if (codigo === 0) {
   };
   aplanar(join(raiz, "out"));
   console.log(`build:nativo · ${planos} segmentos de precarga con nombre plano`);
+
+  // Windows: ventana de bienvenida (src-tauri/bienvenida.html) con la letra Inter de la app y la versión
+  if (PLATAFORMA === "windows") {
+    const inicio = readFileSync(join(raiz, "out", "index.html"), "utf8");
+    const fuentes = [...inicio.matchAll(/href="(\/_next\/static\/media\/[^"]+\.woff2)"/g)].map((m) => m[1]);
+    const fuente = fuentes.length
+      ? `@font-face { font-family: "Inter Poku"; src: ${fuentes.map((f) => `url("${f}") format("woff2")`).join(", ")}; font-weight: 100 900; font-display: block; }`
+      : "";
+    const { version } = JSON.parse(readFileSync(join(raiz, "src-tauri", "tauri.conf.json"), "utf8"));
+    const html = readFileSync(join(raiz, "src-tauri", "bienvenida.html"), "utf8").replace("__FUENTE__", fuente).replace("__VERSION__", version);
+    writeFileSync(join(raiz, "out", "bienvenida.html"), html);
+    console.log(`build:nativo · bienvenida de Windows (v${version}, ${fuentes.length ? "con" : "sin"} letra Inter)`);
+  }
 }
 process.exit(codigo);

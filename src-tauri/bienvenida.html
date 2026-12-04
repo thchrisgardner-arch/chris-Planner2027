@@ -1,0 +1,160 @@
+<!doctype html>
+<!--
+  Ventana de bienvenida de la app de Windows (como la de Illustrator): se ve mientras carga la app y se cierra
+  sola. Textos del inicio de la web. La copia scripts/nativo/build.mjs a out/bienvenida.html y cambia
+  __FUENTE__ (la letra Inter de la app) y __VERSION__.
+-->
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <title>Poku Poku</title>
+    <style>
+      __FUENTE__
+      :root {
+        --verde: #5ce65c;
+        --tinta: #0a0a0a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        background: var(--verde);
+        color: var(--tinta);
+        font-family: "Inter Poku", Inter, "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        user-select: none;
+        cursor: default;
+      }
+      .marco {
+        position: relative;
+        height: 100%;
+        padding: 30px 36px 26px;
+        display: flex;
+        flex-direction: column;
+      }
+      .logo {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 18px;
+        letter-spacing: 0.02em;
+      }
+      .logo img {
+        width: 38px;
+        height: 38px;
+      }
+      h1 {
+        margin-top: 26px;
+        font-weight: 900;
+        text-transform: uppercase;
+        font-size: 64px;
+        line-height: 0.9;
+        letter-spacing: -0.045em;
+      }
+      .linea {
+        display: block;
+        overflow: hidden;
+        padding: 0.06em 0 0.02em;
+        margin-top: -0.06em;
+      }
+      .linea > span {
+        display: inline-block;
+        animation: subir 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+        animation-delay: calc(var(--i) * 110ms + 120ms);
+      }
+      .sub {
+        margin-top: 18px;
+        max-width: 38ch;
+        font-size: 15px;
+        line-height: 1.45;
+        animation: aparecer 600ms ease both 520ms;
+      }
+      .centavo {
+        position: absolute;
+        right: 22px;
+        bottom: 64px;
+        width: 236px;
+        height: 236px;
+        object-fit: contain;
+        animation: aparecer 700ms ease both 300ms;
+      }
+      .abajo {
+        margin-top: auto;
+      }
+      .pie {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        font-size: 12px;
+        font-weight: 500;
+      }
+      .barra {
+        position: relative;
+        height: 4px;
+        border-radius: 999px;
+        background: rgba(10, 10, 10, 0.15);
+        overflow: hidden;
+        margin-bottom: 12px;
+      }
+      .barra::after {
+        content: "";
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 34%;
+        border-radius: inherit;
+        background: var(--tinta);
+        animation: cargar 1.3s ease-in-out infinite;
+      }
+      @keyframes subir {
+        from {
+          transform: translateY(105%);
+        }
+      }
+      @keyframes aparecer {
+        from {
+          opacity: 0;
+          transform: translateY(8px);
+        }
+      }
+      @keyframes cargar {
+        from {
+          transform: translateX(-100%);
+        }
+        to {
+          transform: translateX(300%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::after {
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="marco">
+      <div class="logo"><img src="/marca/centavo-icono.png" alt="" />Poku Poku</div>
+      <h1 aria-label="Tu vida en orden. Poku a poku.">
+        <span class="linea" aria-hidden="true"><span style="--i: 0">Tu vida</span></span>
+        <span class="linea" aria-hidden="true"><span style="--i: 1">en orden.</span></span>
+        <span class="linea" aria-hidden="true"><span style="--i: 2">Poku a poku.</span></span>
+      </h1>
+      <p class="sub">Tu plata, tus hábitos, tus proyectos y tus metas en una sola App. Con seis personajes que celebran contigo y te avisan sin regañar.</p>
+      <img class="centavo" src="/asistentes/animaciones/centavo/poses/centavo-03-saludando.webp" alt="" />
+      <div class="abajo">
+        <div class="barra" role="progressbar" aria-label="Abriendo Poku Poku"></div>
+        <div class="pie">
+          <span>Versión __VERSION__</span>
+          <span>Abriendo tu espacio…</span>
+        </div>
+      </div>
+    </main>
+  </body>
+</html>

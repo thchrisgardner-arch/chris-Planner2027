@@ -18,7 +18,23 @@
         "minWidth": 400,
         "minHeight": 600,
         "center": true,
+        "visible": false,
         "backgroundColor": "#f4f4f2",
+        "dragDropEnabled": false
+      },
+      {
+        "label": "bienvenida",
+        "url": "bienvenida.html",
+        "title": "Poku Poku",
+        "width": 760,
+        "height": 440,
+        "center": true,
+        "resizable": false,
+        "maximizable": false,
+        "minimizable": false,
+        "decorations": false,
+        "shadow": true,
+        "backgroundColor": "#5ce65c",
         "dragDropEnabled": false
       }
     ],
