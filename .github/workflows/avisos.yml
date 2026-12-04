@@ -20,4 +20,6 @@ jobs:
     steps:
       - name: Enviar avisos de esta hora
         if: env.APP_URL != '' && env.CRON_SECRET != ''
-        run: curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/avisos/enviar"
+        # En bloque («|»): el «: » de «Authorization: Bearer» rompía el YAML si iba en la misma línea
+        run: |
+          curl -fsS --max-time 60 -H "Authorization: Bearer $CRON_SECRET" "$APP_URL/api/avisos/enviar"
