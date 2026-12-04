@@ -29,30 +29,32 @@
         user-select: none;
         cursor: default;
       }
+      /* Diseñada a 1350 × 900. En pantallas donde no cabe, la ventana se achica y todo se escala igual. */
       .marco {
         position: relative;
-        height: 100%;
-        padding: 30px 36px 26px;
+        width: 1350px;
+        height: 900px;
+        padding: 56px 72px 48px;
         display: flex;
         flex-direction: column;
       }
       .logo {
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 14px;
         font-weight: 700;
-        font-size: 18px;
+        font-size: 24px;
         letter-spacing: 0.02em;
       }
       .logo img {
-        width: 38px;
-        height: 38px;
+        width: 52px;
+        height: 52px;
       }
       h1 {
-        margin-top: 26px;
+        margin-top: 18px;
         font-weight: 900;
         text-transform: uppercase;
-        font-size: 64px;
+        font-size: 100px;
         line-height: 0.9;
         letter-spacing: -0.045em;
       }
@@ -68,19 +70,20 @@
         animation-delay: calc(var(--i) * 110ms + 120ms);
       }
       .sub {
-        margin-top: 18px;
-        max-width: 38ch;
-        font-size: 15px;
+        margin-top: 28px;
+        max-width: 40ch;
+        font-size: 21px;
         line-height: 1.45;
         animation: aparecer 600ms ease both 520ms;
       }
+      /* Centavo arriba del titular, a la izquierda */
       .centavo {
-        position: absolute;
-        right: 22px;
-        bottom: 64px;
-        width: 236px;
-        height: 236px;
+        display: block;
+        margin: 24px 0 0 -10px;
+        width: 200px;
+        height: 200px;
         object-fit: contain;
+        object-position: left bottom;
         animation: aparecer 700ms ease both 300ms;
       }
       .abajo {
@@ -91,16 +94,16 @@
         align-items: center;
         justify-content: space-between;
         gap: 16px;
-        font-size: 12px;
+        font-size: 15px;
         font-weight: 500;
       }
       .barra {
         position: relative;
-        height: 4px;
+        height: 6px;
         border-radius: 999px;
         background: rgba(10, 10, 10, 0.15);
         overflow: hidden;
-        margin-bottom: 12px;
+        margin-bottom: 16px;
       }
       .barra::after {
         content: "";
@@ -139,15 +142,20 @@
     </style>
   </head>
   <body>
+    <script>
+      const ajustar = () => (document.documentElement.style.zoom = String(Math.min(1, innerWidth / 1350, innerHeight / 900)));
+      ajustar();
+      addEventListener("resize", ajustar);
+    </script>
     <main class="marco">
       <div class="logo"><img src="/marca/centavo-icono.png" alt="" />Poku Poku</div>
+      <img class="centavo" src="/asistentes/animaciones/centavo/poses/centavo-03-saludando.webp" alt="" />
       <h1 aria-label="Tu vida en orden. Poku a poku.">
         <span class="linea" aria-hidden="true"><span style="--i: 0">Tu vida</span></span>
         <span class="linea" aria-hidden="true"><span style="--i: 1">en orden.</span></span>
         <span class="linea" aria-hidden="true"><span style="--i: 2">Poku a poku.</span></span>
       </h1>
       <p class="sub">Tu plata, tus hábitos, tus proyectos y tus metas en una sola App. Con seis personajes que celebran contigo y te avisan sin regañar.</p>
-      <img class="centavo" src="/asistentes/animaciones/centavo/poses/centavo-03-saludando.webp" alt="" />
       <div class="abajo">
         <div class="barra" role="progressbar" aria-label="Abriendo Poku Poku"></div>
         <div class="pie">

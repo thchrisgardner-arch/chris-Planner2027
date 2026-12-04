@@ -6,11 +6,14 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use tauri::webview::PageLoadEvent;
-use tauri::{AppHandle, Manager};
+use tauri::{AppHandle, LogicalSize, Manager};
 use tauri_plugin_window_state::StateFlags;
 
 /// La bienvenida se ve al menos este tiempo (si la app carga antes, espera; así no parpadea)
 const BIENVENIDA_MINIMA: Duration = Duration::from_millis(2200);
+/// Tamaño de la bienvenida (si la pantalla es más pequeña, se achica en la misma proporción)
+const BIENVENIDA_ANCHO: f64 = 1350.0;
+const BIENVENIDA_ALTO: f64 = 900.0;
 /// Si la app no avisa que cargó, se muestra igual pasado este tiempo
 const BIENVENIDA_MAXIMA: Duration = Duration::from_secs(10);
 
@@ -62,6 +65,18 @@ fn main() {
             });
         })
         .setup(|app| {
+            // La bienvenida mide 1350 × 900; si no cabe en la pantalla, se reduce sin deformarse
+            if let Some(bienvenida) = app.get_webview_window("bienvenida") {
+                if let Ok(Some(pantalla)) = bienvenida.current_monitor() {
+                    let area = pantalla.size().to_logical::<f64>(pantalla.scale_factor());
+                    let factor = (area.width * 0.94 / BIENVENIDA_ANCHO).min(area.height * 0.9 / BIENVENIDA_ALTO).min(1.0);
+                    if factor < 1.0 {
+                        let _ = bienvenida.set_size(LogicalSize::new(BIENVENIDA_ANCHO * factor, BIENVENIDA_ALTO * factor));
+                    }
+                }
+                let _ = bienvenida.center();
+                let _ = bienvenida.show();
+            }
             let app = app.handle().clone();
             thread::spawn(move || {
                 thread::sleep(BIENVENIDA_MAXIMA);
