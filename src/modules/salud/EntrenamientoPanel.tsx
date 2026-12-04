@@ -155,8 +155,8 @@ export function EntrenamientoPanel() {
   };
 
   return (
-    // Escritorio ancho: «Tu balance» y «Tus rangos» (clase .lado) van uno al lado del otro; lo demás, a todo el ancho
-    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:items-start xl:[&>*]:col-span-2 xl:[&>.lado]:col-span-1">
+    // Escritorio ancho: «Tu balance» y «Tus rangos» (clase .lado) van uno al lado del otro, del mismo alto; lo demás, a todo el ancho
+    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:[&>*]:col-span-2 xl:[&>.lado]:col-span-1">
       <SemanaEntreno habito={habito} />
       <RangosMusculo />
       <Card>
