@@ -31,6 +31,14 @@
 	<string>$(MARKETING_VERSION)</string>
 	<key>CFBundleVersion</key>
 	<string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Poku Poku usa el micrófono para grabar las notas de voz de tus proyectos.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Poku Poku usa la cámara para tomar fotos y agregarlas a tus proyectos.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Poku Poku guarda en Fotos las imágenes que exportas, como tu resumen o tu año.</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
