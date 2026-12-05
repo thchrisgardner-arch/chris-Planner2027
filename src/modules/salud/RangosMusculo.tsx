@@ -81,16 +81,13 @@ export function RangosMusculo() {
   return (
     // .lado: en escritorio ancho va al lado de «Tu balance» (EntrenamientoPanel)
     <Card className="lado">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div>
         <div className="min-w-0">
           <h2 className="text-[18px] font-bold">Tus rangos</h2>
           <p className="mt-0.5 text-[13px] text-muted">
             {nada ? "Anota el peso de un ejercicio de tu rutina para empezar." : "Suben al anotar el peso de tu rutina y con tu constancia."} Nunca bajan. Pronto, compáralos con tus amigos.
           </p>
         </div>
-        <Button size="sm" variant="secondary" className="bg-bg" onClick={() => setEligiendo(true)}>
-          <Repeat size={15} /> Cambiar personaje
-        </Button>
       </div>
 
       {nuevas.length ? (
@@ -121,6 +118,10 @@ export function RangosMusculo() {
           <p className="text-[12.5px] text-muted">
             Nivel {nivel} · {NOMBRE_NIVEL[nivel]}
           </p>
+          {/* Debajo del personaje: cambiarlo es sobre él */}
+          <Button size="sm" variant="secondary" className="mt-3 bg-card" onClick={() => setEligiendo(true)}>
+            <Repeat size={15} /> Cambiar personaje
+          </Button>
         </div>
 
         <div className="min-w-0">

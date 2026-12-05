@@ -315,9 +315,11 @@ function ListView({ projects, loose }: { projects: Project[]; loose: Task[] }) {
               ))}
               <LineaFinal grupo={`${p.id}|`} />
             </ul>
-            <Button size="sm" variant="ghost" className="mt-2" onClick={() => open({ kind: "task", defaults: { project_id: p.id } })}>
-              <Plus size={17} /> Agregar tarea
-            </Button>
+            <div className="mt-2 flex justify-end">
+              <Button size="sm" variant="ghost" onClick={() => open({ kind: "task", defaults: { project_id: p.id } })}>
+                <Plus size={17} /> Agregar tarea
+              </Button>
+            </div>
           </Card>
         );
       })}
@@ -330,9 +332,11 @@ function ListView({ projects, loose }: { projects: Project[]; loose: Task[] }) {
             ))}
             <LineaFinal grupo="|" />
           </ul>
-          <Button size="sm" variant="ghost" className="mt-2" onClick={() => open({ kind: "task" })}>
-            <Plus size={17} /> Agregar tarea
-          </Button>
+          <div className="mt-2 flex justify-end">
+            <Button size="sm" variant="ghost" onClick={() => open({ kind: "task" })}>
+              <Plus size={17} /> Agregar tarea
+            </Button>
+          </div>
         </Card>
       ) : (
         <Button variant="ghost" className="self-start" onClick={() => open({ kind: "task" })}>

@@ -506,7 +506,7 @@ function StorageCard() {
         registros, perfil, progreso, las notas y reuniones de tus proyectos y tus notas de voz con su audio. Las imágenes no viajan en el respaldo: al
         restaurarlo en otro equipo aparecerán sin archivo.
       </p>
-      <div className="mt-4 flex flex-wrap gap-2">
+      <div className="mt-4 grid grid-cols-2 gap-2 [&>*]:min-w-0 [&_button]:min-h-11 [&_button]:h-auto [&_button]:w-full [&_button]:whitespace-normal [&_button]:px-3 [&_button]:py-2 [&_button]:leading-tight [&_svg]:shrink-0">
         <MenuExportar className="bg-bg-2" etiqueta="Exportar datos" archivo="mis-datos" vacio="Aún no tienes datos para exportar." crear={() => documentoDatos(db, profile, today)} />
         <Button variant="secondary" className="bg-bg-2" onClick={() => void exportJSON()}>
           <Download size={18} /> Exportar respaldo

@@ -85,18 +85,19 @@ export function Deudas() {
         <Kpi label="Próximo pago" value={prox ? formatKpiCOP(prox.d.installment_amount ?? 0) : "—"} hint={prox ? `${prox.d.creditor} · ${relativeDay(prox.f!, today)}` : "Sin día de pago"} />
       </div>
 
-      <div className="flex justify-end">
-        <Button variant="ghost" onClick={() => open({ kind: "debt" })}>
-          <Plus size={18} /> Agregar deuda
-        </Button>
-      </div>
-
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         {activas
           .sort((a, b) => b.overdue_amount - a.overdue_amount || b.pending_amount - a.pending_amount)
           .map((d) => (
             <TarjetaDeuda key={d.id} d={d} today={today} />
           ))}
+        <button
+          type="button"
+          onClick={() => open({ kind: "debt" })}
+          className="focus-ring flex min-h-[120px] cursor-pointer flex-col items-center justify-center gap-2 rounded-[24px] border border-dashed border-line-strong text-[14px] font-medium text-muted transition-colors hover:bg-card hover:text-fg"
+        >
+          <Plus size={22} /> Agregar deuda
+        </button>
       </div>
 
       {pagadas.length ? (
@@ -190,7 +191,6 @@ function TarjetaDeuda({ d, today }: { d: Debt; today: string }) {
         </div>
       ) : null}
 
-      {cuotasRest !== null && cuotasRest > 0 ? <p className="mt-3 text-[12.5px] text-muted">Te faltan {cuotasRest} {cuotasRest === 1 ? "cuota" : "cuotas"}.</p> : null}
       {d.notes ? <p className="mt-2 text-[12.5px] text-muted">{d.notes}</p> : null}
 
       {pagos.length ? (
@@ -207,8 +207,13 @@ function TarjetaDeuda({ d, today }: { d: Debt; today: string }) {
         </div>
       ) : null}
 
-      <div className="mt-auto pt-4">
-        <Button size="sm" variant="secondary" className="bg-bg-2" onClick={() => open({ kind: "debt-payment", record: d })}>
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-4">
+        {cuotasRest !== null && cuotasRest > 0 ? (
+          <p className="text-[12.5px] text-muted">
+            {cuotasRest === 1 ? "Te falta 1 cuota." : `Te faltan ${cuotasRest} cuotas.`}
+          </p>
+        ) : null}
+        <Button size="sm" variant="secondary" className="ml-auto bg-bg-2" onClick={() => open({ kind: "debt-payment", record: d })}>
           <Plus size={15} /> Registrar pago
         </Button>
       </div>

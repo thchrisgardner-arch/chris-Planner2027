@@ -38,6 +38,7 @@ export function Modal({
     preguntandoRef.current = preguntando;
   }, [preguntando]);
   const panelRef = useRef<HTMLDivElement>(null);
+  const capaRef = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const descId = useId();
   // onClose cambia en cada render de muchos padres: se lee de una ref para no re-ejecutar el efecto
@@ -97,10 +98,32 @@ export function Modal({
     };
   }, [open]);
 
+  // Con el teclado abierto en el celular, la ventana se ajusta al espacio que queda visible encima:
+  // así se puede bajar hasta lo último (en iPhone el teclado tapa la pantalla sin achicarla).
+  useEffect(() => {
+    const vv = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!open || !vv) return;
+    const ajustar = () => {
+      const capa = capaRef.current;
+      if (!capa) return;
+      const tapado = window.innerHeight - vv.height > 80;
+      capa.style.top = tapado ? `${vv.offsetTop}px` : "";
+      capa.style.height = tapado ? `${vv.height}px` : "";
+      capa.style.bottom = tapado ? "auto" : "";
+    };
+    ajustar();
+    vv.addEventListener("resize", ajustar);
+    vv.addEventListener("scroll", ajustar);
+    return () => {
+      vv.removeEventListener("resize", ajustar);
+      vv.removeEventListener("scroll", ajustar);
+    };
+  }, [open]);
+
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
+    <div ref={capaRef} className="fixed inset-0 z-[80] flex items-end justify-center sm:items-center sm:p-6">
       {/* Fondo: se cierra con clic, pero no es un botón (no entra en el orden de tabulación) */}
       <div aria-hidden="true" className="absolute inset-0 bg-black/40 backdrop-blur-[3px] animate-in" onClick={() => intentarCerrarRef.current()} />
       <div
@@ -112,7 +135,7 @@ export function Modal({
         aria-describedby={description ? descId : undefined}
         tabIndex={-1}
         className={cn(
-          "relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[28px] bg-bg outline-none animate-in sm:rounded-[28px]",
+          "relative flex max-h-[min(92dvh,100%)] w-full flex-col overflow-hidden rounded-t-[28px] bg-bg outline-none animate-in sm:rounded-[28px]",
           size === "sm" && "sm:max-w-[420px]",
           size === "md" && "sm:max-w-[560px]",
           size === "lg" && "sm:max-w-[760px]",

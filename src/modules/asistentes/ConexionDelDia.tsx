@@ -87,7 +87,7 @@ export function ConexionDelDia() {
         <p className="text-[13px] text-muted">
           {a.nombre} y {b.nombre} · Conexión del día
         </p>
-        <p className="mt-1 text-[17px] leading-snug sm:text-[18px]" aria-live="polite">
+        <p className="mt-1 text-[17px] font-bold leading-snug sm:text-[18px]" aria-live="polite">
           {c.texto}
         </p>
         <Link href={c.accion.href} className="focus-ring mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-fg px-4 text-[13.5px] font-medium text-on-fg">
