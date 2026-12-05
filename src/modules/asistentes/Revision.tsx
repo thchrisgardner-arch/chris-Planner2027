@@ -42,11 +42,12 @@ export function InvitacionRevision() {
       {g.revisionPendiente ? (
         <div className="card flex flex-wrap items-center gap-3 py-3 pl-3 pr-4">
           <Asistente id={id} size={48} pose="feliz" colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} decorativo />
-          <div className="min-w-0 flex-1">
+          {/* El texto pide al menos 200 px: si no caben los botones al lado, bajan a su propia fila (a la derecha) */}
+          <div className="min-w-[200px] flex-1">
             <p className="text-[14px] font-bold">Revisión de la semana · 1 minuto</p>
             <p className="text-[13px] text-muted">{INVITA[a.tono]}</p>
           </div>
-          <div className="flex gap-2">
+          <div className="ml-auto flex gap-2">
             <Button size="sm" variant="ghost" onClick={g.posponerRevision}>
               Más tarde
             </Button>
