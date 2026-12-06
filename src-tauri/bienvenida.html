@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
-  Ventana de bienvenida de la app de Windows (como la de Illustrator): se ve mientras carga la app y se cierra
-  sola. Textos del inicio de la web. La copia scripts/nativo/build.mjs a out/bienvenida.html y cambia
-  __FUENTE__ (la letra Inter de la app) y __VERSION__.
+  Ventana de bienvenida de la app de Windows (como la de Adobe): ventana pequeña, sin bordes y centrada que se
+  ve mientras carga la app y se cierra sola. A la derecha pasan los 6 personajes animados.
+  La copia scripts/nativo/build.mjs a out/bienvenida.html y cambia los marcadores de la letra Inter de la app y
+  de la versión (no escribirlos en este comentario: se cambia solo el primero que aparece). El tamaño de la ventana está en tauri.conf.json y en src-tauri/src/main.rs.
 -->
 <html lang="es-CO">
   <head>
@@ -13,6 +14,8 @@
       :root {
         --verde: #5ce65c;
         --tinta: #0a0a0a;
+        /* Cada personaje se queda este tiempo; main.rs espera las 6 vueltas (BIENVENIDA_MINIMA) */
+        --turno: 900ms;
       }
       * {
         box-sizing: border-box;
@@ -29,34 +32,43 @@
         user-select: none;
         cursor: default;
       }
-      /* Diseñada a 1350 × 900. En pantallas donde no cabe, la ventana se achica y todo se escala igual. */
+      /* Diseñada a 1350 × 900 (3:2). La ventana es más pequeña y todo se escala igual con zoom. */
       .marco {
         position: relative;
         width: 1350px;
         height: 900px;
-        padding: 56px 72px 48px;
+        padding: 64px 0 64px 62px;
+      }
+      .texto {
+        position: relative;
+        z-index: 1;
+        width: 600px;
+        height: 100%;
         display: flex;
         flex-direction: column;
       }
       .logo {
         display: flex;
         align-items: center;
-        gap: 14px;
+        gap: 30px;
         font-weight: 700;
-        font-size: 24px;
-        letter-spacing: 0.02em;
+        font-size: 46px;
+        letter-spacing: 0.01em;
+        animation: aparecer 600ms ease both 80ms;
       }
       .logo img {
-        width: 52px;
-        height: 52px;
+        width: 118px;
+        height: 118px;
+        object-fit: contain;
       }
       h1 {
-        margin-top: 18px;
+        margin-top: 112px;
         font-weight: 900;
         text-transform: uppercase;
-        font-size: 100px;
+        font-size: 84px;
         line-height: 0.9;
-        letter-spacing: -0.045em;
+        letter-spacing: -0.05em;
+        white-space: nowrap;
       }
       .linea {
         display: block;
@@ -67,53 +79,91 @@
       .linea > span {
         display: inline-block;
         animation: subir 700ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
-        animation-delay: calc(var(--i) * 110ms + 120ms);
+        animation-delay: calc(var(--i) * 110ms + 160ms);
       }
       .sub {
-        margin-top: 28px;
-        max-width: 40ch;
-        font-size: 21px;
-        line-height: 1.45;
-        animation: aparecer 600ms ease both 520ms;
-      }
-      /* Centavo arriba del titular, a la izquierda */
-      .centavo {
-        display: block;
-        margin: 24px 0 0 -10px;
-        width: 200px;
-        height: 200px;
-        object-fit: contain;
-        object-position: left bottom;
-        animation: aparecer 700ms ease both 300ms;
+        margin-top: 44px;
+        max-width: 36ch;
+        font-size: 20px;
+        line-height: 1.5;
+        animation: aparecer 600ms ease both 560ms;
       }
       .abajo {
         margin-top: auto;
-      }
-      .pie {
-        display: flex;
-        align-items: center;
-        justify-content: space-between;
-        gap: 16px;
-        font-size: 15px;
-        font-weight: 500;
+        width: 582px;
+        animation: aparecer 600ms ease both 640ms;
       }
       .barra {
         position: relative;
-        height: 6px;
+        height: 5px;
         border-radius: 999px;
-        background: rgba(10, 10, 10, 0.15);
+        background: rgba(10, 10, 10, 0.14);
         overflow: hidden;
-        margin-bottom: 16px;
+        margin-bottom: 18px;
       }
+      /* Se llena al ritmo de los personajes: al pasar los 6 queda casi llena hasta que abre la app */
       .barra::after {
         content: "";
         position: absolute;
         inset: 0 auto 0 0;
-        width: 34%;
+        width: 100%;
         border-radius: inherit;
         background: var(--tinta);
-        animation: cargar 1.3s ease-in-out infinite;
+        transform-origin: left;
+        animation: llenar calc(var(--turno) * 6) cubic-bezier(0.3, 0.6, 0.4, 1) both 200ms;
       }
+      .pie {
+        font-size: 14px;
+        font-weight: 500;
+      }
+
+      /* Personajes: uno encima del otro, se ve solo el del turno */
+      .escena {
+        position: absolute;
+        right: 10px;
+        top: 50%;
+        width: 800px;
+        height: 800px;
+        margin-top: -400px;
+      }
+      .escena img {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        object-fit: contain;
+        opacity: 0;
+        transform: translateY(24px) scale(0.86);
+        transition:
+          opacity 180ms ease,
+          transform 180ms ease;
+      }
+      .escena img.visible {
+        opacity: 1;
+        transform: none;
+        /* Entra cuando el anterior ya salió, para que no se mezclen */
+        transition:
+          opacity 280ms ease 180ms,
+          transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1) 180ms;
+      }
+      .escena img.sale {
+        opacity: 0;
+        transform: translateY(-14px) scale(0.94);
+      }
+      /* Sombra suave en el piso que acompaña el salto */
+      .piso {
+        position: absolute;
+        left: 50%;
+        bottom: 40px;
+        width: 360px;
+        height: 34px;
+        margin-left: -180px;
+        border-radius: 50%;
+        background: rgba(10, 10, 10, 0.1);
+        filter: blur(6px);
+        animation: aparecer 600ms ease both 200ms;
+      }
+
       @keyframes subir {
         from {
           transform: translateY(105%);
@@ -125,18 +175,19 @@
           transform: translateY(8px);
         }
       }
-      @keyframes cargar {
+      @keyframes llenar {
         from {
-          transform: translateX(-100%);
+          transform: scaleX(0);
         }
         to {
-          transform: translateX(300%);
+          transform: scaleX(0.94);
         }
       }
       @media (prefers-reduced-motion: reduce) {
         *,
         *::after {
           animation: none !important;
+          transition: none !important;
         }
       }
     </style>
@@ -148,21 +199,44 @@
       addEventListener("resize", ajustar);
     </script>
     <main class="marco">
-      <div class="logo"><img src="/marca/centavo-icono.png" alt="" />Poku Poku</div>
-      <img class="centavo" src="/asistentes/animaciones/centavo/poses/centavo-03-saludando.webp" alt="" />
-      <h1 aria-label="Tu vida en orden. Poku a poku.">
-        <span class="linea" aria-hidden="true"><span style="--i: 0">Tu vida</span></span>
-        <span class="linea" aria-hidden="true"><span style="--i: 1">en orden.</span></span>
-        <span class="linea" aria-hidden="true"><span style="--i: 2">Poku a poku.</span></span>
-      </h1>
-      <p class="sub">Tu plata, tus hábitos, tus proyectos y tus metas en una sola App. Con seis personajes que celebran contigo y te avisan sin regañar.</p>
-      <div class="abajo">
-        <div class="barra" role="progressbar" aria-label="Abriendo Poku Poku"></div>
-        <div class="pie">
-          <span>Versión __VERSION__</span>
-          <span>Abriendo tu espacio…</span>
+      <div class="texto">
+        <div class="logo"><img src="/marca/centavo-icono.png" alt="" />Poku Poku</div>
+        <h1 aria-label="Tu vida en orden. Poku a poku.">
+          <span class="linea" aria-hidden="true"><span style="--i: 0">Tu vida</span></span>
+          <span class="linea" aria-hidden="true"><span style="--i: 1">en orden.</span></span>
+          <span class="linea" aria-hidden="true"><span style="--i: 2">Poku a poku.</span></span>
+        </h1>
+        <p class="sub">Tu plata, tus hábitos, tus proyectos y tus metas en una sola App. Con seis personajes que celebran contigo y te avisan sin regañar.</p>
+        <div class="abajo">
+          <div class="barra" role="progressbar" aria-label="Abriendo Poku Poku"></div>
+          <div class="pie">Versión __VERSION__</div>
         </div>
       </div>
+      <div class="escena" aria-hidden="true">
+        <div class="piso"></div>
+        <!-- Los 6 personajes animados. Centavo con capa primero, como en el diseño; Brote con sus mancuernas. -->
+        <img class="visible" src="/asistentes/animaciones/centavo/closet/centavo-05-capa.webp" alt="" />
+        <img src="/asistentes/animaciones/brote/entrenamiento/brote-09-elevaciones-laterales-con-mancuernas.webp" alt="" />
+        <img src="/asistentes/animaciones/antojo/closet/antojo-05-capa.webp" alt="" />
+        <img src="/asistentes/animaciones/tic/closet/tic-05-capa.webp" alt="" />
+        <img src="/asistentes/animaciones/cima/closet/cima-05-capa.webp" alt="" />
+        <img src="/asistentes/animaciones/tuerca/closet/tuerca-05-capa.webp" alt="" />
+      </div>
     </main>
+    <script>
+      // Pasa al siguiente personaje cada turno, en bucle (si la app tarda, siguen pasando)
+      const personajes = [...document.querySelectorAll(".escena img")];
+      const turno = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--turno")) || 900;
+      let actual = 0;
+      if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        setInterval(() => {
+          const antes = personajes[actual];
+          actual = (actual + 1) % personajes.length;
+          antes.classList.replace("visible", "sale");
+          setTimeout(() => antes.classList.remove("sale"), 300);
+          personajes[actual].classList.add("visible");
+        }, turno);
+      }
+    </script>
   </body>
 </html>

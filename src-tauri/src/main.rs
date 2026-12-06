@@ -9,11 +9,13 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, LogicalSize, Manager};
 use tauri_plugin_window_state::StateFlags;
 
-/// La bienvenida se ve al menos este tiempo (si la app carga antes, espera; así no parpadea)
-const BIENVENIDA_MINIMA: Duration = Duration::from_millis(2200);
-/// Tamaño de la bienvenida (si la pantalla es más pequeña, se achica en la misma proporción)
-const BIENVENIDA_ANCHO: f64 = 1350.0;
-const BIENVENIDA_ALTO: f64 = 900.0;
+/// La bienvenida se ve al menos este tiempo: alcanzan a pasar los 6 personajes (900 ms cada uno, --turno en
+/// bienvenida.html). Si la app carga antes, espera; así no parpadea.
+const BIENVENIDA_MINIMA: Duration = Duration::from_millis(5500);
+/// Tamaño de la bienvenida, pequeña y centrada como la de Adobe (si la pantalla es más pequeña, se achica en la
+/// misma proporción; el diseño escala solo)
+const BIENVENIDA_ANCHO: f64 = 960.0;
+const BIENVENIDA_ALTO: f64 = 640.0;
 /// Si la app no avisa que cargó, se muestra igual pasado este tiempo
 const BIENVENIDA_MAXIMA: Duration = Duration::from_secs(10);
 
@@ -65,7 +67,7 @@ fn main() {
             });
         })
         .setup(|app| {
-            // La bienvenida mide 1350 × 900; si no cabe en la pantalla, se reduce sin deformarse
+            // La bienvenida mide 960 × 640; si no cabe en la pantalla, se reduce sin deformarse
             if let Some(bienvenida) = app.get_webview_window("bienvenida") {
                 if let Ok(Some(pantalla)) = bienvenida.current_monitor() {
                     let area = pantalla.size().to_logical::<f64>(pantalla.scale_factor());
