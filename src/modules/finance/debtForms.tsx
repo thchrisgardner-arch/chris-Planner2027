@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { almacenPlanDeudas } from "@/lib/finanzas/planDeudas";
 import { AmountInput, FormModal } from "@/components/ui/FormModal";
 import { DatePicker } from "@/components/ui/DatePicker";
 import { Field, Input, Select, Textarea } from "@/components/ui/Field";
@@ -198,7 +199,12 @@ export function DebtPaymentForm({ open, onClose, record }: { open: boolean; onCl
       installments_paid: record.installments ? Math.min(record.installments, pagadas) : pagadas,
       status: estadoDeuda(pendiente, mora),
     });
-    return pendiente <= 0 ? `Deuda con ${record.creditor} pagada por completo.` : `Pago de ${formatCOP(v!)} registrado.`;
+    if (pendiente <= 0)
+      // Con plan de deudas: lo que se pagaba aquí sigue a la siguiente (efecto bola de nieve)
+      return almacenPlanDeudas.leer().activo
+        ? `Deuda con ${record.creditor} pagada por completo. Lo que pagabas aquí pasa a la siguiente de tu plan.`
+        : `Deuda con ${record.creditor} pagada por completo.`;
+    return `Pago de ${formatCOP(v!)} registrado.`;
   };
 
   return (

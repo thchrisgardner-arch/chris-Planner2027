@@ -12,6 +12,7 @@ import { almacenConceptos } from "@/modules/finance/EnQueSeVa";
 import { almacenRecomendar } from "@/lib/recomendar";
 import { almacenCobrosIgnorados } from "@/lib/finanzas/cobrosRepetidos";
 import { almacenPresupuestos } from "@/lib/finanzas/presupuestos";
+import { almacenPlanDeudas } from "@/lib/finanzas/planDeudas";
 import { exportarAsistentes } from "@/lib/asistentes/estado";
 import { exportarProgreso } from "@/modules/asistentes/Gamificacion";
 import { guardarArchivo, leerArchivo, leerEspacio } from "@/lib/proyectos/espacio";
@@ -40,6 +41,7 @@ export const EXTRAS = {
   recomendar: almacenRecomendar.clave,
   cobrosIgnorados: almacenCobrosIgnorados.clave,
   presupuestos: almacenPresupuestos.clave,
+  planDeudas: almacenPlanDeudas.clave,
 } as const;
 type Extra = keyof typeof EXTRAS;
 

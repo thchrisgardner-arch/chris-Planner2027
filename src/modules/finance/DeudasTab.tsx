@@ -1,11 +1,10 @@
 "use client";
 
-import { Plus, Wallet } from "lucide-react";
+import { Check, Plus } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge, EmptyCard } from "@/components/ui/misc";
 import { RowActions, useDeleteRecord } from "@/components/ui/RowActions";
-import { StoreLogo } from "@/components/ui/StoreLogo";
 import { useForms } from "@/components/providers/FormsProvider";
 import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
@@ -13,8 +12,10 @@ import type { Debt } from "@/types/db";
 import { formatShortDate, relativeDay } from "@/utils/dates";
 import { formatCOP, formatKpiCOP, sum } from "@/utils/money";
 import { cn } from "@/utils/cn";
-import { detectStoreInText } from "@/modules/other/stores";
 import { debtTypeLabel } from "./constants";
+import { LogoEntidad } from "./LogoEntidad";
+import { TarjetaPlanDeudas, usePlanDeudas, type PlanEnDeuda } from "./PlanDeudas";
+import { monthShort } from "@/utils/dates";
 
 /** Próxima fecha de pago según el día del mes (ajusta a meses cortos). */
 export function proximoPago(dia: number | null, today: string): string | null {
@@ -48,6 +49,7 @@ export function Deudas() {
   const { db } = useData();
   const open = useForms();
   const today = useToday();
+  const plan = usePlanDeudas();
   const activas = db.debts.filter((d) => d.status !== "pagada");
   const pagadas = db.debts.filter((d) => d.status === "pagada");
 
@@ -85,11 +87,19 @@ export function Deudas() {
         <Kpi label="Próximo pago" value={prox ? formatKpiCOP(prox.d.installment_amount ?? 0) : "—"} hint={prox ? `${prox.d.creditor} · ${relativeDay(prox.f!, today)}` : "Sin día de pago"} />
       </div>
 
+      <TarjetaPlanDeudas />
+
       <div className="grid gap-3 lg:grid-cols-2 [&>*]:min-w-0">
         {activas
-          .sort((a, b) => b.overdue_amount - a.overdue_amount || b.pending_amount - a.pending_amount)
+          .sort(
+            (a, b) =>
+              // Con plan, en el orden del plan
+              (plan.porDeuda[a.id]?.lugar ?? 99) - (plan.porDeuda[b.id]?.lugar ?? 99) ||
+              b.overdue_amount - a.overdue_amount ||
+              b.pending_amount - a.pending_amount,
+          )
           .map((d) => (
-            <TarjetaDeuda key={d.id} d={d} today={today} />
+            <TarjetaDeuda key={d.id} d={d} today={today} plan={plan.porDeuda[d.id]} />
           ))}
         <button
           type="button"
@@ -119,17 +129,8 @@ export function Deudas() {
   );
 }
 
-function LogoEntidad({ nombre, size = 40 }: { nombre: string; size?: number }) {
-  const s = detectStoreInText(nombre);
-  if (s) return <StoreLogo store={s} size={size} />;
-  return (
-    <span className="grid shrink-0 place-items-center rounded-full bg-bg-2 text-muted" style={{ width: size, height: size }} aria-hidden>
-      <Wallet size={size * 0.45} />
-    </span>
-  );
-}
 
-function TarjetaDeuda({ d, today }: { d: Debt; today: string }) {
+function TarjetaDeuda({ d, today, plan }: { d: Debt; today: string; plan?: PlanEnDeuda }) {
   const { db } = useData();
   const open = useForms();
   const del = useDeleteRecord();
@@ -168,6 +169,8 @@ function TarjetaDeuda({ d, today }: { d: Debt; today: string }) {
       <div className="mt-3 h-3 overflow-hidden rounded-full bg-bg-2" role="progressbar" aria-label={`Pagado de la deuda con ${d.creditor}`} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
         <div className="h-full rounded-full bg-fg" style={{ width: `${pct}%` }} />
       </div>
+
+      {plan ? <LineaPlan plan={plan} /> : null}
 
       <dl className="mt-4 grid grid-cols-3 gap-2 text-[12.5px]">
         <div className="rounded-[14px] bg-bg-2 px-3 py-2">
@@ -218,5 +221,37 @@ function TarjetaDeuda({ d, today }: { d: Debt; today: string }) {
         </Button>
       </div>
     </Card>
+  );
+}
+
+/** Lugar de la deuda en el plan y cómo va este mes */
+function LineaPlan({ plan }: { plan: PlanEnDeuda }) {
+  const alDia = plan.planeadoMes > 0 && plan.pagadoMes >= plan.planeadoMes;
+  const mes = `${monthShort(plan.cierre)} ${plan.cierre.slice(0, 4)}`;
+  return (
+    <div className="mt-4 rounded-[16px] px-3.5 py-2.5 text-[13px]" style={{ background: "color-mix(in oklab, var(--color-brand) 22%, var(--color-bg-2))" }}>
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
+        <Badge tone="brand">{plan.lugar}.º en tu plan</Badge>
+        <span>Se cierra en {mes}, aproximado</span>
+      </p>
+      {plan.planeadoMes > 0 ? (
+        <p className="mt-1.5 text-[12.5px]">
+          {alDia ? (
+            <span className="inline-flex items-center gap-1 font-medium">
+              <Check size={14} /> Al día con tu plan este mes
+            </span>
+          ) : (
+            <>
+              Este mes van <span className="num font-bold">{formatCOP(plan.planeadoMes)}</span>
+              {plan.pagadoMes > 0 ? (
+                <>
+                  {" "}· llevas <span className="num font-bold">{formatCOP(plan.pagadoMes)}</span>
+                </>
+              ) : null}
+            </>
+          )}
+        </p>
+      ) : null}
+    </div>
   );
 }
