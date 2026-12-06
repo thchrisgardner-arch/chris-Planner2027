@@ -1,0 +1,98 @@
+# App de Android compilada en la nube (en este PC no hay Java ni las herramientas de Android).
+#
+# Fase 1: deja un APK de prueba firmado con la llave de depuración de Android, que se instala directo en el
+# celular (Ajustes → permitir instalar apps de esta fuente). No sirve para Google Play: la firma para la tienda
+# (.aab con la llave guardada en los secretos de GitHub) llega en la fase 4.
+#
+# Versión: la de la etiqueta (v1.2.3 → 1.2.3) o la que escribas al lanzarlo a mano. Número de versión (versionCode):
+# automático (el número de ejecución de este flujo + CODIGO_BASE), siempre creciente.
+#
+# Variables (Settings → Secrets and variables → Actions → Variables), las mismas de iPhone:
+#   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY   la nube de Negocio (son públicas por diseño)
+#   NEXT_PUBLIC_API_BASE       opcional: dónde vive la API (por defecto https://chris-planner2027.vercel.app)
+#   NEXT_PUBLIC_WHATSAPP_SOPORTE  opcional
+name: App Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Versión (p. ej. 1.0.0)"
+        required: true
+        default: "1.0.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  # Suma fija al versionCode (súbela si algún día reinicias el contador de ejecuciones)
+  CODIGO_BASE: "0"
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL }}
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
+      NEXT_PUBLIC_API_BASE: ${{ vars.NEXT_PUBLIC_API_BASE }}
+      NEXT_PUBLIC_WHATSAPP_SOPORTE: ${{ vars.NEXT_PUBLIC_WHATSAPP_SOPORTE }}
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      - name: Versión y número de versión
+        id: version
+        env:
+          VERSION_MANUAL: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$VERSION_MANUAL"; fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
+            echo "::error::Versión no válida: «$VERSION». Usa números como 1.0.0 (etiqueta v1.0.0)."; exit 1
+          fi
+          CODIGO=$((GITHUB_RUN_NUMBER + CODIGO_BASE))
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          echo "### Poku Poku Android $VERSION ($CODIGO)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Compilar la app web y copiarla al proyecto de Android
+        run: npm run build:android
+
+      - name: Compilar el APK de prueba
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug \
+            -PversionName="${{ steps.version.outputs.version }}" -PversionCode="${{ steps.version.outputs.codigo }}"
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/apk/PokuPoku-${{ steps.version.outputs.version }}-prueba.apk"
+          ls -lh "$RUNNER_TEMP/apk"
+          echo "Descarga **PokuPoku-Android-prueba** en *Artifacts*, descomprímelo y abre el .apk en el celular." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el APK de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokuPoku-Android-prueba-${{ steps.version.outputs.version }}-${{ steps.version.outputs.codigo }}
+          path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 30

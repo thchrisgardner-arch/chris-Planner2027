@@ -1,11 +1,12 @@
 import type { NextConfig } from "next";
 
-// NATIVO=1: build de una app instalada: iPhone/Mac (Capacitor) o, con PLATAFORMA=windows, Windows (Tauri).
+// NATIVO=1: build de una app instalada: iPhone/Mac (Capacitor), con PLATAFORMA=android Android (Capacitor) o,
+// con PLATAFORMA=windows, Windows (Tauri).
 // Exporta HTML estático a out/ para empaquetarlo en el binario.
 // Los archivos *.web.ts(x) (rutas de API con llaves secretas y páginas que solo existen en la web, como
 // /pagar/[token]) no entran en esa build: en la app, la API se llama en Vercel (src/lib/nativo/api.ts).
 const NATIVO = process.env.NATIVO === "1";
-const PLATAFORMA = NATIVO ? (process.env.PLATAFORMA === "windows" ? "windows" : "ios") : "web";
+const PLATAFORMA = NATIVO ? (process.env.PLATAFORMA === "windows" ? "windows" : process.env.PLATAFORMA === "android" ? "android" : "ios") : "web";
 
 // Orígenes de las apps instaladas. `patron` es la expresión con la que Next compara la cabecera Origin.
 const ORIGENES_APPS = [

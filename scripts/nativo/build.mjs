@@ -1,6 +1,7 @@
 /**
  * Build de las apps instaladas: exportación estática en out/.
  *  - iPhone/Mac (Capacitor):  npm run build:nativo
+ *  - Android (Capacitor):     npm run build:nativo:android  (= este script con --android → PLATAFORMA=android)
  *  - Windows (Tauri):         npm run build:nativo:windows  (= este script con --windows → PLATAFORMA=windows)
  *
  * La web usa Cache Components y `export const instant = false;` en páginas y layouts; la exportación estática
@@ -15,7 +16,7 @@ import { join, resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const raiz = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PLATAFORMA = process.argv.includes("--windows") ? "windows" : "ios";
+const PLATAFORMA = process.argv.includes("--windows") ? "windows" : process.argv.includes("--android") ? "android" : "ios";
 const LINEA = /^export const instant = false;\r?\n?/m;
 
 function archivos(dir) {
