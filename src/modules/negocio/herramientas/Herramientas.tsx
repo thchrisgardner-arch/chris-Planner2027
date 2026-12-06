@@ -23,6 +23,7 @@ import { todayISO } from "@/utils/dates";
 import { fechaCorta } from "../comun";
 import { CALCULADORAS, calculadoraPorId, calculadoraPorSlug, type InfoCalculadora } from "./registro";
 import { useParametros } from "./useParametros";
+import { ValidarIdea } from "./ValidarIdea";
 import { CalcMedioPago } from "./CalcMedioPago";
 import { CalcCostoEmpleado } from "./CalcCostoEmpleado";
 import { CalcRecargos } from "./CalcRecargos";
@@ -73,6 +74,7 @@ export function Herramientas() {
   return (
     <>
       <PageHeader title="Caja de herramientas" subtitle="Calculadoras para decidir precios, sueldos y créditos con números claros. Con los valores legales vigentes y sin hojas de cálculo." />
+      <ValidarIdea />
       <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {CALCULADORAS.map((c) => (
           <li key={c.id}>

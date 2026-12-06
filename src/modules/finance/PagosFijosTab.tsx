@@ -32,6 +32,8 @@ import {
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "./constants";
 import { Kpi } from "./DeudasTab";
 import { CobrosRepetidos } from "./CobrosRepetidos";
+import { TarjetaFugas } from "./DetectorFugas";
+import { NegociarSalario, TarjetaFuentes } from "./FuentesIngreso";
 import { monthKey, monthLabel, relativeDay } from "@/utils/dates";
 import { formatAmountInput, formatCOP, formatKpiCOP, parseCOP } from "@/utils/money";
 
@@ -91,6 +93,9 @@ export function PagosFijos({ mov = "gasto" }: { mov?: MovFijo }) {
   if (!datos.pagos.some((p) => (p.mov ?? "gasto") === mov)) {
     return (
       <div className="flex flex-col gap-3">
+        {mov === "gasto" ? <TarjetaFugas /> : null}
+        {mov === "ingreso" ? <TarjetaFuentes /> : null}
+        {mov === "ingreso" ? <NegociarSalario /> : null}
         {mov === "gasto" ? <CobrosRepetidos /> : null}
         <EmptyCard
           ghost="list"
@@ -109,6 +114,9 @@ export function PagosFijos({ mov = "gasto" }: { mov?: MovFijo }) {
 
   return (
     <div className="flex flex-col gap-3">
+      {mov === "gasto" ? <TarjetaFugas /> : null}
+      {mov === "ingreso" ? <TarjetaFuentes /> : null}
+      {mov === "ingreso" ? <NegociarSalario /> : null}
       {mov === "gasto" ? <CobrosRepetidos /> : null}
       <div className="grid grid-cols-2 gap-3 xl:grid-cols-4 [&>*]:min-w-0">
         <Kpi inverse label={t.kpiHecho} value={formatKpiCOP(r.pagado)} hint={`${r.cuantosPagados} de ${r.cuantos} ${t.plural[1]}`} />

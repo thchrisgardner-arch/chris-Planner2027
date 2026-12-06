@@ -29,6 +29,7 @@ import { ActivityCard as ActivityWidget } from "@/modules/dashboard/DashboardWid
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES, accountTypeLabel } from "./constants";
 import { Deudas } from "./DeudasTab";
 import { PagosFijos } from "./PagosFijosTab";
+import { AvisoSueldo, TarjetaFondo } from "./FondoEmergencia";
 import { ImportarExtracto } from "./ImportarExtracto";
 import { MenuExportar } from "@/components/ui/MenuExportar";
 import { documentoMovimientos } from "@/lib/exportar/datos";
@@ -739,20 +740,25 @@ function Savings() {
 
   if (db.savings_goals.length === 0) {
     return (
-      <EmptyState
-        title="Sin objetivos de ahorro"
-        description="Define cuánto quieres ahorrar y para cuándo."
-        action={
-          <Button onClick={() => open({ kind: "savings" })}>
-            <Plus size={18} /> Crear objetivo
-          </Button>
-        }
-      />
+      <>
+        <TarjetaFondo />
+        <EmptyState
+          title="Sin objetivos de ahorro"
+          description="Define cuánto quieres ahorrar y para cuándo."
+          action={
+            <Button onClick={() => open({ kind: "savings" })}>
+              <Plus size={18} /> Crear objetivo
+            </Button>
+          }
+        />
+      </>
     );
   }
 
   return (
     <>
+      <AvisoSueldo />
+      <TarjetaFondo />
       <div className="mb-3 flex justify-end">
         <Button variant="ghost" onClick={() => open({ kind: "savings" })}>
           <Plus size={18} /> Nuevo objetivo

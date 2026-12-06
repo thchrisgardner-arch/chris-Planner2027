@@ -67,3 +67,18 @@ Amplía «Suscripciones olvidadas» (ya existe) con más tipos de fuga, todas co
 
 Pruebas de los cálculos, revisión en el navegador con ?demo=1 (celular y escritorio), commit sin subir hasta que
 se pida. Al terminar cada fase se para y se muestra.
+
+## Estado (2026-12-06)
+
+- Fase 1: lib/finanzas/planDeudas.ts, modules/finance/PlanDeudas.tsx (`lifeos:plan-deudas`).
+- Fase 2: lib/finanzas/fondoEmergencia.ts, modules/finance/FondoEmergencia.tsx (`lifeos:plan-ahorro`). Meta = promedio de
+  gastos esenciales (Vivienda, Servicios, Alimentación, Transporte, Salud, Deudas, Familia) de los últimos 3 meses
+  completos × 3/4/6. Toma la meta enlazada o una que se llame «emergencia»; si no hay, la crea. Deuda cara: ≥ 1,5 % mensual.
+- Fase 3: lib/finanzas/fugas.ts, modules/finance/DetectorFugas.tsx (`lifeos:fugas`). El reto compara lo gastado desde el
+  día 1 con lo que se gastaba en los 30 días antes, prorrateado por día.
+- Fase 4: lib/finanzas/fuentesIngreso.ts, modules/finance/FuentesIngreso.tsx (sin almacén).
+- Fase 5: /api/centavo con `modo: "salario" | "idea"` y `datos` (solo lo que la persona escribe en el formulario;
+  mismo cupo que Centavo; max_tokens 16000, effort medium). UI: components/ia/HerramientaIA.tsx; «Prepara tu aumento»
+  en Ingresos fijos y «Valida una idea» en Mi negocio → Caja de herramientas. Sin ANTHROPIC_API_KEY dice que la IA no
+  está disponible.
+- Los almacenes nuevos van en el respaldo; no sincronizan (agregarlos a sync necesita una migración en Supabase).
