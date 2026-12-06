@@ -51,6 +51,68 @@ ${FORMATO}`;
 const SISTEMAS = { salario: SISTEMA_SALARIO, idea: SISTEMA_IDEA } as const;
 type Modo = keyof typeof SISTEMAS;
 
+/* Nuevas fuentes de ingreso (docs/negocio/PLAN-FUENTES-INGRESO.md): respuestas con forma fija (JSON) */
+const BASE_FUENTES = `Eres Centavo, el asistente de la app Poku Poku, en español de Colombia, tuteando, práctico y honesto.
+Ayudas a una persona a crear nuevas fuentes de ingreso con sus habilidades, su tiempo y su plata para empezar.
+Reglas:
+- Nada de promesas de «plata mientras duermes»: casi todo es semi-pasivo; dilo con naturalidad.
+- Nunca recomiendes inversiones (acciones, cripto, CDT, fondos, divisas) ni créditos ni productos financieros: solo productos, servicios y contenido que la persona crea.
+- No inventes estadísticas, tamaños de mercado ni datos de competidores. Los montos son estimaciones orientativas en pesos colombianos (números enteros, sin puntos), pensadas para Colombia.
+- Textos cortos y concretos.`;
+
+const SISTEMA_IDEAS = `${BASE_FUENTES}
+Tarea: propone 12 ideas variadas (productos digitales, servicios, contenido y, si encaja, algún producto físico) que encajen con el perfil. Al menos la mitad deben poder lanzarse con la plata para empezar que tiene.
+Niveles de 1 a 5: dificultad (técnica), crecimiento (qué tanto puede escalar), mantenimiento (trabajo cada mes una vez lanzada: 1 casi nada, 5 mucho) y competencia.`;
+
+const SISTEMA_PRODUCTO = `${BASE_FUENTES}
+Tarea: diseña el plan para crear y vender el producto o servicio que te dan (cursos, plantillas, eBooks, membresías, paquetes, imprimibles, licencias, software o lo que corresponda). Pasos concretos por semana (máximo 12), un precio sugerido con su razón, de 3 a 6 acciones para venderlo, cómo se entrega y qué mantenimiento pide.`;
+
+const SISTEMA_CONTENIDO = `${BASE_FUENTES}
+Tarea: arma un sistema de contenido con las plataformas que elige la persona (si no elige, máximo 3 que encajen con sus horas). Para cada plataforma: frecuencia realista para sus horas a la semana y formato. Cómo reutilizar una pieza en varias plataformas. El flujo: cómo cada fuente alimenta a las otras (por ejemplo contenido → lista de correo → producto → clientes que recomiendan), con 3 a 7 conexiones. Y las tareas del primer mes.`;
+
+const S = { type: "string" } as const;
+const N = { type: "integer" } as const;
+const obj = (props: Record<string, unknown>) => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
+const ESQUEMAS = {
+  ideas: obj({
+    ideas: {
+      type: "array",
+      items: obj({
+        titulo: S,
+        descripcion: S,
+        tipo: { type: "string", enum: ["producto_digital", "servicio", "contenido", "producto_fisico", "otro"] },
+        costoInicio: N,
+        semanasLanzar: N,
+        dificultad: N,
+        crecimiento: N,
+        mantenimiento: N,
+        competencia: N,
+        ingresoMin: N,
+        ingresoMax: N,
+        primerPaso: S,
+      }),
+    },
+  }),
+  producto: obj({
+    titulo: S,
+    formato: S,
+    pasos: { type: "array", items: obj({ titulo: S, semana: N }) },
+    precio: N,
+    razonPrecio: S,
+    venta: { type: "array", items: S },
+    entrega: S,
+    mantenimiento: S,
+  }),
+  contenido: obj({
+    plataformas: { type: "array", items: obj({ nombre: S, frecuencia: S, formato: S }) },
+    reutilizar: { type: "array", items: S },
+    flujo: { type: "array", items: obj({ de: S, a: S, como: S }) },
+    primerMes: { type: "array", items: S },
+  }),
+};
+const SISTEMAS_JSON = { ideas: SISTEMA_IDEAS, producto: SISTEMA_PRODUCTO, contenido: SISTEMA_CONTENIDO } as const;
+type ModoJson = keyof typeof SISTEMAS_JSON;
+
 let cliente: Anthropic | null = null;
 
 // Cupos (se pueden cambiar en Vercel sin tocar el código)
@@ -62,6 +124,7 @@ const CUPOS = {
 /**
  * POST /api/centavo  { pregunta, resumen, tono } → { frase }
  *                    { modo: "salario" | "idea", datos } → { frase }  (herramientas con IA)
+ *                    { modo: "ideas" | "producto" | "contenido", datos } → { resultado }  (nuevas fuentes, JSON)
  */
 export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -81,6 +144,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });
   }
   if (cuerpo.modo === "salario" || cuerpo.modo === "idea") return herramienta(cuerpo.modo, cuerpo.datos);
+  if (cuerpo.modo === "ideas" || cuerpo.modo === "producto" || cuerpo.modo === "contenido") return herramientaJson(cuerpo.modo, cuerpo.datos);
   const pregunta = typeof cuerpo.pregunta === "string" ? cuerpo.pregunta.trim().slice(0, 300) : "";
   const resumen = JSON.stringify(cuerpo.resumen ?? null);
   if (!pregunta || resumen.length > 20_000) return Response.json({ error: "Pedido inválido." }, { status: 400 });
@@ -153,6 +217,42 @@ ${JSON.stringify(limpios)}` }],
       .trim();
     if (!frase) return Response.json({ error: "Centavo no pudo ayudarte con eso." }, { status: 502 });
     return Response.json({ frase, modelo: r.model }, { headers: { "cache-control": "no-store" } });
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError) return Response.json({ error: "La clave de la IA no es válida." }, { status: 503 });
+    if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Demasiados pedidos seguidos. Prueba en un momento." }, { status: 429 });
+    if (e instanceof Anthropic.APIError) return Response.json({ error: "La IA no respondió." }, { status: 502 });
+    return Response.json({ error: "No se pudo conectar con la IA." }, { status: 502 });
+  }
+}
+
+async function herramientaJson(modo: ModoJson, datos: unknown) {
+  const limpios = limpiarDatos(datos);
+  if (!limpios) return Response.json({ error: "Faltan datos." }, { status: 400 });
+  cliente ??= new Anthropic();
+  try {
+    const r = await cliente.beta.messages.create({
+      model: MODELO,
+      max_tokens: 16000,
+      output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMAS[modo] } },
+      betas: ["server-side-fallback-2026-07-01"],
+      fallbacks: "default",
+      system: SISTEMAS_JSON[modo],
+      messages: [{ role: "user", content: `Mis datos (JSON, montos en COP):
+${JSON.stringify(limpios)}` }],
+    });
+    if (r.stop_reason === "refusal") return Response.json({ error: "Centavo no pudo ayudarte con eso." }, { status: 422 });
+    if (r.stop_reason === "max_tokens") return Response.json({ error: "La respuesta quedó incompleta. Prueba otra vez." }, { status: 502 });
+    const texto = r.content
+      .filter((b) => b.type === "text")
+      .map((b) => b.text)
+      .join("");
+    let resultado: unknown;
+    try {
+      resultado = JSON.parse(texto);
+    } catch {
+      return Response.json({ error: "Centavo no pudo ayudarte con eso." }, { status: 502 });
+    }
+    return Response.json({ resultado, modelo: r.model }, { headers: { "cache-control": "no-store" } });
   } catch (e) {
     if (e instanceof Anthropic.AuthenticationError) return Response.json({ error: "La clave de la IA no es válida." }, { status: 503 });
     if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Demasiados pedidos seguidos. Prueba en un momento." }, { status: 429 });

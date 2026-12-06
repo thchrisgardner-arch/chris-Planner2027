@@ -6,6 +6,8 @@
  * cuántos meses aguantas con tus ahorros si se va. Todo se calcula en el dispositivo (lib/finanzas/fuentesIngreso.ts).
  */
 import { useMemo } from "react";
+import { ArrowRight } from "lucide-react";
+import Link from "@/components/Enlace";
 import { Card } from "@/components/ui/Card";
 import { TarjetaHerramientaIA } from "@/components/ia/HerramientaIA";
 import { Badge } from "@/components/ui/misc";
@@ -83,6 +85,11 @@ export function TarjetaFuentes() {
         <div className="rounded-[18px] bg-bg-2 p-3 text-[13px]">
           <p className="font-bold">{Math.round(principal.pct)} % viene de {principal.categoria}</p>
           <p className="mt-0.5 text-muted">{dep.idea}</p>
+          {r.dependencia !== "baja" ? (
+            <Link href="/negocio/fuentes" className="focus-ring mt-2 inline-flex items-center gap-1 rounded-full font-bold text-fg underline-offset-2 hover:underline">
+              Crea una segunda fuente en Mi negocio <ArrowRight size={14} aria-hidden />
+            </Link>
+          ) : null}
         </div>
         <div className="rounded-[18px] bg-bg-2 p-3 text-[13px]">
           {aguante?.meses != null ? (
