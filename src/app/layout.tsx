@@ -5,6 +5,7 @@ import { Providers } from "@/components/providers/Providers";
 import { THEME_INIT_SCRIPT } from "@/lib/themeScript";
 import "@/lib/nativo/nativo.css";
 import { ArranqueNativo } from "@/lib/nativo/ArranqueNativo";
+import { BienvenidaIOS } from "@/lib/nativo/BienvenidaIOS";
 
 // Apps instaladas (npm run build:nativo / build:nativo:windows). En la web no cambia nada.
 const NATIVO = process.env.NEXT_PUBLIC_NATIVO === "1";
@@ -40,6 +41,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-full">
+        {/* iPhone/Mac: bienvenida animada al abrir la app (en Windows la hace Tauri) */}
+        {IOS ? <BienvenidaIOS /> : null}
         <Providers>{children}</Providers>
         {NATIVO ? <ArranqueNativo /> : null}
       </body>

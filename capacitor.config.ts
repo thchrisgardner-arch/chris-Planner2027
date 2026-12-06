@@ -16,11 +16,12 @@ const config: CapacitorConfig = {
     limitsNavigationsToAppBoundDomains: false,
   },
   plugins: {
+    // Pantalla nativa mínima en el verde de marca: enseguida la tapa la bienvenida animada (BienvenidaIOS)
     SplashScreen: {
       launchShowDuration: 600,
       launchAutoHide: true,
       launchFadeOutDuration: 200,
-      backgroundColor: "#f4f4f2",
+      backgroundColor: "#5ce65c",
       showSpinner: false,
     },
     StatusBar: {
