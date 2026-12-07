@@ -3,6 +3,7 @@
  * el dispositivo y la hora de Bogotá, y devuelve los avisos de esa hora.
  *  - Brote: hábitos pendientes, a la hora elegida.
  *  - Tic: agenda del día (eventos y gastos fijos por vencer o vencidos), a la hora elegida.
+ *  - Centavo: «¿Anotaste tus gastos de hoy?» a la hora elegida (9 p. m. por defecto), solo si ese día no hay movimientos.
  *  - El asistente principal: racha en riesgo a las 8 p. m.
  * Un asistente con avisos "Nunca" no envía nada; con "Resumen diario" se mueve a la hora de la agenda.
  */
@@ -16,6 +17,11 @@ export interface Aviso {
 }
 
 export const HORA_RACHA = 20;
+export const HORA_GASTOS = 21;
+
+type Rec = NonNullable<EstadoAvisos["recordatorios"]>;
+/** Hora del recordatorio de gastos (sin el campo, el valor por defecto) */
+export const horaGastos = (r: Rec) => (r.gastos === undefined ? HORA_GASTOS : r.gastos);
 
 const plural = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
 const horaTexto = (hhmm: string) => {
@@ -37,6 +43,8 @@ export function horasDeRecordatorios(e: Pick<EstadoAvisos, "recordatorios" | "vo
   if (r.habitos !== null && modo("brote") !== "nunca") horas.add(modo("brote") === "resumen-diario" && r.agenda !== null ? r.agenda : r.habitos);
   if (r.agenda !== null) horas.add(r.agenda);
   if (r.racha) horas.add(HORA_RACHA);
+  const hg = horaGastos(r);
+  if (hg !== null && modo("centavo") !== "nunca") horas.add(hg);
   return [...horas].sort((a, b) => a - b);
 }
 
@@ -90,6 +98,16 @@ export function armarAvisos(e: EstadoAvisos | undefined, fecha: string, hora: nu
         tag: "lifeos-agenda",
       });
     }
+  }
+
+  // Centavo · ¿anotaste tus gastos de hoy? (solo si ese día no hay ningún movimiento)
+  if (horaGastos(r) === hora && activa("centavo") && delDia && !delDia.movimientos) {
+    out.push({
+      title: nombre("centavo"),
+      body: "¿Anotaste tus gastos de hoy? Un minuto y quedas al día.",
+      url: "/?captura=1",
+      tag: "lifeos-gastos",
+    });
   }
 
   // Principal · racha en riesgo a las 8 p. m.

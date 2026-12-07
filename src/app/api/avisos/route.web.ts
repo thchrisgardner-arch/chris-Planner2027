@@ -38,6 +38,7 @@ function limpiarDia(d: unknown): DiaAvisos | undefined {
     pagosVencidos: conteo(x.pagosVencidos),
     habitos: conteo(x.habitos),
     aportes: conteo(x.aportes),
+    movimientos: conteo(x.movimientos),
   };
 }
 /** Campos de la versión 2, saneados (solo conteos, horas y nombres cortos) */
@@ -53,7 +54,7 @@ function limpiarV2(e: EstadoAvisos): EstadoAvisos {
     ...e,
     voces,
     principal: IDS.includes(e.principal as (typeof IDS)[number]) ? e.principal : "centavo",
-    recordatorios: r ? { habitos: horaOpc(r.habitos), agenda: horaOpc(r.agenda), racha: r.racha === true } : undefined,
+    recordatorios: r ? { habitos: horaOpc(r.habitos), agenda: horaOpc(r.agenda), racha: r.racha === true, ...(r.gastos === undefined ? {} : { gastos: horaOpc(r.gastos) }) } : undefined,
     hoy: limpiarDia(e.hoy),
     manana: limpiarDia(e.manana),
   };

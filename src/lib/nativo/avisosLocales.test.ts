@@ -18,7 +18,7 @@ const base = (cambios: Partial<EstadoAvisos> = {}): EstadoAvisos => ({
   asistente: "Centavo",
   principal: "centavo",
   voces,
-  recordatorios: { habitos: 19, agenda: 8, racha: true },
+  recordatorios: { habitos: 19, agenda: 8, racha: true, gastos: null },
   hoy: { eventos: 1, primerEvento: "10:00", pagosVencen: 1, pagosVencidos: 0, habitos: 3 },
   manana: { eventos: 0, primerEvento: null, pagosVencen: 0, pagosVencidos: 0, habitos: 3 },
   ...cambios,

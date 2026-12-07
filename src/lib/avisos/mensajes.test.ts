@@ -17,12 +17,26 @@ const base: EstadoAvisos = {
   asistente: "Centavo",
   principal: "centavo",
   voces,
-  recordatorios: { habitos: 19, agenda: 8, racha: true },
+  recordatorios: { habitos: 19, agenda: 8, racha: true, gastos: null },
   hoy: { eventos: 3, primerEvento: "10:00", pagosVencen: 1, pagosVencidos: 0, habitos: 4 },
   manana: { eventos: 0, primerEvento: null, pagosVencen: 0, pagosVencidos: 0, habitos: 4 },
 };
 
 describe("recordatorios en la voz de cada asistente", () => {
+  it("Centavo pregunta por los gastos a su hora, solo si ese día no anotaste nada", () => {
+    const conGastos: EstadoAvisos = { ...base, recordatorios: { ...base.recordatorios!, gastos: 21 } };
+    expect(armarAvisos(conGastos, "2026-11-26", 21)).toEqual([
+      { title: "Centavo", body: "¿Anotaste tus gastos de hoy? Un minuto y quedas al día.", url: "/?captura=1", tag: "lifeos-gastos" },
+    ]);
+    expect(armarAvisos({ ...conGastos, hoy: { ...base.hoy!, movimientos: 2 } }, "2026-11-26", 21)).toEqual([]);
+    expect(horasDeRecordatorios(conGastos)).toEqual([8, 19, 20, 21]);
+  });
+  it("sin el campo de gastos (configuración vieja) usa las 9 p. m.; apagado no avisa", () => {
+    const viejo: EstadoAvisos = { ...base, recordatorios: { habitos: 19, agenda: 8, racha: true } };
+    expect(horasDeRecordatorios(viejo)).toContain(21);
+    expect(armarAvisos(base, "2026-11-26", 21)).toEqual([]);
+  });
+
   it("Brote recuerda los hábitos a su hora", () => {
     expect(armarAvisos(base, "2026-11-26", 19)).toEqual([
       { title: "Brote", body: "Te faltan 2 hábitos. Sin afán, pero hoy.", url: "/salud?vista=habitos", tag: "lifeos-habitos" },

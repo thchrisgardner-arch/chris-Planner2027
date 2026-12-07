@@ -44,14 +44,16 @@ const HORAS_OPC = Array.from({ length: 17 }, (_, i) => i + 6); // 6 a. m. a 10 p
 
 type Recordatorios = NonNullable<EstadoAvisos["recordatorios"]>;
 type Config = { activo: boolean; horas: number[]; recordatorios: Recordatorios };
-const REC_DEFECTO: Recordatorios = { habitos: 19, agenda: 8, racha: true };
+const REC_DEFECTO: Recordatorios = { habitos: 19, agenda: 8, racha: true, gastos: 21 };
 
 function leerConfig(): Config {
   try {
     const c = JSON.parse(localStorage.getItem(CLAVE) ?? "null");
     if (c && Array.isArray(c.horas)) {
       // Migración: la versión anterior solo tenía horas sueltas
-      const rec: Recordatorios = c.recordatorios ?? { ...REC_DEFECTO, agenda: (c.horas as number[]).find((h) => h < 12) ?? REC_DEFECTO.agenda };
+      const guardado: Partial<Recordatorios> = c.recordatorios ?? { agenda: (c.horas as number[]).find((h) => h < 12) ?? REC_DEFECTO.agenda };
+      // Los recordatorios nuevos (como el de gastos) toman su valor por defecto
+      const rec: Recordatorios = { ...REC_DEFECTO, ...guardado };
       return { activo: !!c.activo, horas: c.horas, recordatorios: rec };
     }
   } catch {
@@ -66,6 +68,13 @@ function guardarConfig(c: Config) {
     /* sin acceso al almacenamiento */
   }
 }
+
+/** Día (en Colombia) en que se anotó un movimiento */
+const fechaBogota = (iso: string | null | undefined) => {
+  if (!iso) return null;
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? null : new Intl.DateTimeFormat("en-CA", { timeZone: "America/Bogota" }).format(d);
+};
 
 const etiquetaHora = (h: number) => `${h % 12 === 0 ? 12 : h % 12}:00 ${h < 12 ? "a. m." : "p. m."}`;
 
@@ -92,6 +101,7 @@ function diaAvisos(db: Database, fecha: string): DiaAvisos {
     pagosVencen: pendientes.filter((t) => t.date >= fecha && t.date <= addDays(fecha, 2)).length,
     pagosVencidos: pendientes.filter((t) => t.date < fecha).length,
     habitos: db.habits.filter((h) => isScheduled(h, fecha, db.habit_logs)).length,
+    movimientos: db.transactions.filter((t) => t.status !== "pendiente" && (t.date === fecha || fechaBogota(t.created_at) === fecha)).length,
     aportes: db.savings_goals.reduce((n, g) => n + (g.plan && g.current_amount < g.target_amount ? aportesPendientes(g.plan, almacenAportes.leer().estados[g.id] ?? {}, fecha).length : 0), 0),
   };
 }
@@ -281,6 +291,21 @@ export function AvisosCelular() {
       detalle: "Eventos de hoy y gastos fijos por vencer.",
       control: (
         <Select aria-label="Hora del recordatorio de la agenda" value={rec.agenda === null ? "" : String(rec.agenda)} onChange={(e) => cambiar({ agenda: e.target.value === "" ? null : Number(e.target.value) })} disabled={demo}>
+          <option value="">Apagado</option>
+          {HORAS_OPC.map((h) => (
+            <option key={h} value={String(h)}>
+              {etiquetaHora(h)}
+            </option>
+          ))}
+        </Select>
+      ),
+    },
+    {
+      id: "centavo",
+      titulo: "Gastos del día",
+      detalle: "«¿Anotaste tus gastos de hoy?», solo si ese día no anotaste nada.",
+      control: (
+        <Select aria-label="Hora del recordatorio de gastos" value={rec.gastos == null ? "" : String(rec.gastos)} onChange={(e) => cambiar({ gastos: e.target.value === "" ? null : Number(e.target.value) })} disabled={demo}>
           <option value="">Apagado</option>
           {HORAS_OPC.map((h) => (
             <option key={h} value={String(h)}>

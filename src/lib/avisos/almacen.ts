@@ -24,7 +24,13 @@ export interface EstadoAvisos {
   voces?: Partial<Record<IdVoz, { nombre: string; modo: "nunca" | "resumen-diario" | "en-el-momento" }>>;
   principal?: IdVoz;
   /** Horas elegidas (null = apagado) */
-  recordatorios?: { habitos: number | null; agenda: number | null; racha: boolean };
+  recordatorios?: {
+    habitos: number | null;
+    agenda: number | null;
+    racha: boolean;
+    /** Centavo: «¿Anotaste tus gastos de hoy?» (sin el campo, a las 9 p. m.) */
+    gastos?: number | null;
+  };
   hoy?: DiaAvisos;
   /** Lo de mañana, por si el dispositivo no se abre ese día */
   manana?: DiaAvisos;
@@ -43,6 +49,8 @@ export interface DiaAvisos {
   habitos: number;
   /** Aportes de ahorro por confirmar */
   aportes?: number;
+  /** Movimientos anotados ese día (para no recordar los gastos si ya anotaste) */
+  movimientos?: number;
 }
 
 export interface SuscripcionGuardada {
