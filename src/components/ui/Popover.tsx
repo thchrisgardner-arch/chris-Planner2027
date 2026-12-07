@@ -39,6 +39,7 @@ export function Popover({
       {trigger({ open, toggle: () => setOpen((o) => !o) })}
       {open ? (
         <div
+          data-ventana
           className={cn(
             "absolute z-[60] min-w-[220px] rounded-[24px] border border-line bg-bg p-2 animate-in",
             align === "end" ? "right-0" : "left-0",

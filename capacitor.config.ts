@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from "@capacitor/cli";
 
 /**
- * App nativa de iPhone y Mac (Apple silicon). La app va empaquetada dentro del binario: webDir es la
+ * App nativa de iPhone, Mac (Apple silicon) y Android. La app va empaquetada dentro del binario: webDir es la
  * exportación estática de `npm run build:nativo`. Sin secretos aquí: este archivo se sube al repo.
  */
 const config: CapacitorConfig = {
@@ -15,7 +15,16 @@ const config: CapacitorConfig = {
     scheme: "Poku Poku",
     limitsNavigationsToAppBoundDomains: false,
   },
+  android: {
+    backgroundColor: "#f4f4f2",
+  },
   plugins: {
+    // Android de borde a borde: el contenido va detrás de las barras del sistema y las áreas seguras las maneja el
+    // CSS (env(safe-area-inset-*)), igual que en iPhone. «cover» desde el arranque para que nada salte.
+    SystemBars: {
+      insetsHandling: "native",
+      initialViewportFitValueHint: "cover",
+    },
     // Pantalla nativa mínima en el verde de marca: enseguida la tapa la bienvenida animada (BienvenidaIOS)
     SplashScreen: {
       launchShowDuration: 600,

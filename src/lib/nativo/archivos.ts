@@ -1,12 +1,12 @@
-import { esIOS } from "./plataforma";
+import { esCapacitor } from "./plataforma";
 
 /**
- * Entrega un archivo a la persona. En la web y en Windows, la descarga de siempre. En la app de iPhone/Mac, el
- * WebView no descarga: se guarda en la caché de la app y se abre la hoja de compartir de iOS/macOS (Guardar en
- * Archivos, AirDrop, WhatsApp…). Devuelve false si la persona cerró la hoja sin elegir nada.
+ * Entrega un archivo a la persona. En la web y en Windows, la descarga de siempre. En las apps de iPhone/Mac y
+ * Android, el WebView no descarga: se guarda en la caché de la app y se abre la hoja de compartir del sistema
+ * (Guardar en Archivos o en Drive, AirDrop, WhatsApp…). Devuelve false si la persona cerró la hoja sin elegir nada.
  */
 export async function entregarArchivo(blob: Blob, nombre: string): Promise<boolean> {
-  if (!esIOS()) {
+  if (!esCapacitor()) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
