@@ -44,7 +44,34 @@ export interface PagoFijo {
   tipo: TipoPagoFijo | TipoIngresoFijo;
   activo: boolean;
   creado: string;
+  /** Etiquetas libres para agrupar («casa», «trabajo», «mamá»…). Se filtran y suman en la pestaña. */
+  etiquetas?: string[];
 }
+
+export const MAX_ETIQUETAS = 5;
+
+/** «  #Casa   nueva » → «Casa nueva» (sin numeral, espacios simples, máximo 24 letras) */
+export const limpiarEtiqueta = (s: string) => s.replace(/#/g, "").replace(/\s+/g, " ").trim().slice(0, 24);
+
+const claveEtiqueta = (s: string) => limpiarEtiqueta(s).toLocaleLowerCase("es").normalize("NFD").replace(/[̀-ͯ]/g, "");
+
+export const mismaEtiqueta = (a: string, b: string) => claveEtiqueta(a) === claveEtiqueta(b);
+
+/** Agrega una etiqueta sin repetir (sin importar mayúsculas ni tildes), hasta MAX_ETIQUETAS */
+export function sumarEtiqueta(lista: string[], nueva: string, max = MAX_ETIQUETAS): string[] {
+  const e = limpiarEtiqueta(nueva);
+  if (!e || lista.length >= max || lista.some((x) => mismaEtiqueta(x, e))) return lista;
+  return [...lista, e];
+}
+
+/** Etiquetas usadas en los fijos de un tipo (gasto o ingreso), sin repetir y en orden alfabético */
+export function etiquetasUsadas(pagos: PagoFijo[], mov: MovFijo): string[] {
+  let todas: string[] = [];
+  for (const p of pagos) if ((p.mov ?? "gasto") === mov) for (const e of p.etiquetas ?? []) todas = sumarEtiqueta(todas, e, Infinity);
+  return todas.sort((a, b) => a.localeCompare(b, "es"));
+}
+
+export const tieneEtiqueta = (p: Pick<PagoFijo, "etiquetas">, etiqueta: string) => !!p.etiquetas?.some((e) => mismaEtiqueta(e, etiqueta));
 
 export interface DatosPagosFijos {
   version: 1;
