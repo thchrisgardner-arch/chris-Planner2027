@@ -10,6 +10,7 @@ import { almacenRecomendar } from "@/lib/recomendar";
 import { almacenCobrosIgnorados } from "@/lib/finanzas/cobrosRepetidos";
 import { almacenPresupuestos } from "@/lib/finanzas/presupuestos";
 import { TarjetaRecomendar } from "@/modules/asistentes/RecomendarApp";
+import { TarjetaBloqueo } from "@/modules/other/TarjetaBloqueo";
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Cloud, Download, FlaskConical, GraduationCap, Upload, HardDrive, Monitor, Moon, Plus, Sun, Trash2, X } from "lucide-react";
@@ -103,6 +104,7 @@ export function SettingsPage() {
       ) : (
         <div className="grid gap-3 xl:grid-cols-2 [&>*]:min-w-0">
           <StorageCard />
+          <TarjetaBloqueo />
           <CategoriesCard />
           <TarjetaRespaldoYSync />
         </div>

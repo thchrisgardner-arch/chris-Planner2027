@@ -6,6 +6,7 @@ import { THEME_INIT_SCRIPT } from "@/lib/themeScript";
 import "@/lib/nativo/nativo.css";
 import { ArranqueNativo } from "@/lib/nativo/ArranqueNativo";
 import { BienvenidaIOS } from "@/lib/nativo/BienvenidaIOS";
+import { BloqueoApp } from "@/lib/nativo/BloqueoApp";
 
 // Apps instaladas (npm run build:nativo / build:nativo:windows). En la web no cambia nada.
 const NATIVO = process.env.NEXT_PUBLIC_NATIVO === "1";
@@ -45,6 +46,8 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full">
         {/* iPhone/Mac y Android: bienvenida animada al abrir la app (en Windows la hace Tauri) */}
         {CAPACITOR ? <BienvenidaIOS /> : null}
+        {/* iPhone y Android: bloqueo opcional con Face ID, huella o la clave del teléfono */}
+        {CAPACITOR ? <BloqueoApp /> : null}
         <Providers>{children}</Providers>
         {NATIVO ? <ArranqueNativo /> : null}
       </body>

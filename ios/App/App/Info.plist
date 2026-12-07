@@ -33,6 +33,8 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSFaceIDUsageDescription</key>
+	<string>Poku Poku usa Face ID para desbloquear la app cuando activas el bloqueo.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Poku Poku usa el micrófono para grabar las notas de voz de tus proyectos.</string>
 	<key>NSCameraUsageDescription</key>
