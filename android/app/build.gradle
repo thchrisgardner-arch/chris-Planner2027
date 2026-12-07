@@ -23,10 +23,29 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Firma de la versión para Google Play con la llave de SUBIDA. Nunca está en el repo: el flujo «App Android» la
+    // saca de los secretos de GitHub y pasa la ruta y las claves por variables de entorno. Sin ellas, la versión
+    // release queda sin firmar (y el flujo hace solo el APK de prueba).
+    def llave = System.getenv("ANDROID_KEYSTORE_PATH")
+    signingConfigs {
+        if (llave) {
+            release {
+                storeFile file(llave)
+                storeType "pkcs12"
+                storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
+    }
     buildTypes {
         release {
-            minifyEnabled true
+            // Sin R8: casi todo el peso es la app web, y así nada de los plugins se pierde al optimizar
+            minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            if (llave) {
+                signingConfig signingConfigs.release
+            }
         }
     }
 }

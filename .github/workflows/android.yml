@@ -1,8 +1,16 @@
-# App de Android compilada en la nube (en este PC no hay Java ni las herramientas de Android).
+# App de Android compilada en la nube (en este PC no hay Java ni las herramientas de Android). Guía: docs/nativo/GUIA-ANDROID.md
 #
-# Fase 1: deja un APK de prueba firmado con la llave de depuración de Android, que se instala directo en el
-# celular (Ajustes → permitir instalar apps de esta fuente). No sirve para Google Play: la firma para la tienda
-# (.aab con la llave guardada en los secretos de GitHub) llega en la fase 4.
+# Qué hace según lo que haya configurado en el repositorio:
+#  - Sin la llave de subida en los secretos: un APK de prueba firmado con la llave de depuración de Android.
+#  - Con la llave: firma la versión «release» y deja el .aab para Google Play y un .apk firmado con la misma llave
+#    (se instala directo en el celular). No sube nada a Google Play.
+#
+# Secretos (Settings → Secrets and variables → Actions → Secrets), salen de android/llave-privada/PARA-GITHUB-SECRETS.txt
+# (carpeta que nunca sube al repo):
+#   ANDROID_KEYSTORE_BASE64    la llave de subida (pokupoku-subida.p12) en base64
+#   ANDROID_KEYSTORE_PASSWORD  su contraseña
+#   ANDROID_KEY_ALIAS          el alias (pokupoku-subida)
+#   ANDROID_KEY_PASSWORD       la contraseña de la llave (la misma)
 #
 # Versión: la de la etiqueta (v1.2.3 → 1.2.3) o la que escribas al lanzarlo a mano. Número de versión (versionCode):
 # automático (el número de ejecución de este flujo + CODIGO_BASE), siempre creciente.
@@ -65,6 +73,7 @@ jobs:
         id: version
         env:
           VERSION_MANUAL: ${{ inputs.version }}
+          TIENE_LLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$VERSION_MANUAL"; fi
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
@@ -72,13 +81,18 @@ jobs:
           fi
           CODIGO=$((GITHUB_RUN_NUMBER + CODIGO_BASE))
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          FIRMAR=false; [ "$TIENE_LLAVE" = "true" ] && FIRMAR=true
           echo "codigo=$CODIGO" >> "$GITHUB_OUTPUT"
+          echo "firmar=$FIRMAR" >> "$GITHUB_OUTPUT"
           echo "### Poku Poku Android $VERSION ($CODIGO)" >> "$GITHUB_STEP_SUMMARY"
+          echo "Firmar para Google Play: $FIRMAR" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Compilar la app web y copiarla al proyecto de Android
         run: npm run build:android
 
+      # Sin llave: APK de prueba con la llave de depuración
       - name: Compilar el APK de prueba
+        if: steps.version.outputs.firmar != 'true'
         working-directory: android
         run: |
           chmod +x gradlew
@@ -90,9 +104,41 @@ jobs:
           echo "Descarga **PokuPoku-Android-prueba** en *Artifacts*, descomprímelo y abre el .apk en el celular." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Guardar el APK de prueba
+        if: steps.version.outputs.firmar != 'true'
         uses: actions/upload-artifact@v4
         with:
           name: PokuPoku-Android-prueba-${{ steps.version.outputs.version }}-${{ steps.version.outputs.codigo }}
           path: ${{ runner.temp }}/apk/*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # Con llave: .aab para Google Play y .apk firmado. La llave solo existe en la carpeta temporal del flujo.
+      - name: Firmar para Google Play (.aab y .apk)
+        if: steps.version.outputs.firmar == 'true'
+        working-directory: android
+        env:
+          LLAVE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/llave-subida.p12"
+          echo "$LLAVE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          chmod +x gradlew
+          ./gradlew --no-daemon bundleRelease assembleRelease \
+            -PversionName="${{ steps.version.outputs.version }}" -PversionCode="${{ steps.version.outputs.codigo }}"
+          rm -f "$ANDROID_KEYSTORE_PATH"
+          mkdir -p "$RUNNER_TEMP/play"
+          cp app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/play/PokuPoku-${{ steps.version.outputs.version }}.aab"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/play/PokuPoku-${{ steps.version.outputs.version }}.apk"
+          ls -lh "$RUNNER_TEMP/play"
+          echo "Descarga **PokuPoku-Android** en *Artifacts*: el .aab es para Google Play y el .apk se instala directo en el celular." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Guardar el .aab y el .apk firmados
+        if: steps.version.outputs.firmar == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PokuPoku-Android-${{ steps.version.outputs.version }}-${{ steps.version.outputs.codigo }}
+          path: ${{ runner.temp }}/play/*
           if-no-files-found: error
           retention-days: 30
