@@ -14,6 +14,7 @@ import { cn } from "@/utils/cn";
 import { LogoMark, Logo } from "./Logo";
 import { MAIN_NAV, type NavItem } from "./nav";
 import { RielItem } from "./RielItem";
+import { MenuPokuPoku } from "./MenuPokuPoku";
 
 /* ───────── Contadores reales para las insignias ───────── */
 function useNavCounts(): Record<string, number> {
@@ -116,6 +117,8 @@ export function SidebarContent({ expanded = true, onNavigate }: { expanded?: boo
             <StorageChip />
           </div>
         ) : null}
+        <MenuPokuPoku expanded={expanded} onNavigate={onNavigate} />
+        <hr aria-hidden className={cn("my-1 h-px shrink-0 border-0 bg-line", expanded ? "mx-1.5 self-stretch" : "w-8")} />
         <RielItem item={settings} expanded={expanded} onNavigate={onNavigate} />
         <RielItem item={CAMBIAR_ESPACIO} expanded={expanded} onNavigate={() => { olvidarEleccion(); onNavigate?.(); }} />
         <SignOutButton expanded={expanded} />

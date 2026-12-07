@@ -19,6 +19,7 @@
 #   NEXT_PUBLIC_SUPABASE_URL, NEXT_PUBLIC_SUPABASE_ANON_KEY   la nube de Negocio (son públicas por diseño)
 #   NEXT_PUBLIC_API_BASE       opcional: dónde vive la API (por defecto https://chris-planner2027.vercel.app)
 #   NEXT_PUBLIC_WHATSAPP_SOPORTE  opcional
+#   NEXT_PUBLIC_SITIO_URL, NEXT_PUBLIC_PLAY_STORE_URL  opcionales: menú «Poku Poku» (compartir, reseña)
 name: App Android
 
 on:
@@ -51,6 +52,8 @@ jobs:
       NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.NEXT_PUBLIC_SUPABASE_ANON_KEY }}
       NEXT_PUBLIC_API_BASE: ${{ vars.NEXT_PUBLIC_API_BASE }}
       NEXT_PUBLIC_WHATSAPP_SOPORTE: ${{ vars.NEXT_PUBLIC_WHATSAPP_SOPORTE }}
+      NEXT_PUBLIC_SITIO_URL: ${{ vars.NEXT_PUBLIC_SITIO_URL }}
+      NEXT_PUBLIC_PLAY_STORE_URL: ${{ vars.NEXT_PUBLIC_PLAY_STORE_URL }}
       NEXT_TELEMETRY_DISABLED: "1"
     steps:
       - uses: actions/checkout@v4
