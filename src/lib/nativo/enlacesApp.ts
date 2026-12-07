@@ -1,6 +1,7 @@
 /**
- * App nativa: recibe los enlaces pokupoku://… (regreso del correo o de Google), guarda la sesión de Supabase,
- * cierra el navegador del sistema y lleva a la ruta. También atiende el enlace con el que se abrió la app.
+ * Apps de iPhone y Android: reciben los enlaces pokupoku://… (regreso del correo o de Google), guardan la sesión
+ * de Supabase, cierran el navegador del sistema (en Android la pestaña de Chrome se cierra sola al volver a la
+ * app) y llevan a la ruta. También atiende el enlace con el que se abrió la app.
  * Los errores llegan a la pantalla como ?error_sesion=… (los muestra Entrar).
  */
 import { leerRegreso } from "./regreso";

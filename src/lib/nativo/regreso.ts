@@ -1,8 +1,8 @@
 /**
  * Regreso a la app después de iniciar sesión (Supabase: enlace del correo o Google).
  * En la web se vuelve a la misma página (https://…). En la app nativa el origen es capacitor://localhost, que
- * Supabase no puede abrir: se vuelve con el esquema propio pokupoku:// (registrado en ios/App/App/Info.plist y
- * permitido en Supabase → Authentication → URL Configuration → Redirect URLs: «pokupoku://**»).
+ * Supabase no puede abrir: se vuelve con el esquema propio pokupoku:// (registrado en ios/App/App/Info.plist, en
+ * android/app/src/main/AndroidManifest.xml y permitido en Supabase → Authentication → URL Configuration → Redirect URLs: «pokupoku://**»).
  */
 import { esNativo } from "./plataforma";
 

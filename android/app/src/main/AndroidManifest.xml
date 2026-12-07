@@ -18,6 +18,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+
+            <!-- Regreso del inicio de sesión (enlace del correo o Google): pokupoku://… abre la app
+                 (src/lib/nativo/regreso.ts y enlacesApp.ts). Igual que CFBundleURLTypes en iPhone. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="pokupoku" />
+            </intent-filter>
         </activity>
 
         <provider

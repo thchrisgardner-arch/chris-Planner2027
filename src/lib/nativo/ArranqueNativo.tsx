@@ -8,7 +8,7 @@
  *    la barra de navegación de abajo (SystemBars).
  *  - Enlaces externos: se abren con @capacitor/browser (en Android, una pestaña de Chrome). mailto:, tel: y
  *    similares los maneja el sistema.
- *  - Solo iPhone/Mac: enlaces pokupoku:// de regreso del inicio de sesión (enlacesApp).
+ *  - Enlaces pokupoku:// de regreso del inicio de sesión (enlacesApp).
  *  - Solo Android: botón «atrás» del sistema (atrasAndroid).
  * Windows (Tauri):
  *  - Enlaces externos (http, https, mailto, tel): se abren en el navegador / programa del sistema, no en la ventana
@@ -16,7 +16,7 @@
  */
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { esAndroid, esCapacitor, esIOS, esWindows } from "./plataforma";
+import { esAndroid, esCapacitor, esWindows } from "./plataforma";
 
 // Una sola vez por carga (el efecto puede montarse dos veces)
 let enlacesIniciados = false;
@@ -49,7 +49,7 @@ export function ArranqueNativo() {
   const router = useRouter();
 
   useEffect(() => {
-    if (!esIOS() || enlacesIniciados) return;
+    if (!esCapacitor() || enlacesIniciados) return;
     enlacesIniciados = true;
     // Regreso del correo o de Google (pokupoku://…): guarda la sesión y lleva a la pantalla
     void import("./enlacesApp").then((m) => m.escucharEnlaces((ruta) => router.replace(ruta))).catch(() => {});
