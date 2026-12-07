@@ -172,6 +172,8 @@ export function Panel() {
   const ajustes = estado.ajustes[asistente];
   const cuentaSel = ed.cuentaSel ?? (p?.cuentaId ?? (p?.cuentaMencionada ? `new:${p.cuentaMencionada}` : db.accounts.length ? "" : "new:Efectivo"));
   const categorias = tipo === "ingreso" ? categoriasIngreso : tipo === "deseo" ? WISH_CATEGORIES : categoriasGasto;
+  // «Pagué la tarjeta»: se guarda como transferencia a la tarjeta (las compras ya se contaron como gastos)
+  const pagoTc = tipo === "gasto" && p?.pagoTarjeta ? (db.accounts.find((a) => a.id === p.pagoTarjeta) ?? null) : null;
 
   const frase = ((): string => {
     if (!p) return "";
@@ -179,6 +181,7 @@ export function Panel() {
     const cuando = p.fecha && today ? relativeDay(p.fecha, today).toLowerCase() : "";
     switch (p.tipo) {
       case "gasto":
+        if (pagoTc) return `Pago a ${pagoTc.name}: lo paso como transferencia, así baja la deuda y no cuento tus compras dos veces.`;
         return monto ? `Anotado: ${monto} en ${p.categoria ?? "Otros"}.` : "Dime cuánto fue y lo anoto.";
       case "ingreso":
         return monto ? `Entraron ${monto}. Así da gusto.` : "¿Cuánto entró? Escribe el valor.";
@@ -202,6 +205,7 @@ export function Panel() {
     const cats = t === "ingreso" ? categoriasIngreso : t === "deseo" ? WISH_CATEGORIES : categoriasGasto;
     cambiar({
       tipo: t,
+      pagoTarjeta: null,
       categoria: t === "evento" ? "personal" : cats.includes(p?.categoria ?? "") ? p!.categoria : (cats.includes("Otros") ? "Otros" : cats[cats.length - 1]),
       fecha: p?.fecha ?? (t === "gasto" || t === "ingreso" || t === "evento" ? today : null),
       dias: t === "habito" ? (p?.dias ?? [0, 1, 2, 3, 4, 5, 6]) : p?.dias ?? null,
@@ -230,9 +234,26 @@ export function Panel() {
     if (!desc && !esMovimiento(p.tipo)) return setError("Escribe un nombre.");
     if (p.tipo === "habito" && !p.dias?.length) return setError("Elige al menos un día.");
     if (esMovimiento(p.tipo) && !cuentaSel) return setError("Elige una cuenta.");
+    if (pagoTc && cuentaSel === pagoTc.id) return setError("Elige la cuenta desde la que pagas la tarjeta.");
     setGuardando(true);
     try {
-      if (p.tipo === "gasto" || p.tipo === "ingreso") {
+      if (pagoTc) {
+        const cuenta = await resolverCuenta(cuentaSel);
+        await insert("transactions", {
+          type: "transferencia",
+          description: desc || `Pago ${pagoTc.name}`,
+          amount: p.monto!,
+          category: null,
+          account_id: cuenta,
+          to_account_id: pagoTc.id,
+          date: p.fecha ?? today,
+          payment_method: "Transferencia",
+          status: "completado",
+          beneficiary: null,
+          notes: null,
+          project_id: null,
+        });
+      } else if (p.tipo === "gasto" || p.tipo === "ingreso") {
         const cuenta = await resolverCuenta(cuentaSel);
         await insert("transactions", {
           type: p.tipo,
@@ -426,7 +447,15 @@ export function Panel() {
                   )}
                 </Field>
               ) : null}
-              {esMovimiento(tipo) || tipo === "deseo" ? (
+              {pagoTc ? (
+                <p className="rounded-[16px] bg-bg-2 px-3.5 py-3 text-[13px] text-muted sm:col-span-2">
+                  Pago de tarjeta: queda como transferencia a <span className="font-medium text-fg">{pagoTc.name}</span> y baja su deuda.{" "}
+                  <button type="button" onClick={() => cambiar({ pagoTarjeta: null, categoria: "Otros" })} className="focus-ring cursor-pointer font-medium text-fg underline underline-offset-4">
+                    No, fue una compra
+                  </button>
+                </p>
+              ) : null}
+              {(esMovimiento(tipo) || tipo === "deseo") && !pagoTc ? (
                 <Field label="Categoría">
                   {(id) => (
                     <Select id={id} value={p.categoria ?? ""} onChange={(e) => cambiar({ categoria: e.target.value })}>
@@ -440,10 +469,11 @@ export function Panel() {
                 </Field>
               ) : null}
               {esMovimiento(tipo) ? (
-                <Field label="Cuenta">
+                <Field label={pagoTc ? "Pagas desde" : "Cuenta"}>
                   {(id) => (
                     <Select id={id} value={cuentaSel} onChange={(e) => cambiar({ cuentaSel: e.target.value })}>
-                      {cuentasParaElegir(db.accounts, cuentaSel).map((a) => (
+                      {pagoTc && !cuentaSel ? <option value="">Elige la cuenta…</option> : null}
+                      {cuentasParaElegir(db.accounts, cuentaSel).filter((a) => a.id !== pagoTc?.id).map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name}
                         </option>
@@ -488,7 +518,7 @@ export function Panel() {
                   )}
                 </Field>
               ) : null}
-              {tipo === "tarea" || ((tipo === "gasto" || tipo === "ingreso") && db.projects.length) ? (
+              {tipo === "tarea" || ((tipo === "gasto" || tipo === "ingreso") && db.projects.length && !pagoTc) ? (
                 <Field label="Proyecto">
                   {(id) => (
                     <Select id={id} value={p.proyectoId ?? ""} onChange={(e) => cambiar({ proyectoId: e.target.value || null })}>

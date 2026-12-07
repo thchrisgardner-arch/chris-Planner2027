@@ -58,6 +58,17 @@ export interface Propuesta {
   proyectoId: string | null;
   /** Gastos e ingresos sin proyecto en la frase: el que se aprendió para esa descripción (solo se sugiere) */
   proyectoSugerido: string | null;
+  /**
+   * «Pagué la tarjeta 500 mil»: id de la tarjeta de crédito que se paga. No es un gasto nuevo (las compras ya se
+   * contaron al hacerlas): se guarda como transferencia de `cuentaId` a la tarjeta, que baja su deuda.
+   */
+  pagoTarjeta?: string | null;
+}
+
+/** «pagué la tarjeta», «pago de la tc», «abono a la tarjeta de crédito», «pago Visa» (texto ya normalizado) */
+export function esPagoDeTarjeta(n: string, nombresTarjetas: string[] = []): boolean {
+  const destino = ["tarjeta", "tc", ...nombresTarjetas.map((x) => esc(normalizar(x).trim())).filter(Boolean)].join("|");
+  return new RegExp(`\\b(?:pago|pague|pagar|pagando|pagamos|abono|abone|abonar|cancele|cancelar)\\b(?:\\s+(?:la|el|mi|de|a|al|del|cuota|saldo|total))*\\s+(?:${destino})\\b`).test(n);
 }
 
 /* ═════════ Texto ═════════ */
@@ -596,7 +607,22 @@ export function interpretarLocal(texto: string, ctx: ContextoCaptura): Propuesta
   // 14) Lo que no tiene fecha, monto, proyecto ni hábito es un pendiente (nota sin fecha)
   if (tipo === "tarea" && !fecha && !proyectoId) tipo = "pendiente";
 
+  // 15) Pago de la tarjeta de crédito: se vuelve transferencia del banco a la tarjeta (ver Propuesta.pagoTarjeta)
+  let pagoTarjeta: string | null = null;
+  const tarjetas = (ctx.cuentas ?? []).filter((c) => c.type === "tarjeta_credito");
+  if (tipo === "gasto" && tarjetas.length && esPagoDeTarjeta(n0, tarjetas.map((c) => c.name))) {
+    const nombrada = tarjetas.find((c) => c.id === cuentaId) ?? tarjetas.find((c) => new RegExp(`\\b${esc(normalizar(c.name).trim())}\\b`).test(n0));
+    const tc = nombrada ?? tarjetas[0];
+    pagoTarjeta = tc.id;
+    if (cuentaId === tc.id) cuentaId = null;
+    categoria = null;
+    descripcion = `Pago ${tc.name}`;
+    proyectoId = null;
+  }
+
   const esMov = tipo === "gasto" || tipo === "ingreso" || tipo === "pago-fijo";
+  // La cuenta que paga la tarjeta nunca es la misma tarjeta
+  const porDefecto = ctx.cuentaPorDefecto && ctx.cuentaPorDefecto !== pagoTarjeta ? ctx.cuentaPorDefecto : null;
   return {
     tipo,
     texto,
@@ -605,12 +631,13 @@ export function interpretarLocal(texto: string, ctx: ContextoCaptura): Propuesta
     fecha,
     hora: tipo === "evento" ? hora : null,
     categoria,
-    cuentaId: esMov ? cuentaId ?? (cuentaMencionada ? null : ctx.cuentaPorDefecto ?? null) : null,
+    cuentaId: esMov ? cuentaId ?? (cuentaMencionada ? null : porDefecto) : null,
     cuentaMencionada: esMov ? cuentaMencionada : null,
     dias: tipo === "habito" ? (dias ?? [0, 1, 2, 3, 4, 5, 6]) : null,
     diaDelMes: tipo === "pago-fijo" ? diaDelMes : null,
     proyectoId,
-    proyectoSugerido,
+    proyectoSugerido: pagoTarjeta ? null : proyectoSugerido,
+    pagoTarjeta,
   };
 }
 

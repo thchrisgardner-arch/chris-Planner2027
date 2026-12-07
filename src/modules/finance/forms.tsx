@@ -26,7 +26,7 @@ import { Button } from "@/components/ui/Button";
 import { ChevronDown, Plus } from "lucide-react";
 import { cn } from "@/utils/cn";
 import { almacenCaptura, proyectosAprendidos, recordarProyecto } from "@/lib/captura/aprendizaje";
-import { palabraClave } from "@/lib/captura/interpretar";
+import { esPagoDeTarjeta, normalizar, palabraClave } from "@/lib/captura/interpretar";
 import { CampoImagenMeta } from "./MetasAhorro";
 import { CampoRecibo, guardarRecibos } from "./FotoRecibo";
 import { CampoTasa, MontoMoneda, NOMBRE_MONEDA } from "./CamposMoneda";
@@ -150,6 +150,14 @@ export function TransactionForm({
   };
   /** Elegir «Agregar Nequi» solo marca la cuenta; se crea al guardar (si cancelas, no queda una cuenta suelta). */
   const pickAccount = (v: string, set: (id: string) => void) => set(v);
+  // «Pago tarjeta» anotado como gasto: contaría las compras dos veces y la deuda no bajaría. Se ofrece pasarlo a transferencia.
+  const tarjetaPagada = (() => {
+    if (type !== "gasto" || record) return null;
+    const tarjetas = cuentasParaElegir(db.accounts).filter((a) => a.type === "tarjeta_credito");
+    const d = normalizar(description);
+    if (!tarjetas.length || !esPagoDeTarjeta(d, tarjetas.map((a) => a.name))) return null;
+    return tarjetas.find((a) => d.includes(normalizar(a.name).trim())) ?? tarjetas[0];
+  })();
   const mOrigen = monedaDeId(accountId);
   const mDestino = type === "transferencia" && toAccountId ? monedaDeId(toAccountId) : null;
   const cruzada = !!mDestino && mDestino !== mOrigen;
@@ -332,6 +340,27 @@ export function TransactionForm({
         <div className="-mt-2 flex items-center gap-2 text-[12.5px] text-muted">
           <StoreLogo store={detectStoreInText(description)!} size={22} />
           Comercio reconocido: <span className="font-medium text-fg">{detectStoreInText(description)!.name}</span>
+        </div>
+      ) : null}
+      {tarjetaPagada ? (
+        <div className="-mt-1 flex flex-col gap-2 rounded-[16px] bg-bg-2 px-3.5 py-3 text-[13px] text-muted sm:flex-row sm:items-center">
+          <p className="flex-1">
+            ¿Es el pago de <span className="font-medium text-fg">{tarjetaPagada.name}</span>? Anótalo como transferencia: así baja su deuda y tus compras no se cuentan dos veces.
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="primary"
+            className="self-start sm:self-auto"
+            onClick={() => {
+              setType("transferencia");
+              setCategory("");
+              setToAccountId(tarjetaPagada.id);
+              if (accountId === tarjetaPagada.id) setAccountId(cuentasParaElegir(db.accounts).find((a) => a.type !== "tarjeta_credito")?.id ?? "");
+            }}
+          >
+            Pasar a transferencia
+          </Button>
         </div>
       ) : null}
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
