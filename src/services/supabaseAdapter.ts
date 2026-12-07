@@ -6,7 +6,7 @@ import type { DataAdapter } from "./types";
 /** Campos numeric(14,2) que PostgREST puede devolver como string. */
 const MONEY_FIELDS: Partial<Record<TableName, string[]>> = {
   accounts: ["initial_balance"],
-  transactions: ["amount"],
+  transactions: ["amount", "original_amount"],
   savings_goals: ["target_amount", "current_amount"],
   debts: ["total_amount", "pending_amount", "installment_amount", "overdue_amount"],
   debt_payments: ["amount"],
@@ -20,8 +20,9 @@ export function normalize<T>(table: TableName, row: Record<string, unknown>): T 
   const out = { ...row };
   for (const f of fields) {
     if (out[f] == null) continue;
-    // Un deseo en dólares o euros conserva los centavos
-    out[f] = table === "wishlist_items" && out.currency && out.currency !== "COP" ? Math.round(Number(out[f]) * 100) / 100 : Math.round(Number(out[f]));
+    // Un deseo o una cuenta en dólares o euros, y el valor original de un movimiento, conservan los centavos
+    const centavos = f === "original_amount" || ((table === "wishlist_items" || table === "accounts") && !!out.currency && out.currency !== "COP");
+    out[f] = centavos ? Math.round(Number(out[f]) * 100) / 100 : Math.round(Number(out[f]));
   }
   return out as T;
 }

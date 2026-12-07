@@ -43,6 +43,12 @@ export interface Transaction extends BaseRow {
   notes: string | null;
   /** Proyecto al que pertenece (el mismo movimiento se ve en Finanzas y en el proyecto) */
   project_id?: ID | null;
+  /**
+   * Cuentas en dólares o euros: lo que realmente se movió en esa moneda. `amount` sigue siendo pesos (con la tasa del
+   * momento). En una transferencia entre pesos y dólares, `amount` es el lado en pesos y esto el lado en dólares.
+   */
+  original_amount?: number | null;
+  original_currency?: "USD" | "EUR" | null;
 }
 
 export interface TransactionCategory extends BaseRow {

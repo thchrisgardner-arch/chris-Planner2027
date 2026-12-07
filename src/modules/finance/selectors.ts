@@ -1,3 +1,4 @@
+import { saldoEnPesos } from "@/lib/finanzas/monedaCuentas";
 import type { Account, SavingsGoal, Transaction } from "@/types/db";
 import {
   WEEKDAYS_MED,
@@ -19,17 +20,8 @@ const counts = (t: Transaction) => t.status === "completado";
  * `until` (incluido) permite calcular el saldo a una fecha.
  */
 export function accountBalance(account: Account, txs: Transaction[], until?: string): number {
-  let balance = Math.round(account.initial_balance);
-  for (const t of txs) {
-    if (!counts(t) || (until && t.date > until)) continue;
-    if (t.type === "ingreso" && t.account_id === account.id) balance += t.amount;
-    else if (t.type === "gasto" && t.account_id === account.id) balance -= t.amount;
-    else if (t.type === "transferencia") {
-      if (t.account_id === account.id) balance -= t.amount;
-      if (t.to_account_id === account.id) balance += t.amount;
-    }
-  }
-  return balance;
+  // En pesos. Una cuenta en dólares o euros lleva su saldo en esa moneda y se pasa a pesos con la tasa de hoy.
+  return saldoEnPesos(account, txs, until);
 }
 
 export function totalBalance(accounts: Account[], txs: Transaction[], until?: string): number {

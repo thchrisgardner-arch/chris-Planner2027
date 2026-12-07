@@ -1,5 +1,7 @@
 "use client";
 
+import { aPesos, formatoMonto, monedaCuenta, saldoEnMoneda } from "@/lib/finanzas/monedaCuentas";
+import { almacenMonedas } from "@/lib/monedas";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ArrowLeftRight, CalendarClock, CarFront, CreditCard, Dices, Dumbbell, Ellipsis, FolderInput, HandHeart, HeartPulse, House, Popcorn, Smartphone, Utensils, Pencil, PiggyBank, Plus, Repeat, Search, Shapes, ShoppingBag, Tag, Trash2, Unlink, Upload, Users, Zap, type LucideIcon } from "lucide-react";
@@ -614,7 +616,8 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
               )}
             >
               {sign}
-              {formatCOP(t.amount)}
+              {t.original_currency && t.original_amount != null ? formatoMonto(t.original_amount, t.original_currency) : formatCOP(t.amount)}
+              {t.original_currency && t.original_amount != null ? <span className="block text-[11.5px] font-normal text-dim">{formatCOP(t.amount)}</span> : null}
             </p>
             {onQuitar ? (
               <Button size="icon-sm" variant="ghost" onClick={() => onQuitar(t)} aria-label={`Quitar ${t.description} del proyecto`} title="Quitar del proyecto">
@@ -638,6 +641,7 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
 /* ───────── Cuentas ───────── */
 function Accounts() {
   const { db } = useData();
+  const tasas = almacenMonedas.useValor().tasas;
   const open = useForms();
   const del = useDeleteRecord();
 
@@ -658,7 +662,9 @@ function Accounts() {
   return (
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {db.accounts.map((a) => {
-        const balance = accountBalance(a, db.transactions);
+        const moneda = monedaCuenta(a);
+        const balance = saldoEnMoneda(a, db.transactions, undefined, tasas);
+        const enPesos = moneda === "COP" ? null : aPesos(balance, moneda, tasas);
         const count = db.transactions.filter((t) => t.account_id === a.id || t.to_account_id === a.id).length;
         const bank = detectStoreInText(a.name);
         return (
@@ -675,9 +681,14 @@ function Accounts() {
                 onDelete={() => del("accounts", a.id, `¿Eliminar la cuenta ${a.name}?`, avisoBorrarCuenta(a, db.accounts, db.transactions))}
               />
             </div>
-            <p className={cn("figure mt-8 text-[38px]", balance < 0 ? "text-danger" : balance === 0 ? "text-dim" : "text-fg")}>{formatCOP(balance)}</p>
+            <p className={cn("figure mt-8 text-[38px]", balance < 0 ? "text-danger" : balance === 0 ? "text-dim" : "text-fg")}>{formatoMonto(balance, moneda)}</p>
+            {moneda !== "COP" ? (
+              <p className="num mt-1 text-[13px] text-muted">
+                {enPesos !== null ? `≈ ${formatCOP(enPesos)} · 1 ${moneda} = ${formatCOP(tasas[moneda]!)}` : `Sin tasa: escribe cuánto vale 1 ${moneda} al editar la cuenta.`}
+              </p>
+            ) : null}
             <p className="mt-2 text-[12px] text-dim">
-              Saldo inicial {formatCOP(a.initial_balance)} · {count} {count === 1 ? "movimiento" : "movimientos"}
+              Saldo inicial {formatoMonto(a.initial_balance, moneda)} · {count} {count === 1 ? "movimiento" : "movimientos"}
             </p>
             <div className="mt-5 flex flex-wrap items-center gap-2">
               <Button size="sm" variant="secondary" className="bg-bg-2" onClick={() => open({ kind: "transaction", defaults: { account_id: a.id } })}>

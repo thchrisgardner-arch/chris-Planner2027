@@ -15,7 +15,6 @@ import {
   EXPENSE_CATEGORIES,
   INCOME_CATEGORIES,
 } from "./constants";
-import { accountBalance } from "./selectors";
 import { StoreLogo } from "@/components/ui/StoreLogo";
 import { BANK_PRESETS, detectStoreInText, findStore, normalize } from "@/modules/other/stores";
 import { AccountIcon } from "@/components/ui/BrandIcons";
@@ -28,6 +27,9 @@ import { almacenCaptura, proyectosAprendidos, recordarProyecto } from "@/lib/cap
 import { palabraClave } from "@/lib/captura/interpretar";
 import { CampoImagenMeta } from "./MetasAhorro";
 import { CampoRecibo, guardarRecibos } from "./FotoRecibo";
+import { CampoTasa, MontoMoneda, NOMBRE_MONEDA } from "./CamposMoneda";
+import { aPesos, formatoMonto, monedaCuenta, monedaDelMovimiento, montoATexto, parseMonto, saldoEnMoneda } from "@/lib/finanzas/monedaCuentas";
+import { almacenMonedas, MONEDAS, type Moneda } from "@/lib/monedas";
 
 /** Bancos que se pueden crear al vuelo desde el selector de cuenta. */
 const QUICK_BANKS = ["nequi", "nu", "morse", "plata"];
@@ -62,7 +64,19 @@ export function TransactionForm({
   const init = { ...defaults, ...record };
   const [type, setType] = useState<TxType>(init.type ?? "gasto");
   const [description, setDescription] = useState(init.description ?? "");
-  const [amount, setAmount] = useState(toInput(init.amount));
+  // Moneda de cada cuenta: las nuevas («Agregar Nequi», Efectivo…) siempre en pesos
+  const monedaDeId = (v: string | null | undefined): Moneda => monedaCuenta(db.accounts.find((a) => a.id === v));
+  const mOrigen0 = monedaDeId(init.account_id);
+  const mDestino0 = init.type === "transferencia" ? monedaDeId(init.to_account_id) : null;
+  const cruzada0 = !!mDestino0 && mDestino0 !== mOrigen0;
+  // `amount` se escribe en la moneda de la cuenta de origen; en transferencias entre pesos y dólares, `llega` en la del destino
+  const [amount, setAmount] = useState(
+    mOrigen0 !== "COP" && init.original_amount != null ? montoATexto(init.original_amount, mOrigen0) : toInput(init.amount),
+  );
+  const [llega, setLlega] = useState(
+    !cruzada0 ? "" : mOrigen0 === "COP" ? montoATexto(init.original_amount, mDestino0!) : toInput(init.amount),
+  );
+  const tasas = almacenMonedas.useValor().tasas;
   const [category, setCategory] = useState(init.category ?? "");
   const [accountId, setAccountId] = useState(init.account_id ?? db.accounts[0]?.id ?? "");
   const [toAccountId, setToAccountId] = useState(init.to_account_id ?? "");
@@ -134,6 +148,27 @@ export function TransactionForm({
   };
   /** Elegir «Agregar Nequi» solo marca la cuenta; se crea al guardar (si cancelas, no queda una cuenta suelta). */
   const pickAccount = (v: string, set: (id: string) => void) => set(v);
+  const mOrigen = monedaDeId(accountId);
+  const mDestino = type === "transferencia" && toAccountId ? monedaDeId(toAccountId) : null;
+  const cruzada = !!mDestino && mDestino !== mOrigen;
+  const errorMoneda = monedaDelMovimiento(mOrigen, mDestino).error;
+  const elegirOrigen = (v: string) => {
+    if (monedaDeId(v) !== mOrigen) setAmount("");
+    pickAccount(v, setAccountId);
+  };
+  const elegirDestino = (v: string) => {
+    if (monedaDeId(v) !== (mDestino ?? mOrigen)) setLlega("");
+    pickAccount(v, setToAccountId);
+  };
+  const etiquetaCuenta = (a: Account) => (monedaCuenta(a) === "COP" ? a.name : `${a.name} · ${monedaCuenta(a)}`);
+  const valorOrigen = parseMonto(amount, mOrigen);
+  const sinTasa = !cruzada && mOrigen !== "COP" && !tasas[mOrigen];
+  // Una vez pedida, la tasa queda a la vista: si no, desaparecería al escribir el primer número
+  const [pidioTasa, setPidioTasa] = useState<Moneda | null>(null);
+  if (sinTasa && pidioTasa !== mOrigen) setPidioTasa(mOrigen);
+  const verTasa = !cruzada && mOrigen !== "COP" && (sinTasa || pidioTasa === mOrigen);
+  const pistaValor =
+    cruzada || mOrigen === "COP" || !valorOrigen ? undefined : tasas[mOrigen] ? `≈ ${formatCOP(aPesos(valorOrigen, mOrigen, tasas)!)}` : undefined;
   /** Al guardar: crea la cuenta nueva elegida (saldo inicial $0, se ajusta luego) y devuelve su id. */
   const resolveAccount = async (v: string) => {
     if (v.startsWith("fija:")) {
@@ -168,7 +203,7 @@ export function TransactionForm({
   ));
   const submit = async () => {
     const e: Errors = {};
-    const value = parseCOP(amount);
+    const value = parseMonto(amount, mOrigen);
     // La descripción es opcional: si no se escribe, se usa la categoría (o «Transferencia»)
     const desc = description.trim() || (type === "transferencia" ? "Transferencia" : category);
     if (!value || value <= 0) e.amount = "Ingresa un valor mayor a 0.";
@@ -179,6 +214,28 @@ export function TransactionForm({
       else if (toAccountId === accountId) e.to = "La cuenta destino debe ser distinta.";
     }
     if (!date) e.date = "Elige una fecha.";
+    if (errorMoneda) e.to = errorMoneda;
+    // Pesos (lo que suman los totales) y, si hay otra moneda, lo que de verdad se movió en ella
+    let pesos: number | null = value;
+    let original: number | null = null;
+    if (value && value > 0 && !errorMoneda) {
+      if (cruzada) {
+        const l = parseMonto(llega, mDestino!);
+        if (!l || l <= 0) e.llega = "Ingresa cuánto llega.";
+        else if (mOrigen === "COP") original = l;
+        else {
+          original = value;
+          pesos = Math.round(l);
+        }
+      } else if (mOrigen !== "COP") {
+        original = value;
+        // Editando sin cambiar el valor: se conservan los pesos de ese día
+        const igual = record && record.original_currency === mOrigen && record.original_amount === value;
+        pesos = igual ? record.amount : aPesos(value, mOrigen, tasas);
+        if (pesos === null) e.amount = `Escribe abajo cuánto vale 1 ${mOrigen} en pesos.`;
+      }
+      if (pesos !== null && pesos <= 0 && !e.amount && !e.llega) e.amount = "El valor es muy pequeño.";
+    }
     setErrors(e);
     if (Object.keys(e).length) return false;
 
@@ -191,7 +248,13 @@ export function TransactionForm({
     const data = {
       type,
       description: desc,
-      amount: value!,
+      amount: pesos!,
+      // Solo se mandan si hay otra moneda (o para limpiarlos): así las cuentas en pesos no dependen de estas columnas
+      ...(original !== null
+        ? { original_amount: original, original_currency: (mOrigen === "COP" ? mDestino : mOrigen) as "USD" | "EUR" }
+        : record?.original_currency
+          ? { original_amount: null, original_currency: null }
+          : {}),
       category: type === "transferencia" ? null : category,
       account_id: fromId,
       to_account_id: toId,
@@ -245,8 +308,8 @@ export function TransactionForm({
         ]}
       />
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
-        <Field label="Valor (COP)" error={errors.amount}>
-          {(id) => <AmountInput id={id} value={amount} onChange={setAmount} invalid={!!errors.amount} />}
+        <Field label={cruzada ? `Sale (${mOrigen})` : `Valor (${mOrigen})`} error={errors.amount} hint={pistaValor}>
+          {(id) => <MontoMoneda id={id} moneda={mOrigen} value={amount} onChange={setAmount} invalid={!!errors.amount} />}
         </Field>
         <Field label="Fecha" error={errors.date}>
           {(id) => <DatePicker id={id} clearable={false} value={date} onChange={(e) => setDate(e.target.value)} />}
@@ -272,11 +335,11 @@ export function TransactionForm({
       <div className="grid grid-cols-2 gap-3 sm:gap-4">
         <Field label={type === "transferencia" ? "Desde la cuenta" : "Cuenta"} error={errors.account}>
           {(id) => (
-            <Select id={id} value={accountId} onChange={(e) => pickAccount(e.target.value, setAccountId)} renderIcon={accountIconFor}>
+            <Select id={id} value={accountId} onChange={(e) => elegirOrigen(e.target.value)} renderIcon={accountIconFor}>
               <option value="">Selecciona…</option>
               {db.accounts.map((a) => (
                 <option key={a.id} value={a.id}>
-                  {a.name}
+                  {etiquetaCuenta(a)}
                 </option>
               ))}
               {/* Efectivo, PSE y Tarjeta de crédito: solo para gastos */}
@@ -292,11 +355,11 @@ export function TransactionForm({
         {type === "transferencia" ? (
           <Field label="Hacia la cuenta" error={errors.to}>
             {(id) => (
-              <Select id={id} value={toAccountId} onChange={(e) => pickAccount(e.target.value, setToAccountId)} renderIcon={accountIconFor}>
+              <Select id={id} value={toAccountId} onChange={(e) => elegirDestino(e.target.value)} renderIcon={accountIconFor}>
                 <option value="">Selecciona…</option>
                 {db.accounts.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {etiquetaCuenta(a)}
                   </option>
                 ))}
                 {suggestions.map((b) => (
@@ -320,6 +383,16 @@ export function TransactionForm({
           </Field>
         )}
       </div>
+      {cruzada && !errorMoneda ? (
+        <Field
+          label={`Llega a ${db.accounts.find((a) => a.id === toAccountId)?.name ?? "la cuenta"} (${mDestino})`}
+          error={errors.llega}
+          hint="Lo que de verdad llegó, con la tasa y la comisión de tu banco."
+        >
+          {(id) => <MontoMoneda id={id} moneda={mDestino!} value={llega} onChange={setLlega} invalid={!!errors.llega} />}
+        </Field>
+      ) : null}
+      {verTasa ? <CampoTasa moneda={mOrigen as "USD" | "EUR"} hint="Se necesita para sumar este movimiento con tus pesos. Queda guardada para la próxima." /> : null}
       {eraPendiente ? (
         <Field label="Estado" hint="Los pendientes no suman a los saldos ni a los totales del mes.">
           {() => (
@@ -406,20 +479,24 @@ export function AccountForm({
   const { db, insert, update } = useData();
   const [name, setName] = useState(record?.name ?? "");
   const [type, setType] = useState<AccountType>(record?.type ?? "banco");
-  const [initial, setInitial] = useState(toInput(record?.initial_balance));
+  const [moneda, setMoneda] = useState<Moneda>(monedaCuenta(record));
+  const [initial, setInitial] = useState(montoATexto(record?.initial_balance, monedaCuenta(record)));
   const [errors, setErrors] = useState<Errors>({});
   const isCard = type === "tarjeta_credito";
+  const tasas = almacenMonedas.useValor().tasas;
+  // Con movimientos, cambiar la moneda cambiaría lo que ya pasó: se deja fija
+  const conMovimientos = !!record && db.transactions.some((t) => t.account_id === record.id || t.to_account_id === record.id);
 
   const submit = async () => {
     const e: Errors = {};
-    const value = initial ? parseCOP(initial) : 0;
+    const value = initial ? parseMonto(initial, moneda) : 0;
     if (!name.trim()) e.name = "Ponle un nombre a la cuenta.";
     if (value === null || value < 0) e.initial = "Ingresa un valor válido.";
     setErrors(e);
     if (Object.keys(e).length) return false;
     // En tarjetas de crédito, el saldo inicial es deuda: se guarda en negativo.
     const initial_balance = isCard ? -Math.abs(value!) : value!;
-    const data = { name: name.trim(), type, initial_balance, currency: "COP" };
+    const data = { name: name.trim(), type, initial_balance, currency: moneda };
     if (record) {
       await update("accounts", record.id, data);
       return "Cuenta actualizada.";
@@ -430,7 +507,8 @@ export function AccountForm({
     return onCreated ? "Cuenta agregada. Sigue con tu movimiento." : "Cuenta agregada.";
   };
 
-  const current = record ? accountBalance(record, db.transactions) : null;
+  const current = record ? saldoEnMoneda({ ...record, currency: moneda }, db.transactions, undefined, tasas) : null;
+  const currentPesos = current !== null && moneda !== "COP" ? aPesos(current, moneda, tasas) : null;
 
   return (
     <FormModal open={open} onClose={onClose} title={record ? "Editar cuenta" : "Nueva cuenta"} onSubmit={submit}>
@@ -489,14 +567,35 @@ export function AccountForm({
         error={errors.initial}
         hint={isCard ? "Se registra como saldo negativo." : "El saldo actual se calcula con tus movimientos."}
       >
-        {(id) => <AmountInput id={id} value={initial} onChange={setInitial} invalid={!!errors.initial} />}
+        {(id) => <MontoMoneda id={id} moneda={moneda} value={initial} onChange={setInitial} invalid={!!errors.initial} />}
       </Field>
+      <Field label="Moneda" hint={conMovimientos ? "No se puede cambiar: la cuenta ya tiene movimientos." : moneda === "COP" ? "Para una cuenta en dólares o euros (Global66, Wise, una cuenta afuera)." : undefined}>
+        {(id) => (
+          <Select
+            id={id}
+            value={moneda}
+            disabled={conMovimientos}
+            onChange={(e) => {
+              // Pesos y dólares se escriben distinto ("96.000" y "24,50"): el saldo se vuelve a escribir
+              setMoneda(e.target.value as Moneda);
+              setInitial("");
+            }}
+          >
+            {MONEDAS.map((m) => (
+              <option key={m} value={m}>
+                {NOMBRE_MONEDA[m]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </Field>
+      {moneda !== "COP" ? <CampoTasa moneda={moneda} /> : null}
       {current !== null ? (
         <p className="text-[12.5px] text-muted">
-          Saldo actual calculado: <span className="num font-medium text-fg">{formatCOP(current)}</span>
+          Saldo actual calculado: <span className="num font-bold text-fg">{formatoMonto(current, moneda)}</span>
+          {currentPesos !== null ? <span className="num"> · ≈ {formatCOP(currentPesos)}</span> : null}
         </p>
       ) : null}
-      <p className="text-[12px] text-dim">Moneda: COP</p>
     </FormModal>
   );
 }
