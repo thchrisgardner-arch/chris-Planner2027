@@ -1,6 +1,5 @@
 "use client";
 
-import { AdjuntosRegistro } from "@/modules/proyectos/Imagenes";
 import { useMemo, useState } from "react";
 import { AmountInput, FormModal } from "@/components/ui/FormModal";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -28,6 +27,7 @@ import { cn } from "@/utils/cn";
 import { almacenCaptura, proyectosAprendidos, recordarProyecto } from "@/lib/captura/aprendizaje";
 import { palabraClave } from "@/lib/captura/interpretar";
 import { CampoImagenMeta } from "./MetasAhorro";
+import { CampoRecibo, guardarRecibos } from "./FotoRecibo";
 
 /** Bancos que se pueden crear al vuelo desde el selector de cuenta. */
 const QUICK_BANKS = ["nequi", "nu", "morse", "plata"];
@@ -58,7 +58,7 @@ export function TransactionForm({
   record?: Transaction;
   defaults?: Partial<Transaction>;
 }) {
-  const { db, insert, update } = useData();
+  const { db, insert, update, mode } = useData();
   const init = { ...defaults, ...record };
   const [type, setType] = useState<TxType>(init.type ?? "gasto");
   const [description, setDescription] = useState(init.description ?? "");
@@ -78,6 +78,8 @@ export function TransactionForm({
   const [errors, setErrors] = useState<Errors>({});
   // Proyecto (opcional, al final): el mismo movimiento se ve en Finanzas y en el proyecto
   const [projectId, setProjectId] = useState(init.project_id ?? "");
+  // Fotos del recibo elegidas al crear: se guardan cuando el movimiento ya existe
+  const [recibos, setRecibos] = useState<File[]>([]);
   const aprendidos = proyectosAprendidos(almacenCaptura.useValor());
   const sugerido = !projectId && type !== "transferencia" ? (() => {
     const id = aprendidos[palabraClave(description) ?? ""];
@@ -206,8 +208,10 @@ export function TransactionForm({
       await update("transactions", record.id, data);
       return "Movimiento actualizado.";
     }
-    await insert("transactions", data);
-    return type === "transferencia" ? "Transferencia registrada." : "Movimiento registrado.";
+    const row = await insert("transactions", data);
+    const fotos = recibos.length && mode !== "demo" ? await guardarRecibos(recibos, row.id, data.project_id) : 0;
+    if (mode !== "demo" && fotos < recibos.length) toast("El movimiento quedó guardado, pero no se pudo guardar una foto del recibo.", "error");
+    return type === "transferencia" ? "Transferencia registrada." : fotos ? "Movimiento registrado con su recibo." : "Movimiento registrado.";
   };
 
   return (
@@ -382,7 +386,7 @@ export function TransactionForm({
           )}
         </Field>
       ) : null}
-      {record ? <AdjuntosRegistro tabla="transactions" id={record.id} /> : null}
+      {type !== "transferencia" ? <CampoRecibo txId={record?.id} proyectoId={record?.project_id} pendientes={recibos} onPendientes={setRecibos} /> : null}
     </FormModal>
   );
 }

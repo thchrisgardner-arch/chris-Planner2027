@@ -35,6 +35,7 @@ import { PrecargarRutas } from "@/components/PrecargarRutas";
 // Piezas que no se ven en la primera pantalla: su código se descarga con el navegador libre
 const Sincronizador = lazy(() => import("@/modules/sync/Sincronizador").then((m) => ({ default: m.Sincronizador })));
 const SincronizarAvisos = lazy(() => import("@/modules/avisos/AvisosCelular").then((m) => ({ default: m.SincronizarAvisos })));
+const LimpiarRecibos = lazy(() => import("@/modules/finance/FotoRecibo").then((m) => ({ default: m.LimpiarRecibos })));
 const PWA = lazy(() => import("@/modules/pwa/AppInstalable").then((m) => ({ default: m.PWA })));
 const ModoEnfoque = lazy(() => import("@/modules/enfoque/ModoEnfoque").then((m) => ({ default: m.ModoEnfoque })));
 const MigracionReuniones = lazy(() => import("@/modules/proyectos/MigracionReuniones").then((m) => ({ default: m.MigracionReuniones })));
@@ -153,6 +154,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <MigracionOrden />
             <SincronizarObjetivosCompra />
             <SincronizarAvisos />
+            <LimpiarRecibos />
             <Sincronizador />
             <PWA />
             <ModoEnfoque />
