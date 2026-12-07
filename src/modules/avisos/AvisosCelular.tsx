@@ -6,6 +6,8 @@
  *  - SincronizarAvisos: con los avisos activos, manda al servidor un resumen mínimo (conteos y horas,
  *    nunca nombres ni montos) para que cada asistente avise solo lo que falta.
  * En iPhone solo funcionan con la app instalada en la pantalla de inicio (iOS 16.4 o más).
+ * En las apps de iPhone y Android (Capacitor) no hay Web Push: el teléfono programa los mismos avisos él mismo
+ * (lib/nativo/avisosLocales), sin servidor.
  * El permiso se pide solo al tocar "Activar avisos", nunca al abrir la app.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -31,6 +33,10 @@ import { useGamificacion } from "@/modules/asistentes/Gamificacion";
 import { addDays } from "@/utils/dates";
 import type { Database } from "@/types/db";
 import { cn } from "@/utils/cn";
+import { esAndroid, esCapacitor } from "@/lib/nativo/plataforma";
+
+const nativo = () => esCapacitor();
+const locales = () => import("@/lib/nativo/avisosLocales");
 
 const CLAVE = "lifeos:avisos";
 const LLAVE = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
@@ -151,7 +157,10 @@ export function AvisosCelular() {
       const instalada = window.matchMedia("(display-mode: standalone)").matches || (navigator as Navigator & { standalone?: boolean }).standalone === true;
       const soporte = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
       let f: Fase;
-      if (!soporte) f = ios && !instalada ? "instalar" : "sin-soporte";
+      if (nativo()) {
+        const permiso = await (await locales()).permisoAvisos().catch(() => "preguntar" as const);
+        f = permiso === "denegado" ? "denegado" : cfg.activo ? "activo" : "inactivo";
+      } else if (!soporte) f = ios && !instalada ? "instalar" : "sin-soporte";
       else if (!LLAVE) f = "sin-llave";
       else if (Notification.permission === "denied") f = "denegado";
       else f = cfg.activo && (await suscripcionActual()) ? "activo" : "inactivo";
@@ -167,6 +176,19 @@ export function AvisosCelular() {
   const activar = async () => {
     setOcupado(true);
     try {
+      if (nativo()) {
+        const l = await locales();
+        const permiso = await l.pedirPermisoAvisos();
+        if (permiso !== "concedido") {
+          setFase(permiso === "denegado" ? "denegado" : "inactivo");
+          return;
+        }
+        await l.programarAvisos(estadoDia);
+        guardarConfig({ activo: true, horas: horasDeRecordatorios({ recordatorios: rec, voces: estadoDia?.voces }), recordatorios: rec });
+        setFase("activo");
+        toast("Avisos activados");
+        return;
+      }
       const reg = (await registrarSW())!;
       await navigator.serviceWorker.ready;
       const permiso = await Notification.requestPermission();
@@ -189,7 +211,8 @@ export function AvisosCelular() {
   const desactivar = async () => {
     setOcupado(true);
     try {
-      const sub = await suscripcionActual();
+      if (nativo()) await (await locales()).borrarAvisos();
+      const sub = nativo() ? null : await suscripcionActual();
       if (sub) {
         await fetch("/api/avisos", { method: "DELETE", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
         await sub.unsubscribe();
@@ -205,6 +228,11 @@ export function AvisosCelular() {
   const probar = async () => {
     setOcupado(true);
     try {
+      if (nativo()) {
+        await (await locales()).avisoDePrueba(asistentes.ajustes[asistentes.principal].nombre);
+        toast("En 5 segundos te llega un aviso de prueba");
+        return;
+      }
       const sub = await suscripcionActual();
       if (!sub) throw new Error("Este dispositivo no tiene avisos activos.");
       const r = await fetch("/api/avisos/prueba", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint: sub.endpoint }) });
@@ -221,7 +249,9 @@ export function AvisosCelular() {
     const next = { ...rec, ...patch };
     setRec(next);
     guardarConfig({ ...leerConfig(), activo: fase === "activo", recordatorios: next });
-    if (fase === "activo") {
+    if (fase === "activo" && nativo()) {
+      await (await locales()).programarAvisos(estadoDia && { ...estadoDia, recordatorios: next }).catch(() => toast("No se pudieron guardar los recordatorios"));
+    } else if (fase === "activo") {
       const sub = await suscripcionActual();
       if (sub) await enviarAlServidor(sub, estadoDia && { ...estadoDia, recordatorios: next }, next).catch(() => toast("No se pudieron guardar los recordatorios"));
     }
@@ -291,7 +321,9 @@ export function AvisosCelular() {
         <p className="rounded-[20px] bg-bg-2 p-4 text-[14px] text-muted">Los avisos aún no están configurados en el servidor (faltan las llaves VAPID).</p>
       ) : fase === "denegado" ? (
         <p className="rounded-[20px] bg-bg-2 p-4 text-[14px] text-muted">
-          Bloqueaste los avisos para Poku Poku. Actívalos en Ajustes del iPhone → Notificaciones → Poku Poku y vuelve aquí.
+          {esAndroid()
+            ? "Bloqueaste los avisos para Poku Poku. Actívalos en Ajustes → Apps → Poku Poku → Notificaciones y vuelve aquí."
+            : "Bloqueaste los avisos para Poku Poku. Actívalos en Ajustes del iPhone → Notificaciones → Poku Poku y vuelve aquí."}
         </p>
       ) : (
         <div className="grid gap-3">
@@ -324,7 +356,7 @@ export function AvisosCelular() {
           </div>
           <div className="rounded-[20px] bg-bg-2 p-4">
             <p className="text-[14.5px] font-medium">Recordatorios</p>
-            <p className="mt-0.5 text-[13px] text-muted">Hora de Colombia; pueden llegar unos minutos tarde. Para silenciar a un asistente, elige «Nunca» en sus avisos (Configuración → Asistentes).</p>
+            <p className="mt-0.5 text-[13px] text-muted">{nativo() ? "Hora de tu teléfono; se programan para hoy y mañana, y se actualizan cada vez que abres la app." : "Hora de Colombia; pueden llegar unos minutos tarde."} Para silenciar a un asistente, elige «Nunca» en sus avisos (Configuración → Asistentes).</p>
             <ul className="mt-3 grid gap-2">
               {filas.map((f) => {
                 const a = asistentes.ajustes[f.id];
@@ -361,6 +393,11 @@ export function SincronizarAvisos() {
     if (mode === "demo" || !estado || clave === ultimo.current || !leerConfig().activo) return;
     const t = setTimeout(async () => {
       try {
+        if (nativo()) {
+          await (await locales()).programarAvisos({ ...estado, recordatorios: leerConfig().recordatorios });
+          ultimo.current = clave;
+          return;
+        }
         const sub = await suscripcionActual();
         if (!sub) return;
         const cfg = leerConfig();

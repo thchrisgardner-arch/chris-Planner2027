@@ -56,6 +56,24 @@ export function ArranqueNativo() {
   }, [router]);
 
   useEffect(() => {
+    if (!esCapacitor()) return;
+    // Al tocar un aviso del teléfono, abre su pantalla
+    let quitar: (() => void) | null = null;
+    let vivo = true;
+    void import("./avisosLocales")
+      .then((m) => m.escucharToques((ruta) => router.push(ruta)))
+      .then((q) => {
+        if (vivo) quitar = q;
+        else q();
+      })
+      .catch(() => {});
+    return () => {
+      vivo = false;
+      quitar?.();
+    };
+  }, [router]);
+
+  useEffect(() => {
     if (esWindows()) {
       return interceptarEnlaces(EXTERNOS_WINDOWS, (url) => {
         void import("@tauri-apps/plugin-opener").then(({ openUrl }) => openUrl(url)).catch(() => {});

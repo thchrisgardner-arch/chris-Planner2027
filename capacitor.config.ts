@@ -25,6 +25,11 @@ const config: CapacitorConfig = {
       insetsHandling: "native",
       initialViewportFitValueHint: "cover",
     },
+    // Avisos que programa el teléfono (lib/nativo/avisosLocales). En Android, icono de un color y acento verde marca
+    LocalNotifications: {
+      smallIcon: "ic_stat_poku",
+      iconColor: "#5CE65C",
+    },
     // Pantalla nativa mínima en el verde de marca: enseguida la tapa la bienvenida animada (BienvenidaIOS)
     SplashScreen: {
       launchShowDuration: 600,
