@@ -22,6 +22,10 @@ export interface Account extends BaseRow {
   type: AccountType;
   initial_balance: number;
   currency: string;
+  /** Archivada: ya no se usa (se cerró). No sale al elegir cuenta ni suma al total; su historial se conserva. */
+  archived?: boolean | null;
+  /** Sigue en uso pero no suma al «Dinero disponible» (por ejemplo, plata de otra persona que guardas tú) */
+  excluded_from_total?: boolean | null;
 }
 
 export type TxType = "ingreso" | "gasto" | "transferencia";

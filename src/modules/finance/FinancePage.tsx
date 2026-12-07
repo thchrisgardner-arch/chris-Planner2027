@@ -4,7 +4,7 @@ import { aPesos, formatoMonto, monedaCuenta, saldoEnMoneda } from "@/lib/finanza
 import { almacenMonedas } from "@/lib/monedas";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ArrowLeftRight, CalendarClock, CarFront, CreditCard, Dices, Dumbbell, Ellipsis, FolderInput, HandHeart, HeartPulse, House, Popcorn, Smartphone, Utensils, Pencil, PiggyBank, Plus, Repeat, Search, Shapes, ShoppingBag, Tag, Trash2, Unlink, Upload, Users, Zap, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, CalendarClock, CarFront, CreditCard, Dices, Dumbbell, Ellipsis, FolderInput, HandHeart, HeartPulse, House, Popcorn, Smartphone, Utensils, Pencil, PiggyBank, Plus, Repeat, Search, Shapes, ShoppingBag, Tag, Trash2, Unlink, Upload, Users, Zap, type LucideIcon } from "lucide-react";
 import { Deslizable } from "@/components/ui/Deslizable";
 import { completarPendiente } from "@/lib/finanzas/pagosFijos";
 import { AsistenteModulo } from "@/modules/asistentes/Presencia";
@@ -40,7 +40,7 @@ import { EnQueSeVa } from "./EnQueSeVa";
 import { PreguntaCentavo } from "./PreguntaCentavo";
 import { Presupuestos } from "./Presupuestos";
 import { AsignarProyecto } from "./AsignarProyecto";
-import { accountBalance, avisoBorrarCuenta, expensesByBeneficiary, expensesByCategory, monthTotals, totalBalance } from "./selectors";
+import { accountBalance, avisoBorrarCuenta, expensesByBeneficiary, expensesByCategory, monthTotals, sumaAlTotal, totalBalance } from "./selectors";
 
 type Tab = "resumen" | "movimientos" | "cuentas" | "ahorros" | "deudas" | "fijos" | "ingresos-fijos";
 
@@ -108,7 +108,7 @@ function Summary() {
   const available = totalBalance(db.accounts, db.transactions);
   const saved = sum(db.savings_goals.map((g) => g.current_amount));
   const cardDebt = sum(
-    db.accounts.filter((a) => a.type === "tarjeta_credito").map((a) => Math.min(0, accountBalance(a, db.transactions))),
+    db.accounts.filter((a) => a.type === "tarjeta_credito" && sumaAlTotal(a)).map((a) => Math.min(0, accountBalance(a, db.transactions))),
   );
   const from = `${key}-01`;
   const to = endOfMonth(key);
@@ -640,10 +640,14 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
 
 /* ───────── Cuentas ───────── */
 function Accounts() {
-  const { db } = useData();
+  const { db, update } = useData();
   const tasas = almacenMonedas.useValor().tasas;
   const open = useForms();
   const del = useDeleteRecord();
+  const { toast } = useFeedback();
+  const [verArchivadas, setVerArchivadas] = useState(false);
+  const activas = db.accounts.filter((a) => !a.archived);
+  const archivadas = db.accounts.filter((a) => a.archived);
 
   if (db.accounts.length === 0) {
     return (
@@ -660,8 +664,9 @@ function Accounts() {
   }
 
   return (
+    <div className="grid gap-6">
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {db.accounts.map((a) => {
+      {activas.map((a) => {
         const moneda = monedaCuenta(a);
         const balance = saldoEnMoneda(a, db.transactions, undefined, tasas);
         const enPesos = moneda === "COP" ? null : aPesos(balance, moneda, tasas);
@@ -674,6 +679,7 @@ function Accounts() {
               <div className="mr-auto min-w-0">
                 <p className="truncate text-[16px] font-medium">{a.name}</p>
                 <p className="text-[12.5px] text-muted">{accountTypeLabel(a.type)}</p>
+                {a.excluded_from_total ? <Badge className="mt-1.5">No suma al total</Badge> : null}
               </div>
               <RowActions
                 label={a.name}
@@ -694,7 +700,7 @@ function Accounts() {
               <Button size="sm" variant="secondary" className="bg-bg-2" onClick={() => open({ kind: "transaction", defaults: { account_id: a.id } })}>
                 <Plus size={14} /> Movimiento
               </Button>
-              {db.accounts.length < 2 ? (
+              {activas.length < 2 ? (
                 // Un botón deshabilitado no explica nada en el celular: se dice en texto
                 <span className="text-[12.5px] text-muted">Agrega otra cuenta para transferir</span>
               ) : (
@@ -717,6 +723,53 @@ function Accounts() {
       >
         <Plus size={22} /> Agregar cuenta
       </button>
+    </div>
+    {archivadas.length ? (
+      <section aria-label="Cuentas archivadas">
+        <button
+          type="button"
+          onClick={() => setVerArchivadas((v) => !v)}
+          aria-expanded={verArchivadas}
+          className="focus-ring flex cursor-pointer items-center gap-1.5 rounded-full px-1 py-1 text-[14px] font-medium text-muted hover:text-fg"
+        >
+          <Archive size={16} /> Archivadas ({archivadas.length}) · {verArchivadas ? "Ocultar" : "Ver"}
+        </button>
+        {verArchivadas ? (
+          <ul className="mt-2 grid gap-2">
+            {archivadas.map((a) => {
+              const moneda = monedaCuenta(a);
+              const saldo = saldoEnMoneda(a, db.transactions, undefined, tasas);
+              return (
+                <li key={a.id} className="flex flex-wrap items-center gap-3 rounded-[20px] bg-card px-4 py-3">
+                  <div className="mr-auto min-w-0">
+                    <p className="truncate text-[15px] font-medium">{a.name}</p>
+                    <p className="num text-[12.5px] text-muted">
+                      {formatoMonto(saldo, moneda)} · no suma al total
+                    </p>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    className="bg-bg-2"
+                    onClick={async () => {
+                      await update("accounts", a.id, { archived: false });
+                      toast(`${a.name} está activa otra vez.`);
+                    }}
+                  >
+                    <ArchiveRestore size={14} /> Reactivar
+                  </Button>
+                  <RowActions
+                    label={a.name}
+                    onEdit={() => open({ kind: "account", record: a })}
+                    onDelete={() => del("accounts", a.id, `¿Eliminar la cuenta ${a.name}?`, avisoBorrarCuenta(a, db.accounts, db.transactions))}
+                  />
+                </li>
+              );
+            })}
+          </ul>
+        ) : null}
+      </section>
+    ) : null}
     </div>
   );
 }

@@ -5,6 +5,7 @@
  * movimientos pendientes; se confirman con un toque ("Pagado", con el monto editable).
  * Finanzas → Ingresos fijos: lo mismo para lo que recibes cada mes ("Recibido").
  */
+import { cuentasParaElegir } from "@/modules/finance/selectors";
 import { useMemo, useState } from "react";
 import { Check, Plus, Repeat } from "lucide-react";
 import { Card } from "@/components/ui/Card";
@@ -234,7 +235,7 @@ function PagoFijoForm({ pago, mov, onClose }: { pago?: PagoFijo; mov: MovFijo; o
   const [tipo, setTipo] = useState<string>(pago?.tipo ?? (ingreso ? "salario" : "servicio"));
   const [monto, setMonto] = useState(pago ? formatAmountInput(String(pago.monto)) : "");
   const [categoria, setCategoria] = useState(pago?.categoria ?? (ingreso ? "Salario" : "Servicios"));
-  const [cuenta, setCuenta] = useState(pago?.cuentaId ?? db.accounts.find((a) => a.type !== "tarjeta_credito")?.id ?? db.accounts[0]?.id ?? "");
+  const [cuenta, setCuenta] = useState(pago?.cuentaId ?? db.accounts.find((a) => !a.archived && a.type !== "tarjeta_credito")?.id ?? db.accounts.find((a) => !a.archived)?.id ?? "");
   const [dia, setDia] = useState(String(pago?.dia ?? (today ? Number(today.slice(8)) : 1)));
   const [errores, setErrores] = useState<Record<string, string>>({});
   const base = ingreso ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
@@ -307,7 +308,7 @@ function PagoFijoForm({ pago, mov, onClose }: { pago?: PagoFijo; mov: MovFijo; o
         <Field label="Cuenta" error={errores.cuenta}>
           {(id) => (
             <Select id={id} value={cuenta} onChange={(e) => setCuenta(e.target.value)}>
-              {db.accounts.map((a) => (
+              {cuentasParaElegir(db.accounts, cuenta).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>

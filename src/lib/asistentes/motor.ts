@@ -6,7 +6,7 @@
  */
 import { enPesos, enPesosOInfinito } from "@/lib/monedas";
 import type { Database } from "@/types/db";
-import { accountBalance } from "@/modules/finance/selectors";
+import { accountBalance, totalBalance } from "@/modules/finance/selectors";
 import { isScheduled, logFor, streak } from "@/modules/habits/selectors";
 import { addDays, addMonths, bogotaHour, formatTime, monthKey, monthLabel, relativeDay, startOfWeek } from "@/utils/dates";
 import { habitoDeEntreno } from "@/lib/salud/entrenamiento";
@@ -207,7 +207,7 @@ function antojo({ db, tono }: ContextoAsistente): Mensaje {
   const accion = { label: "Ver wishlist", href: "/wishlist" };
   const pendientes = db.wishlist_items.filter((w) => w.status !== "comprado" && w.status !== "descartado");
   if (!pendientes.length) return m(t("antojo", "sinDatos", tono), "idle", 0, { label: "Agregar deseo", href: "/wishlist" });
-  const disponible = sum(db.accounts.map((a) => accountBalance(a, db.transactions)));
+  const disponible = totalBalance(db.accounts, db.transactions);
   const ahorro = sum(db.savings_goals.map((g) => g.current_amount));
   const libre = disponible - ahorro;
   // Sin tasa de cambio, un deseo en dólares no se compara con pesos

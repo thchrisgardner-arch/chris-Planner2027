@@ -1,5 +1,7 @@
 "use client";
 
+import { cuentasParaElegir } from "@/modules/finance/selectors";
+import { Switch } from "@/components/ui/Switch";
 import { useMemo, useState } from "react";
 import { AmountInput, FormModal } from "@/components/ui/FormModal";
 import { DatePicker } from "@/components/ui/DatePicker";
@@ -78,7 +80,7 @@ export function TransactionForm({
   );
   const tasas = almacenMonedas.useValor().tasas;
   const [category, setCategory] = useState(init.category ?? "");
-  const [accountId, setAccountId] = useState(init.account_id ?? db.accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(init.account_id ?? db.accounts.find((a) => !a.archived)?.id ?? "");
   const [toAccountId, setToAccountId] = useState(init.to_account_id ?? "");
   const [date, setDate] = useState(init.date ?? todayISO());
   // Método de pago y estado ya no se piden: se conservan los de movimientos viejos y los nuevos quedan "completado".
@@ -299,7 +301,7 @@ export function TransactionForm({
           setType(v);
           setCategory("");
           // Efectivo, PSE y Tarjeta de crédito solo se ofrecen en gastos
-          if (v !== "gasto" && accountId.startsWith("fija:")) setAccountId(db.accounts[0]?.id ?? "");
+          if (v !== "gasto" && accountId.startsWith("fija:")) setAccountId(db.accounts.find((a) => !a.archived)?.id ?? "");
         }}
         options={[
           { value: "gasto", label: "Gasto" },
@@ -337,7 +339,7 @@ export function TransactionForm({
           {(id) => (
             <Select id={id} value={accountId} onChange={(e) => elegirOrigen(e.target.value)} renderIcon={accountIconFor}>
               <option value="">Selecciona…</option>
-              {db.accounts.map((a) => (
+              {cuentasParaElegir(db.accounts, accountId).map((a) => (
                 <option key={a.id} value={a.id}>
                   {etiquetaCuenta(a)}
                 </option>
@@ -357,7 +359,7 @@ export function TransactionForm({
             {(id) => (
               <Select id={id} value={toAccountId} onChange={(e) => elegirDestino(e.target.value)} renderIcon={accountIconFor}>
                 <option value="">Selecciona…</option>
-                {db.accounts.map((a) => (
+                {cuentasParaElegir(db.accounts, toAccountId).map((a) => (
                   <option key={a.id} value={a.id}>
                     {etiquetaCuenta(a)}
                   </option>
@@ -485,6 +487,8 @@ export function AccountForm({
   const isCard = type === "tarjeta_credito";
   const tasas = almacenMonedas.useValor().tasas;
   // Con movimientos, cambiar la moneda cambiaría lo que ya pasó: se deja fija
+  const [sumaTotal, setSumaTotal] = useState(!record?.excluded_from_total);
+  const [archivada, setArchivada] = useState(!!record?.archived);
   const conMovimientos = !!record && db.transactions.some((t) => t.account_id === record.id || t.to_account_id === record.id);
 
   const submit = async () => {
@@ -496,9 +500,15 @@ export function AccountForm({
     if (Object.keys(e).length) return false;
     // En tarjetas de crédito, el saldo inicial es deuda: se guarda en negativo.
     const initial_balance = isCard ? -Math.abs(value!) : value!;
-    const data = { name: name.trim(), type, initial_balance, currency: moneda };
+    // Solo se mandan si están activas (o para quitarlas): así funciona aunque la nube aún no tenga esas columnas
+    const banderas = {
+      ...(archivada || record?.archived ? { archived: archivada } : {}),
+      ...(!sumaTotal || record?.excluded_from_total ? { excluded_from_total: !sumaTotal } : {}),
+    };
+    const data = { name: name.trim(), type, initial_balance, currency: moneda, ...banderas };
     if (record) {
       await update("accounts", record.id, data);
+      if (archivada !== !!record.archived) return archivada ? "Cuenta archivada. La encuentras al final de Cuentas." : "Cuenta activa otra vez.";
       return "Cuenta actualizada.";
     }
     const row = await insert("accounts", data);
@@ -596,6 +606,28 @@ export function AccountForm({
           {currentPesos !== null ? <span className="num"> · ≈ {formatCOP(currentPesos)}</span> : null}
         </p>
       ) : null}
+      <div className="grid gap-2.5">
+        <div className="flex items-center justify-between gap-3 rounded-[20px] bg-bg-2 p-4">
+          <div>
+            <p className="text-[14.5px] font-medium">Suma al dinero disponible</p>
+            <p className="text-[13px] text-muted">Apágalo si es plata que guardas para otra persona o que no quieres contar.</p>
+          </div>
+          <Switch checked={sumaTotal && !archivada} onChange={setSumaTotal} disabled={archivada} label="Suma al dinero disponible" />
+        </div>
+        {record ? (
+          <div className="flex items-center justify-between gap-3 rounded-[20px] bg-bg-2 p-4">
+            <div>
+              <p className="text-[14.5px] font-medium">Archivar cuenta</p>
+              <p className="text-[13px] text-muted">
+                {archivada && current
+                  ? `Aún tiene ${formatoMonto(current, moneda)}: dejará de sumar. Sus movimientos se conservan.`
+                  : "Para una cuenta que ya no usas: no sale al anotar ni suma. Sus movimientos se conservan."}
+              </p>
+            </div>
+            <Switch checked={archivada} onChange={setArchivada} label="Archivar cuenta" />
+          </div>
+        ) : null}
+      </div>
     </FormModal>
   );
 }
@@ -667,7 +699,7 @@ export function SavingsGoalForm({ open, onClose, record }: { open: boolean; onCl
               }}
             >
               <option value="">Ninguna</option>
-              {db.accounts.map((a) => (
+              {cuentasParaElegir(db.accounts, accountId).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>

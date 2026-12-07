@@ -4,6 +4,7 @@
  * Importar extracto (CSV o Excel): subir → columnas → revisar → confirmar. Todo se lee en el
  * navegador; ningún archivo sale del dispositivo. Las columnas de cada banco se recuerdan.
  */
+import { cuentasParaElegir } from "@/modules/finance/selectors";
 import { useMemo, useRef, useState } from "react";
 import { FileUp, Upload } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
@@ -69,7 +70,7 @@ export function ImportarExtracto({ onClose }: { onClose: () => void }) {
       // ¿Ya conocemos este banco? (mismos encabezados)
       const firma = h.encabezados.join("|");
       const conocida = guardado.plantillas.find((p) => p.encabezados.join("|") === firma);
-      const cuenta = conocida?.cuentaId && db.accounts.some((a) => a.id === conocida.cuentaId) ? conocida.cuentaId : (db.accounts.find((a) => a.type !== "tarjeta_credito")?.id ?? db.accounts[0]?.id ?? null);
+      const cuenta = conocida?.cuentaId && db.accounts.some((a) => a.id === conocida.cuentaId) ? conocida.cuentaId : (db.accounts.find((a) => !a.archived && a.type !== "tarjeta_credito")?.id ?? db.accounts.find((a) => !a.archived)?.id ?? null);
       setHoja(h);
       setCfg(conocida ? { ...conocida, cuentaId: cuenta } : { ...sug, nombre: f.name.replace(/\.[^.]+$/, ""), cuentaId: cuenta });
       setNombreArchivo(f.name);
@@ -241,7 +242,7 @@ export function ImportarExtracto({ onClose }: { onClose: () => void }) {
               {(id) => (
                 <Select id={id} value={cfg.cuentaId ?? ""} onChange={(e) => setCfg({ ...cfg, cuentaId: e.target.value || null })}>
                   {!db.accounts.length ? <option value="">Primero agrega una cuenta</option> : null}
-                  {db.accounts.map((a) => (
+                  {cuentasParaElegir(db.accounts, cfg.cuentaId).map((a) => (
                     <option key={a.id} value={a.id}>
                       {a.name}
                     </option>

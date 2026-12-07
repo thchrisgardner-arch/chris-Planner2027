@@ -24,8 +24,15 @@ export function accountBalance(account: Account, txs: Transaction[], until?: str
   return saldoEnPesos(account, txs, until);
 }
 
+/** Cuenta que suma al «Dinero disponible»: ni archivada ni marcada aparte */
+export const sumaAlTotal = (a: Account) => !a.archived && !a.excluded_from_total;
+
+/** Cuentas para elegir en un formulario: las no archivadas, más la que ya estaba elegida (al editar algo viejo) */
+export const cuentasParaElegir = (accounts: Account[], ...elegidas: (string | null | undefined)[]) =>
+  accounts.filter((a) => !a.archived || elegidas.includes(a.id));
+
 export function totalBalance(accounts: Account[], txs: Transaction[], until?: string): number {
-  return sum(accounts.map((a) => accountBalance(a, txs, until)));
+  return sum(accounts.filter(sumaAlTotal).map((a) => accountBalance(a, txs, until)));
 }
 
 /**

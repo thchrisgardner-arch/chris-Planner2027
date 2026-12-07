@@ -9,7 +9,7 @@ import { useData } from "@/lib/store/DataProvider";
 import { useToday } from "@/hooks/useToday";
 import { addMonths, endOfMonth, monthKey, monthLabel } from "@/utils/dates";
 import { formatKpiCOP, variation } from "@/utils/money";
-import { monthTotals, totalBalance } from "@/modules/finance/selectors";
+import { monthTotals, sumaAlTotal, totalBalance } from "@/modules/finance/selectors";
 
 export function KpiRow({ refMonth }: { refMonth: string }) {
   const { db } = useData();
@@ -30,6 +30,7 @@ export function KpiRow({ refMonth }: { refMonth: string }) {
   }, [db.accounts, db.transactions, refMonth, prevMonth, isCurrent]);
 
   const noAccounts = db.accounts.length === 0;
+  const nSuman = db.accounts.filter(sumaAlTotal).length;
 
   return (
     <div data-tour="kpis" className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -45,9 +46,9 @@ export function KpiRow({ refMonth }: { refMonth: string }) {
               Agregar cuenta
             </button>
           ) : k.hasPrev ? (
-            <Delta inverse value={variation(k.balance, k.prevBalance)} suffix={`vs. ${prevLabel} · ${db.accounts.length} ${db.accounts.length === 1 ? "cuenta" : "cuentas"}`} />
+            <Delta inverse value={variation(k.balance, k.prevBalance)} suffix={`vs. ${prevLabel} · ${nSuman} ${nSuman === 1 ? "cuenta" : "cuentas"}`} />
           ) : (
-            `${db.accounts.length} ${db.accounts.length === 1 ? "cuenta" : "cuentas"}`
+            `${nSuman} ${nSuman === 1 ? "cuenta" : "cuentas"}`
           )
         }
       />

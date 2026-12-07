@@ -5,6 +5,7 @@
  * botón "Nuevo" y desde el botón + del celular. La vista previa es editable antes de guardar y el
  * asistente del módulo confirma con una frase.
  */
+import { cuentasParaElegir } from "@/modules/finance/selectors";
 import { MOMENTO_DE_LUGAR } from "@/lib/asistentes/momentos";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cerrarCaptura, quitarPuente, opcionesCaptura, type OpcionesCaptura } from "./CapturaRapida";
@@ -132,7 +133,7 @@ export function Panel() {
     const cuenta = new Map<string, number>();
     for (const t of db.transactions.slice(-60)) cuenta.set(t.account_id, (cuenta.get(t.account_id) ?? 0) + 1);
     const top = [...cuenta.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
-    return db.accounts.some((a) => a.id === top) ? top! : (db.accounts.find((a) => a.type !== "tarjeta_credito")?.id ?? db.accounts[0]?.id ?? null);
+    return db.accounts.some((a) => a.id === top) ? top! : (db.accounts.find((a) => !a.archived && a.type !== "tarjeta_credito")?.id ?? db.accounts.find((a) => !a.archived)?.id ?? null);
   }, [db.transactions, db.accounts]);
 
   // Interpretar mientras se escribe (las correcciones se reinician con cada frase nueva)
@@ -146,7 +147,7 @@ export function Panel() {
     }
     void interpretarCaptura(t, {
       hoy: today,
-      cuentas: db.accounts.map((a) => ({ id: a.id, name: a.name, type: a.type })),
+      cuentas: db.accounts.filter((a) => !a.archived).map((a) => ({ id: a.id, name: a.name, type: a.type })),
       proyectos: db.projects.map((p) => ({ id: p.id, name: p.name })),
       categoriasGasto,
       categoriasIngreso,
@@ -442,7 +443,7 @@ export function Panel() {
                 <Field label="Cuenta">
                   {(id) => (
                     <Select id={id} value={cuentaSel} onChange={(e) => cambiar({ cuentaSel: e.target.value })}>
-                      {db.accounts.map((a) => (
+                      {cuentasParaElegir(db.accounts, cuentaSel).map((a) => (
                         <option key={a.id} value={a.id}>
                           {a.name}
                         </option>

@@ -1,5 +1,6 @@
 "use client";
 
+import { cuentasParaElegir } from "@/modules/finance/selectors";
 import { useState } from "react";
 import { almacenPlanDeudas } from "@/lib/finanzas/planDeudas";
 import { AmountInput, FormModal } from "@/components/ui/FormModal";
@@ -156,7 +157,7 @@ export function DebtPaymentForm({ open, onClose, record }: { open: boolean; onCl
   const [cuotaCompleta, setCuotaCompleta] = useState(true);
   // Por defecto el pago sale de una cuenta (si hay cuentas): así el saldo refleja que pagaste
   const [comoGasto, setComoGasto] = useState(db.accounts.length > 0);
-  const [accountId, setAccountId] = useState(db.accounts[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(db.accounts.find((a) => !a.archived)?.id ?? "");
   const [notes, setNotes] = useState("");
   const [errors, setErrors] = useState<Errors>({});
 
@@ -245,7 +246,7 @@ export function DebtPaymentForm({ open, onClose, record }: { open: boolean; onCl
               }}
             >
               <option value="">Selecciona…</option>
-              {db.accounts.map((a) => (
+              {cuentasParaElegir(db.accounts, accountId).map((a) => (
                 <option key={a.id} value={a.id}>
                   {a.name}
                 </option>
