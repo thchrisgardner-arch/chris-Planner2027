@@ -8,7 +8,7 @@ import { TABLES, type TableName } from "@/types/db";
 export type Fila = Record<string, unknown> & { id: string };
 export type FilaRemota = Fila & { updated_at: string; deleted_at: string | null; client_id: string | null };
 
-/** Almacenes del navegador que viajan a user_state (mismas claves que permite 0004_sincronizacion.sql) */
+/** Almacenes del navegador que viajan a user_state (mismas claves que permite la última migración de user_state, hoy 0018_rutina_lectura.sql) */
 export const CLAVES_DOC = [
   "asistentes",
   "progreso",
@@ -28,6 +28,8 @@ export const CLAVES_DOC = [
   "presupuestos",
   "entrenos",
   "pendientes",
+  "mi-rutina",
+  "lectura",
 ] as const;
 export type ClaveDoc = (typeof CLAVES_DOC)[number];
 
@@ -51,6 +53,8 @@ export const CLAVE_LOCAL: Record<ClaveDoc, string> = {
   presupuestos: "lifeos:presupuestos",
   entrenos: "lifeos:entrenos",
   pendientes: "lifeos:pendientes",
+  "mi-rutina": "lifeos:mi-rutina",
+  lectura: "lifeos:lectura",
 };
 
 export type DocRemoto = { clave: ClaveDoc; data: unknown; updated_at: string; deleted_at: string | null; client_id: string | null };

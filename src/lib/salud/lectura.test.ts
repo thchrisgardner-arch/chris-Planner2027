@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarPagina, habitoDeLectura, leerHasta, migrarLectura, nuevoLibro, progreso } from "./lectura";
+import { alternarPagina, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, nuevoLibro, progreso } from "./lectura";
 import type { Habit } from "@/types/db";
 
 const libro = () => nuevoLibro("  Cien años de soledad ", "García Márquez", 10, "2026-12-01", "l1")!;
@@ -47,5 +47,18 @@ describe("Mi libro", () => {
     const d = migrarLectura({ actual: { titulo: "A", paginas: 5, leidas: [1, 1, 9, "x", 2] }, leidos: [null, { titulo: "" }] });
     expect(d.actual?.leidas).toEqual([1, 2]);
     expect(d.leidos).toEqual([]);
+  });
+
+  it("sincroniza: el mismo libro junta las páginas de los dos dispositivos", () => {
+    const base = libro();
+    const celular = { version: 1 as const, actual: leerHasta(base, 3, "2026-12-01"), leidos: [] };
+    const pc = { version: 1 as const, actual: alternarPagina(base, 7, "2026-12-02"), leidos: [] };
+    const r = fusionarLectura(celular, pc);
+    expect(r.actual?.leidas).toEqual([1, 2, 3, 7]);
+    expect(r.actual?.porDia).toEqual({ "2026-12-01": 3, "2026-12-02": 1 });
+    // Si en el otro ya lo terminó, pasa a leídos y deja de ser el actual
+    const terminado = fusionarLectura(celular, { version: 1, actual: null, leidos: [{ ...base, fin: "2026-12-05" }] });
+    expect(terminado.actual).toBeNull();
+    expect(terminado.leidos.map((l) => l.id)).toEqual(["l1"]);
   });
 });

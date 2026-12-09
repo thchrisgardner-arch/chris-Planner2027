@@ -6,12 +6,14 @@
  *  - closet: unión de piezas (la fecha más antigua).
  *  - historial de ánimo: unión de días.
  *  - enfoque, chequeos de ánimo y conexiones (registros que solo se agregan): unión por id.
- *  - el resto (ajustes de asistentes, pagos fijos, perfil de salud, espacio…): gana este dispositivo,
+ *  - lectura: el mismo libro junta las páginas tachadas en los dos; libros leídos, unión.
+ *  - el resto (mi rutina, ajustes de asistentes, pagos fijos, perfil de salud, espacio…): gana este dispositivo,
  *    que es donde la persona acaba de hacer el cambio.
  */
 import { calcularRacha, type EventoXP, type Progreso } from "@/lib/asistentes/progreso";
 import type { ClaveDoc } from "./tipos";
 import { fusionarPendientes, type DatosPendientes } from "@/lib/pendientes/pendientes";
+import { fusionarLectura, type DatosLectura } from "@/lib/salud/lectura";
 
 type Obj = Record<string, unknown>;
 const esObj = (v: unknown): v is Obj => !!v && typeof v === "object" && !Array.isArray(v);
@@ -111,6 +113,8 @@ export function fusionarDoc(clave: ClaveDoc, local: unknown, remoto: unknown, ho
       return fusionarDocumentos(local, remoto);
     case "pendientes":
       return fusionarPendientes(local as unknown as DatosPendientes, remoto as unknown as DatosPendientes);
+    case "lectura":
+      return fusionarLectura(local as unknown as DatosLectura, remoto as unknown as DatosLectura);
     default:
       return local;
   }

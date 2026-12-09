@@ -144,3 +144,25 @@ export const terminarLibro = (hoy: string) =>
   almacenLectura.cambiar((d) => (d.actual ? { ...d, actual: null, leidos: [{ ...d.actual, fin: hoy }, ...d.leidos] } : d));
 /** Deja el libro sin terminar (no pasa a leídos) */
 export const dejarLibro = () => almacenLectura.cambiar((d) => ({ ...d, actual: null }));
+
+/* ── Sincronización entre dispositivos ── */
+
+/** Junta dos versiones: el mismo libro suma las páginas tachadas en ambos; los leídos se unen por id */
+export function fusionarLectura(local: DatosLectura, remoto: DatosLectura): DatosLectura {
+  const a = migrarLectura(local as unknown as Record<string, unknown>);
+  const b = migrarLectura(remoto as unknown as Record<string, unknown>);
+  const leidos = new Map<string, Libro>();
+  for (const l of [...b.leidos, ...a.leidos]) leidos.set(l.id, l);
+  let actual = a.actual;
+  if (a.actual && b.actual && a.actual.id === b.actual.id) {
+    const leidas = [...new Set([...a.actual.leidas, ...b.actual.leidas])].sort((x, y) => x - y);
+    const porDia: Record<string, number> = { ...b.actual.porDia };
+    for (const [f, n] of Object.entries(a.actual.porDia)) porDia[f] = Math.max(porDia[f] ?? 0, n);
+    actual = { ...a.actual, leidas, porDia };
+  } else if (!a.actual && b.actual && !leidos.has(b.actual.id)) {
+    actual = b.actual;
+  }
+  // Si en un dispositivo ya se terminó, no vuelve a aparecer como actual
+  if (actual && leidos.has(actual.id)) actual = null;
+  return { version: 1, actual, leidos: [...leidos.values()].sort((x, y) => (y.fin ?? "").localeCompare(x.fin ?? "")) };
+}
