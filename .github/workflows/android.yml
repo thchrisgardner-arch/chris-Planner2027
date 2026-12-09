@@ -10,7 +10,7 @@
 #   ANDROID_KEYSTORE_BASE64    la llave de subida (pokupoku-subida.p12) en base64
 #   ANDROID_KEYSTORE_PASSWORD  su contraseña
 #   ANDROID_KEY_ALIAS          el alias (pokupoku-subida)
-#   ANDROID_KEY_PASSWORD       la contraseña de la llave (la misma)
+#   (ANDROID_KEY_PASSWORD ya no se usa: en PKCS12 la llave tiene la misma contraseña del almacén)
 #
 # Versión: la de la etiqueta (v1.2.3 → 1.2.3) o la que escribas al lanzarlo a mano. Número de versión (versionCode):
 # automático (el número de ejecución de este flujo + CODIGO_BASE), siempre creciente.
@@ -76,7 +76,7 @@ jobs:
         id: version
         env:
           VERSION_MANUAL: ${{ inputs.version }}
-          TIENE_LLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' && secrets.ANDROID_KEY_PASSWORD != '' }}
+          TIENE_LLAVE: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORD != '' && secrets.ANDROID_KEY_ALIAS != '' }}
         run: |
           if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$VERSION_MANUAL"; fi
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
@@ -123,7 +123,7 @@ jobs:
           LLAVE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}  # PKCS12: la llave usa la misma contraseña del almacén
         run: |
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/llave-subida.p12"
           echo "$LLAVE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
