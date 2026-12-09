@@ -39,6 +39,7 @@
     "@capacitor/splash-screen": "^9.0.2",
     "@capacitor/status-bar": "^9.0.2",
     "@capgo/capacitor-native-biometric": "^9.0.0",
+    "@capgo/capacitor-social-login": "^9.0.2",
     "@supabase/supabase-js": "^2.119.2",
     "@tauri-apps/plugin-opener": "^2.7.3",
     "@tiptap/extension-list": "3.33.1",

@@ -16,6 +16,8 @@ import { useFeedback } from "@/components/providers/FeedbackProvider";
 import { useData } from "@/lib/store/DataProvider";
 import { getSupabase, isSupabaseConfigured } from "@/lib/supabase";
 import { urlDeRegreso } from "@/lib/nativo/regreso";
+import { entrarConGoogle } from "@/lib/nativo/google";
+import { GoogleG } from "@/components/ui/GoogleG";
 import { almacenPendientes, almacenSync } from "@/lib/sync/almacenes";
 import { activar, borrarNube, cicloSync, desactivar, sesionNube, situacion } from "@/lib/sync/cliente";
 import type { ModoConexion } from "@/lib/sync/motor";
@@ -104,6 +106,20 @@ export function TarjetaSincronizacion({ respaldar }: { respaldar: () => void }) 
       await seguir();
     } catch (e) {
       setError(e instanceof Error ? traducir(e.message) : "No se pudo iniciar sesión.");
+    } finally {
+      setOcupado(false);
+    }
+  };
+
+  const conGoogle = async () => {
+    setOcupado(true);
+    setError(null);
+    try {
+      // Android: hoja nativa de cuentas y la sesión queda lista aquí. Web/iPhone: vuelve con ?sincronizar=1
+      const r = await entrarConGoogle(urlDeRegreso("/configuracion?seccion=datos&sincronizar=1"));
+      if (r === "sesion") await seguir();
+    } catch (e) {
+      setError(e instanceof Error ? traducir(e.message) : "No se pudo entrar con Google.");
     } finally {
       setOcupado(false);
     }
@@ -249,6 +265,10 @@ export function TarjetaSincronizacion({ respaldar }: { respaldar: () => void }) 
                   void entrar(false);
                 }}
               >
+                <Button variant="secondary" className="w-full bg-bg-2" type="button" onClick={conGoogle} disabled={ocupado}>
+                  <GoogleG /> Continuar con Google
+                </Button>
+                <p className="text-center text-[12.5px] text-muted">o con tu correo</p>
                 <Field label="Correo">
                   {(id) => <Input id={id} type="email" autoComplete="email" value={correo} onChange={(e) => setCorreo(e.target.value)} placeholder="tu@correo.com" />}
                 </Field>

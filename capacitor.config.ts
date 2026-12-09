@@ -49,6 +49,11 @@ const config: CapacitorConfig = {
       resize: "native",
       resizeOnFullScreen: true,
     },
+    // «Continuar con Google» nativo (lib/nativo/google). Solo Google y Apple: sin SDK de Facebook ni Twitter
+    SocialLogin: {
+      providers: { google: true, apple: true, facebook: false, twitter: false },
+      logLevel: 1,
+    },
   },
 };
 
