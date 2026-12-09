@@ -29,6 +29,7 @@ import { almacenCaptura, proyectosAprendidos, recordarProyecto } from "@/lib/cap
 import { esPagoDeTarjeta, normalizar, palabraClave } from "@/lib/captura/interpretar";
 import { CampoImagenMeta } from "./MetasAhorro";
 import { CampoRecibo, guardarRecibos } from "./FotoRecibo";
+import { SelectCategoria } from "./SelectCategoria";
 import { CampoTasa, MontoMoneda, NOMBRE_MONEDA } from "./CamposMoneda";
 import { aPesos, formatoMonto, monedaCuenta, monedaDelMovimiento, montoATexto, parseMonto, saldoEnMoneda } from "@/lib/finanzas/monedaCuentas";
 import { almacenMonedas, MONEDAS, type Moneda } from "@/lib/monedas";
@@ -404,12 +405,7 @@ export function TransactionForm({
         ) : (
           <Field label="Categoría" error={errors.category}>
             {(id) => (
-              <Select id={id} value={category} onChange={(e) => setCategory(e.target.value)}>
-                <option value="">Selecciona…</option>
-                {categories.map((c) => (
-                  <option key={c}>{c}</option>
-                ))}
-              </Select>
+              <SelectCategoria id={id} value={category} onChange={setCategory} categorias={categories} kind={type === "ingreso" ? "ingreso" : "gasto"} conVacio />
             )}
           </Field>
         )}

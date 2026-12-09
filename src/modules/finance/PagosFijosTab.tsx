@@ -36,6 +36,7 @@ import {
   type PagoFijo,
 } from "@/lib/finanzas/pagosFijos";
 import { EXPENSE_CATEGORIES, INCOME_CATEGORIES } from "./constants";
+import { SelectCategoria } from "./SelectCategoria";
 import { Kpi } from "./DeudasTab";
 import { CobrosRepetidos } from "./CobrosRepetidos";
 import { TarjetaFugas } from "./DetectorFugas";
@@ -345,13 +346,7 @@ function PagoFijoForm({ pago, mov, onClose }: { pago?: PagoFijo; mov: MovFijo; o
         </Field>
         <Field label="Categoría">
           {(id) => (
-            <Select id={id} value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-              {categorias.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </Select>
+            <SelectCategoria id={id} value={categoria} onChange={setCategoria} categorias={categorias} kind={ingreso ? "ingreso" : "gasto"} />
           )}
         </Field>
         <Field label="Cuenta" error={errores.cuenta}>
