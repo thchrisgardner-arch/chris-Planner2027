@@ -11,7 +11,8 @@
  * Los tres solo crecen con el tiempo, así que el rango nunca baja (como el nivel).
  */
 import type { Carga } from "./entrenos";
-import { GRUPO_DE, type Grupo } from "./entrenamiento";
+import { type Grupo } from "./entrenamiento";
+import { grupoDe } from "./miRutina";
 import { addDays, parseISO, startOfWeek } from "../../utils/dates";
 
 export const GRUPOS: { id: Grupo; nombre: string }[] = [
@@ -158,14 +159,14 @@ export function puntajes(cargas: Cargas, pesoCorporal: number | null, hasta: str
   const porEjercicio = new Map<string, { fecha: string; m: number }[]>();
   for (const f of fechas)
     for (const [ej, c] of Object.entries(cargas[f])) {
-      if (!GRUPO_DE[ej]) continue;
+      if (!grupoDe(ej)) continue;
       const lista = porEjercicio.get(ej) ?? [];
       lista.push({ fecha: f, m: marca(ej, c, pc) });
       porEjercicio.set(ej, lista);
     }
   const res = {} as Record<Grupo, PuntajeGrupo>;
   for (const { id } of GRUPOS) {
-    const ejercicios = [...porEjercicio.entries()].filter(([ej]) => GRUPO_DE[ej] === id);
+    const ejercicios = [...porEjercicio.entries()].filter(([ej]) => grupoDe(ej) === id);
     const semanas = new Set(ejercicios.flatMap(([, l]) => l.map((x) => startOfWeek(x.fecha))));
     const ultimo = ejercicios.flatMap(([, l]) => l.map((x) => x.fecha)).sort().pop() ?? null;
     // Progreso: mejor marca frente a la mejor de las 2 primeras semanas del ejercicio

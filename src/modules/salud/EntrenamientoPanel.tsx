@@ -6,7 +6,7 @@
  * abajo, plegada. Hoy queda abierto y se puede marcar como hecho (marca el hábito y suma XP).
  */
 import { useState } from "react";
-import { Check, ChevronDown, Circle, Clock, Dumbbell, Flame, Pause, Plus, X } from "lucide-react";
+import { Check, ChevronDown, Circle, Clock, Dumbbell, Flame, Pause, Pencil, Plus, X } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
@@ -27,6 +27,9 @@ import { cn } from "@/utils/cn";
 import { OBJETIVOS } from "./PerfilFisicoCard";
 import { SemanaEntreno } from "./SemanaEntreno";
 import { AnotarCarga } from "./AnotarCarga";
+import { EditorMiRutina } from "./EditorMiRutina";
+import { Segmented } from "@/components/ui/misc";
+import { aDiasRutina, activar, almacenMiRutina, copiarRecomendada, guardarDias, rutinaVacia } from "@/lib/salud/miRutina";
 import { RangosMusculo } from "./RangosMusculo";
 import { esPorTiempo } from "@/lib/salud/fuerza";
 import type { Carga } from "@/lib/salud/entrenos";
@@ -57,7 +60,7 @@ const CHIP: Partial<Record<EstadoDia, { texto: string; clase: string; marcado: b
 };
 
 export function EntrenamientoPanel() {
-  const { db, insert } = useData();
+  const { db, insert, update } = useData();
   const open = useForms();
   const { toast } = useFeedback();
   const today = useToday();
@@ -73,6 +76,9 @@ export function EntrenamientoPanel() {
   // «Arma tu rutina» (lugar, nivel y objetivo) queda plegado cuando ya hay rutina
   const [editarRutina, setEditarRutina] = useState(false);
   const [anotar, setAnotar] = useState<{ ejercicio: string; fecha: string } | null>(null);
+  // «Mi rutina»: la que la persona arma a mano; null = editor cerrado, número = día abierto en el editor
+  const miRutina = almacenMiRutina.useValor();
+  const [editor, setEditor] = useState<number | null>(null);
 
   const preferencias = (
     <div className="grid gap-4 md:grid-cols-3">
@@ -127,7 +133,24 @@ export function EntrenamientoPanel() {
     );
   }
 
-  const semana = rutinaSemanal(habito.days, p.lugar, p.nivel, p.objetivo);
+  const recomendada = rutinaSemanal(habito.days, p.lugar, p.nivel, p.objetivo);
+  const propia = miRutina.activa && miRutina.dias ? miRutina.dias : null;
+  const semana = propia ? aDiasRutina(propia, miRutina.musculos) : recomendada;
+  // Días con ejercicios en «Mi rutina» que no coinciden con los del hábito: se ofrece igualarlos
+  const diasPropios = propia ? propia.flatMap((d, i) => (d.ejercicios.length ? [i] : [])) : [];
+  const diasDistintos = !!propia && diasPropios.length > 0 && diasPropios.join() !== [...habito.days].sort().join();
+  const elegirRutina = (v: "recomendada" | "propia") => {
+    if (v === "recomendada") return activar(false);
+    if (!miRutina.dias) {
+      guardarDias(copiarRecomendada(recomendada));
+      setEditor(hoy);
+    }
+    activar(true);
+  };
+  const igualarDias = async () => {
+    await update("habits", habito.id, { days: diasPropios });
+    toast("Listo: tu hábito «" + habito.name + "» ahora usa los días de tu rutina.");
+  };
   const lunes = today ? startOfWeek(today) : "";
   const fechaDe = (d: number) => (lunes ? addDays(lunes, d) : "");
   const diasEntreno = semana.filter((d) => d.entrena).length;
@@ -199,8 +222,54 @@ export function EntrenamientoPanel() {
         </div>
       ) : null}
 
+      {/* Recomendada (la arma la App) o Mi rutina (la que la persona organiza a mano) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 px-1">
+        <Segmented
+          size="md"
+          label="Qué rutina ver"
+          value={propia ? "propia" : "recomendada"}
+          onChange={elegirRutina}
+          options={[
+            { value: "recomendada", label: "Recomendada" },
+            { value: "propia", label: "Mi rutina" },
+          ]}
+        />
+        {propia ? (
+          <Button variant="secondary" className="bg-bg" onClick={() => setEditor(abierto !== null && abierto >= 0 ? abierto : hoy)}>
+            <Pencil size={16} /> Editar mi rutina
+          </Button>
+        ) : null}
+      </div>
+      {propia ? (
+        <p className="-mt-1 px-1 text-[12.5px] text-muted">
+          Tu rutina, organizada a mano. La recomendada sigue guardada aparte.{" "}
+          <button
+            type="button"
+            className="focus-ring cursor-pointer rounded font-medium text-fg underline underline-offset-2"
+            onClick={() => {
+              if (window.confirm("¿Empezar «Mi rutina» desde cero? Se borran los ejercicios que organizaste.")) {
+                guardarDias(rutinaVacia());
+                setEditor(hoy);
+              }
+            }}
+          >
+            Empezar de cero
+          </button>
+        </p>
+      ) : null}
+      {diasDistintos ? (
+        <div className="card flex flex-wrap items-center gap-3 bg-warn/10 p-4">
+          <p className="min-w-0 flex-1 text-[13.5px] leading-snug">
+            Tu rutina entrena {diasPropios.map((d) => WEEKDAYS_MED[d]).join(", ")}, pero tu hábito «{habito.name}» está en {habito.days.map((d) => WEEKDAYS_MED[d]).join(", ")}. ¿Los igualamos para que la racha cuente bien?
+          </p>
+          <Button variant="primary" size="sm" onClick={() => void igualarDias()}>
+            Usar los días de mi rutina
+          </Button>
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 px-1">
-        <h3 className="text-[15px] font-bold">Rutina de la semana</h3>
+        <h3 className="text-[15px] font-bold">{propia ? "Mi rutina de la semana" : "Rutina de la semana"}</h3>
         <p className="num text-[13px] text-muted">
           {Math.min(hechos, meta)} de {meta} realizados{hechos >= meta && meta > 0 ? ` · +${XP_SEMANA_ENTRENO} XP` : ""}
         </p>
@@ -313,6 +382,11 @@ export function EntrenamientoPanel() {
                       })}
                     </ul>
                   ) : null}
+                  {propia ? (
+                    <button type="button" onClick={() => setEditor(d.dia)} className="focus-ring mt-3 flex cursor-pointer items-center gap-1.5 rounded-full px-1 text-[13px] font-medium text-muted hover:text-fg">
+                      <Pencil size={14} /> {d.ejercicios.length ? "Editar este día" : "Agregar ejercicios a este día"}
+                    </button>
+                  ) : null}
                   {d.extra ? <p className={cn("text-[13px] text-muted", d.ejercicios.length && "mt-3")}>{d.extra}</p> : null}
                   {/* Hoy y los días que ya pasaron se pueden marcar «Fui» (o deshacerlo); «No fui» y «Pausa», en la semana de arriba */}
                   {info && !info.futuro && (d.entrena || realizado) ? (
@@ -334,6 +408,7 @@ export function EntrenamientoPanel() {
       <p className="text-center text-[12.5px] text-dim">
         Rutina orientativa. Calienta 5–10 minutos antes y, si tienes una lesión o condición médica, consulta a un profesional.
       </p>
+      {editor !== null && miRutina.dias ? <EditorMiRutina inicial={miRutina.dias} diaInicial={editor} musculos={miRutina.musculos} onClose={() => setEditor(null)} /> : null}
       {anotar ? <AnotarCarga ejercicio={anotar.ejercicio} fecha={anotar.fecha} onClose={() => setAnotar(null)} /> : null}
     </div>
   );

@@ -11,6 +11,7 @@ import { EmptyCard, Segmented } from "@/components/ui/misc";
 import { useRouter, useSearchParams } from "next/navigation";
 import { EntrenamientoPanel } from "@/modules/salud/EntrenamientoPanel";
 import { AlimentacionPanel } from "@/modules/salud/AlimentacionPanel";
+import { LecturaPanel } from "@/modules/salud/LecturaPanel";
 import { RowActions, useDeleteRecord } from "@/components/ui/RowActions";
 import { useForms } from "@/components/providers/FormsProvider";
 import { useFeedback } from "@/components/providers/FeedbackProvider";
@@ -24,11 +25,12 @@ import { BroteEnAccion } from "@/components/asistentes/accion/BroteEnAccion";
 import { escenaDeHabito } from "@/components/asistentes/accion/escenas";
 import { ejercicioDeTexto } from "@/lib/asistentes/catalogo";
 
-type Vista = "habitos" | "entrenamiento" | "alimentacion";
+type Vista = "habitos" | "entrenamiento" | "alimentacion" | "lectura";
 const VISTAS: { value: Vista; label: string }[] = [
   { value: "habitos", label: "Hábitos" },
   { value: "entrenamiento", label: "Entrenamiento" },
   { value: "alimentacion", label: "Alimentación" },
+  { value: "lectura", label: "Lectura" },
 ];
 
 export function HabitsPage() {
@@ -47,7 +49,7 @@ export function HabitsPage() {
 
   return (
     <>
-      <PageHeader title="Salud y hábitos" subtitle="Hábitos, rutina de entrenamiento y alimentación." asistente={<AsistenteModulo id="brote" celebrar={celebrar} oculto={db.habits.length === 0} />} />
+      <PageHeader title="Salud y hábitos" subtitle="Hábitos, entrenamiento, alimentación y lectura." asistente={<AsistenteModulo id="brote" celebrar={celebrar} oculto={db.habits.length === 0} />} />
       {/* Pestañas a la izquierda y «Nuevo hábito» a la derecha, en la misma fila (en celular el botón es el «+» flotante) */}
       <div className="mb-4 flex items-center justify-between gap-3">
         <div className="-mx-4 min-w-0 overflow-x-auto px-4 sm:mx-0 sm:px-0 sin-barra">
@@ -63,6 +65,8 @@ export function HabitsPage() {
         <EntrenamientoPanel />
       ) : vista === "alimentacion" ? (
         <AlimentacionPanel />
+      ) : vista === "lectura" ? (
+        <LecturaPanel />
       ) : db.habits.length === 0 ? (
         <EmptyCard
           ghost="grid"
