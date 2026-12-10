@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarPagina, cambiarCapitulos, capitulosDe, capitulosRecienCompletos, destacados, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, moverCapitulo, nuevoLibro, progreso, repartirCapitulos, resenarCapitulo } from "./lectura";
+import { alternarPagina, cambiarCapitulos, capitulosDe, capitulosRecienCompletos, destacados, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, moverCapitulo, nuevoLibro, progreso, repartirCapitulos, resenarCapitulo, almacenLectura, dejarLibro, empezarLibro, guardarLibro, terminarLibro, type DatosLectura, type Libro } from "./lectura";
 import type { Habit } from "@/types/db";
 
 const libro = () => nuevoLibro("  Cien años de soledad ", "García Márquez", 10, "2026-12-01", "l1")!;
@@ -45,21 +45,50 @@ describe("Mi libro", () => {
 
   it("migra datos dañados sin romperse", () => {
     const d = migrarLectura({ actual: { titulo: "A", paginas: 5, leidas: [1, 1, 9, "x", 2] }, leidos: [null, { titulo: "" }] });
-    expect(d.actual?.leidas).toEqual([1, 2]);
+    expect(d.leyendo[0].leidas).toEqual([1, 2]);
     expect(d.leidos).toEqual([]);
   });
 
   it("sincroniza: el mismo libro junta las páginas de los dos dispositivos", () => {
     const base = libro();
-    const celular = { version: 1 as const, actual: leerHasta(base, 3, "2026-12-01"), leidos: [] };
-    const pc = { version: 1 as const, actual: alternarPagina(base, 7, "2026-12-02"), leidos: [] };
+    const otro = nuevoLibro("Otro", "", 50, "2026-12-01", "l2")!;
+    const v = (leyendo: Libro[], leidos: Libro[] = []): DatosLectura => ({ version: 2, leyendo, leidos, actual: leyendo[0] ?? null });
+    const celular = v([leerHasta(base, 3, "2026-12-01")]);
+    const pc = v([alternarPagina(base, 7, "2026-12-02"), otro]);
     const r = fusionarLectura(celular, pc);
-    expect(r.actual?.leidas).toEqual([1, 2, 3, 7]);
-    expect(r.actual?.porDia).toEqual({ "2026-12-01": 3, "2026-12-02": 1 });
-    // Si en el otro ya lo terminó, pasa a leídos y deja de ser el actual
-    const terminado = fusionarLectura(celular, { version: 1, actual: null, leidos: [{ ...base, fin: "2026-12-05" }] });
+    expect(r.leyendo.map((l) => l.id)).toEqual(["l1", "l2"]);
+    expect(r.leyendo[0].leidas).toEqual([1, 2, 3, 7]);
+    expect(r.leyendo[0].porDia).toEqual({ "2026-12-01": 3, "2026-12-02": 1 });
+    // Si en el otro ya lo terminó, pasa a leídos y deja de estar en «leyendo»
+    const terminado = fusionarLectura(celular, v([], [{ ...base, fin: "2026-12-05" }]));
+    expect(terminado.leyendo).toEqual([]);
     expect(terminado.actual).toBeNull();
     expect(terminado.leidos.map((l) => l.id)).toEqual(["l1"]);
+  });
+
+  it("migra la versión de un solo libro y entiende a las apps viejas", () => {
+    const viejo = { version: 1, actual: leerHasta(libro(), 2, "2026-12-01"), leidos: [] };
+    const d = migrarLectura(viejo);
+    expect(d.version).toBe(2);
+    expect(d.leyendo.map((l) => l.id)).toEqual(["l1"]);
+    // Una app vieja tacha más páginas en «actual»: se juntan con la lista
+    const mezcla = migrarLectura({ ...d, actual: leerHasta(libro(), 5, "2026-12-02") });
+    expect(mezcla.leyendo[0].leidas).toEqual([1, 2, 3, 4, 5]);
+  });
+
+  it("varios libros a la vez: empezar, guardar, terminar y dejar", () => {
+    const a = nuevoLibro("A", "", 10, "2026-12-01", "a")!;
+    const b = nuevoLibro("B", "", 10, "2026-12-01", "b")!;
+    almacenLectura.guardar(migrarLectura({}));
+    empezarLibro(a);
+    empezarLibro(b);
+    expect(almacenLectura.leer().leyendo.map((l) => l.id)).toEqual(["b", "a"]);
+    guardarLibro(leerHasta(a, 4, "2026-12-02"));
+    expect(almacenLectura.leer().leyendo[1].leidas).toHaveLength(4);
+    terminarLibro("a", "2026-12-03", { estrellas: 5, nota: "" });
+    expect(almacenLectura.leer().leidos[0]).toMatchObject({ id: "a", fin: "2026-12-03", resena: { estrellas: 5 } });
+    dejarLibro("b");
+    expect(almacenLectura.leer().leyendo).toEqual([]);
   });
 });
 
