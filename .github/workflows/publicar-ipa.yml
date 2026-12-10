@@ -1,0 +1,50 @@
+# Agrega a una versión ya publicada (Release) el .ipa de prueba de una compilación de iOS que ya terminó,
+# sin volver a compilar. Se usa a mano: Actions → «Publicar .ipa en una versión» → Run workflow.
+# (La primera vez corre sola al subir este archivo, para la v1.0.18.)
+name: Publicar .ipa en una versión
+
+on:
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Versión publicada (p. ej. v1.0.18)"
+        required: true
+      ejecucion:
+        description: "ID de la ejecución de «App iOS y Mac» que dejó el .ipa"
+        required: true
+  push:
+    branches: [main]
+    paths: [".github/workflows/publicar-ipa.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    env:
+      ETIQUETA: ${{ inputs.etiqueta || 'v1.0.18' }}
+      EJECUCION: ${{ inputs.ejecucion || '48619680629' }}
+    steps:
+      - name: Bajar el .ipa de esa compilación
+        uses: actions/download-artifact@v4
+        with:
+          run-id: ${{ env.EJECUCION }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          pattern: PokuPoku-prueba-sin-firmar-*
+          path: ipa
+          merge-multiple: true
+
+      - name: Nombre con la versión
+        run: |
+          V="${ETIQUETA#v}"
+          mv ipa/PokuPoku-prueba-sin-firmar.ipa "ipa/PokuPoku-$V-iPhone-sin-firmar.ipa"
+          ls -lh ipa
+
+      - name: Agregarlo a la versión publicada
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.ETIQUETA }}
+          files: ipa/*.ipa
+          fail_on_unmatched_files: true

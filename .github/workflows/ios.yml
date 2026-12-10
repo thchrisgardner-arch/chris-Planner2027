@@ -39,7 +39,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # para publicar el .ipa de prueba en la versión (Release) cuando es una etiqueta
 
 concurrency:
   group: ios-${{ github.ref }}
@@ -135,6 +135,17 @@ jobs:
           path: ${{ runner.temp }}/ipa/PokuPoku-prueba-sin-firmar.ipa
           retention-days: 14
           if-no-files-found: error
+
+      - name: Publicar el .ipa de prueba en la versión de GitHub (enlace directo)
+        if: steps.version.outputs.firmar != 'true' && github.ref_type == 'tag'
+        run: |
+          cp "$RUNNER_TEMP/ipa/PokuPoku-prueba-sin-firmar.ipa" "$RUNNER_TEMP/ipa/PokuPoku-${{ steps.version.outputs.version }}-iPhone-sin-firmar.ipa"
+      - if: steps.version.outputs.firmar != 'true' && github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Poku Poku ${{ github.ref_name }}
+          files: ${{ runner.temp }}/ipa/PokuPoku-*-iPhone-sin-firmar.ipa
+          fail_on_unmatched_files: true
 
       - name: Llave de App Store Connect
         if: steps.version.outputs.firmar == 'true'
