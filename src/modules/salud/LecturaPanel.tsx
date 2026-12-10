@@ -496,7 +496,7 @@ function FinDelLibro({ libro, onVolver, onGuardar }: { libro: Libro; onVolver: (
   const p = progreso(libro, today || libro.inicio);
   const caps = libro.capitulos.length;
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <div className="card bg-brand/25 p-5 text-center">
         <Medalla />
         <h2 className="mt-3 text-[20px] font-bold leading-tight">¡Terminaste «{libro.titulo}»!</h2>
@@ -742,7 +742,7 @@ function DetalleLibro({ libro, onVolver, onEditar, onTerminado }: { libro: Libro
   ];
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <Volver onClick={onVolver} />
       <Card>
         <div className="flex items-start gap-3">
@@ -977,7 +977,7 @@ function FichaLeido({ libro, onVolver }: { libro: Libro; onVolver: () => void })
   const [texto, setTexto] = useState(libro.resena?.nota ?? "");
   const [editando, setEditando] = useState(false);
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       <Volver onClick={onVolver} />
       <Card>
         <div className="flex items-start gap-3">
@@ -1117,7 +1117,7 @@ export function LecturaPanel() {
 
   if (!total)
     return (
-      <div className="grid gap-3">
+      <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
         {celebracion}
         <Card>
           <div className="flex flex-col items-center gap-3 py-4 text-center">
@@ -1146,7 +1146,7 @@ export function LecturaPanel() {
   ];
 
   return (
-    <div className="grid gap-3">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3">
       {celebracion}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
