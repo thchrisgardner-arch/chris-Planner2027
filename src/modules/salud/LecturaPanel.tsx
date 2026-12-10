@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
 import { FormModal } from "@/components/ui/FormModal";
+import { Modal } from "@/components/ui/Modal";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { useData } from "@/lib/store/DataProvider";
@@ -316,58 +317,65 @@ function FormLibro({ libro, onClose }: { libro: Libro | null; onClose: () => voi
 
 /* ── Tarjeta para calificar un capítulo ── */
 
+/** Hoja que sube desde abajo para calificar un capítulo: aparece donde estés, sin tener que subir en la lista */
 function CalificarCapitulo({ numero, inicial, onGuardar, onSaltar }: { numero: number; inicial: Resena | null; onGuardar: (r: Resena | null) => void; onSaltar: () => void }) {
   const [estrellas, setEstrellas] = useState(inicial?.estrellas ?? 0);
   const [nota, setNota] = useState(inicial?.nota ?? "");
-  const [conNota, setConNota] = useState(!!inicial?.nota);
+  // La nota se abre al tocarla: así el teclado no salta solo al abrir la hoja
+  const [conNota, setConNota] = useState(false);
+  const notaRef = useRef<HTMLTextAreaElement>(null);
   return (
-    <div className="card bg-warm p-4" role="group" aria-label={`Calificar el capítulo ${numero}`}>
-      <p className="text-[14.5px] font-bold">{inicial ? `Tu reseña del cap. ${numero}` : `Terminaste el cap. ${numero} · ¿Qué te pareció?`}</p>
-      <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <Estrellas
-          valor={estrellas}
-          tam={22}
-          etiqueta={`Estrellas del capítulo ${numero}`}
-          onChange={(n) => {
-            setEstrellas(n);
-            if (!conNota) onGuardar({ estrellas: n, nota: "" });
-          }}
-        />
-        <div className="flex gap-1">
-          {!conNota ? (
-            <Button size="sm" variant="ghost" onClick={() => setConNota(true)}>
-              <Plus size={15} /> Nota
+    <Modal
+      open
+      size="sm"
+      onClose={onSaltar}
+      title={inicial ? `Capítulo ${numero}` : `¡Terminaste el capítulo ${numero}!`}
+      description={inicial ? "Cambia tu calificación o tu nota." : "¿Qué te pareció?"}
+      footer={
+        <>
+          {inicial ? (
+            <Button variant="ghost" className="mr-auto" onClick={() => onGuardar(null)}>
+              Borrar
             </Button>
           ) : null}
-          <Button size="sm" variant="ghost" onClick={onSaltar}>
-            {inicial ? "Cerrar" : "Saltar"}
+          <Button variant="secondary" onClick={onSaltar}>
+            {inicial ? "Cerrar" : "Ahora no"}
           </Button>
+          <Button variant="primary" data-autofocus={estrellas ? true : undefined} disabled={!estrellas} onClick={() => onGuardar({ estrellas, nota })}>
+            <Check size={17} /> Guardar
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
+        <div className="flex justify-center">
+          <Estrellas valor={estrellas} tam={36} etiqueta={`Estrellas del capítulo ${numero}`} onChange={setEstrellas} />
         </div>
-      </div>
-      {conNota ? (
-        <div className="mt-2 grid gap-2">
+        {conNota ? (
           <textarea
+            ref={notaRef}
             value={nota}
             onChange={(e) => setNota(e.target.value)}
-            rows={2}
+            rows={3}
             maxLength={2000}
             placeholder="¿Qué te gustó o qué pasó en este capítulo?"
             aria-label={`Nota del capítulo ${numero}`}
-            className="focus-ring w-full resize-none rounded-[14px] bg-bg p-3 text-[14px] outline-none"
+            className="focus-ring w-full resize-none rounded-[14px] bg-card p-3 text-[14px] outline-none"
           />
-          <div className="flex justify-end gap-2">
-            {inicial ? (
-              <Button size="sm" variant="ghost" onClick={() => onGuardar(null)}>
-                Borrar reseña
-              </Button>
-            ) : null}
-            <Button size="sm" variant="primary" onClick={() => (estrellas ? onGuardar({ estrellas, nota }) : undefined)} disabled={!estrellas}>
-              Guardar
-            </Button>
-          </div>
-        </div>
-      ) : null}
-    </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setConNota(true);
+              setTimeout(() => notaRef.current?.focus(), 0);
+            }}
+            className={cn("focus-ring w-full cursor-pointer rounded-[14px] bg-card p-3 text-left text-[14px] hover:bg-elev", nota ? "line-clamp-3 italic" : "text-dim")}
+          >
+            {nota || "Una nota corta (opcional)…"}
+          </button>
+        )}
+      </div>
+    </Modal>
   );
 }
 
@@ -817,8 +825,7 @@ function DetalleLibro({ libro, onVolver, onEditar, onTerminado }: { libro: Libro
           inicial={libro.resenasCap[String(calificar)] ?? null}
           onGuardar={(r) => {
             guardarLibro(resenarCapitulo(libro, calificar, r));
-            if (!r || r.nota || libro.resenasCap[String(calificar)]) setCalificar(null);
-            else setTimeout(() => setCalificar((c) => (c === calificar ? null : c)), 900);
+            setCalificar(null);
           }}
           onSaltar={() => setCalificar(null)}
         />
