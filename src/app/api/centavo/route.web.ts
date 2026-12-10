@@ -71,12 +71,14 @@ const SISTEMA_CONTENIDO = `${BASE_FUENTES}
 Tarea: arma un sistema de contenido con las plataformas que elige la persona (si no elige, máximo 3 que encajen con sus horas). Para cada plataforma: frecuencia realista para sus horas a la semana y formato. Cómo reutilizar una pieza en varias plataformas. El flujo: cómo cada fuente alimenta a las otras (por ejemplo contenido → lista de correo → producto → clientes que recomiendan), con 3 a 7 conexiones. Y las tareas del primer mes.`;
 
 const SISTEMA_CAPITULOS = `Eres un bibliotecario experto. Te dan el título, el autor y las páginas de un libro que alguien empieza a leer (puede estar en español, traducido).
-Tarea: identifica el libro y di cuántos capítulos numerados tiene su texto principal.
+Tarea: identifica el libro y di cuántos capítulos tiene su texto principal.
 Reglas:
-- Cuenta solo los capítulos numerados del cuerpo del libro. No cuentes prólogo, epílogo, interludios, apéndices, agradecimientos ni partes o libros que agrupan capítulos.
+- Cuenta los capítulos del cuerpo del libro, tengan número, título o solo un separador (por ejemplo, «Cien años de soledad» tiene 20 capítulos sin número). No cuentes prólogo, epílogo, interludios, apéndices, agradecimientos ni las partes o libros que agrupan capítulos.
+- Si puedes, verifica el número buscando en Google (índice del libro, Wikipedia, wikis de la saga).
 - Si es parte de una saga, responde por ese volumen concreto (usa las páginas para distinguir ediciones o volúmenes divididos).
 - Si no conoces el libro con seguridad o no sabes cuántos capítulos tiene, responde conocido=false y capitulos=0. Nunca inventes un número.
-- libro: el título original y el autor tal como identificaste el libro.`;
+- libro: el título original y el autor tal como identificaste el libro.
+Responde solo con un objeto JSON, sin texto alrededor: {"conocido": boolean, "capitulos": entero, "libro": texto, "confianza": "alta" | "media" | "baja"}.`;
 
 const S = { type: "string" } as const;
 const N = { type: "integer" } as const;
@@ -304,7 +306,8 @@ async function capitulosGemini(request: Request, datos: unknown) {
   const libro = { titulo: String(limpios.titulo).slice(0, 200), autor: String(limpios.autor ?? "").slice(0, 120), paginas: Number(limpios.paginas) || undefined };
   const fin = Date.now() + 50_000;
   let ultimo = { estado: 0, detalle: "" };
-  for (const modelo of modelos) {
+  const intentos = modelos.flatMap((modelo) => [{ modelo, conBusqueda: true }, { modelo, conBusqueda: false }]);
+  for (const { modelo, conBusqueda } of intentos) {
     if (Date.now() > fin) break;
     try {
       const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
@@ -313,7 +316,8 @@ async function capitulosGemini(request: Request, datos: unknown) {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: SISTEMA_CAPITULOS }] },
           contents: [{ role: "user", parts: [{ text: `Libro (JSON):\n${JSON.stringify(libro)}` }] }],
-          generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI },
+          // Con búsqueda de Google para verificar el número (la respuesta llega como texto con el JSON)
+          ...(conBusqueda ? { tools: [{ google_search: {} }], generationConfig: { temperature: 0 } } : { generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI } }),
         }),
         signal: AbortSignal.timeout(Math.max(5_000, Math.min(25_000, fin - Date.now()))),
       });
@@ -321,14 +325,15 @@ async function capitulosGemini(request: Request, datos: unknown) {
         // Detalle corto de Google para diagnosticar (nunca incluye la clave)
         const detalle = ((await r.text().catch(() => "")) || "").slice(0, 300);
         console.error("[capitulos] Gemini", modelo, r.status, detalle);
-        if (r.status === 401 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida.", detalle }, { status: 503 });
+        if (r.status === 403 && !conBusqueda) return Response.json({ error: "La clave de la IA no es válida.", detalle }, { status: 503 });
         ultimo = { estado: r.status, detalle };
         continue;
       }
       const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
       const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
       try {
-        return Response.json({ resultado: JSON.parse(texto), modelo }, { headers: { "cache-control": "no-store" } });
+        const json = texto.slice(texto.indexOf("{"), texto.lastIndexOf("}") + 1);
+        return Response.json({ resultado: JSON.parse(json), modelo, conBusqueda }, { headers: { "cache-control": "no-store" } });
       } catch {
         ultimo = { estado: 502, detalle: "respuesta sin JSON" };
       }
