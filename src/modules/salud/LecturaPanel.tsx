@@ -78,7 +78,7 @@ function Estrellas({ valor, onChange, tam = 18, etiqueta = "Calificación" }: { 
     return (
       <span className="inline-flex gap-0.5" aria-label={`${valor} de 5 estrellas`}>
         {[1, 2, 3, 4, 5].map((n) => (
-          <Star key={n} size={tam} strokeWidth={1.8} className={n <= valor ? "fill-fg text-fg" : "text-line-strong"} aria-hidden />
+          <Star key={n} size={tam} strokeWidth={1.8} className={n <= valor ? "fill-[#f5b301] text-[#f5b301]" : "text-line-strong"} aria-hidden />
         ))}
       </span>
     );
@@ -94,7 +94,7 @@ function Estrellas({ valor, onChange, tam = 18, etiqueta = "Calificación" }: { 
           onClick={() => onChange(n)}
           className="focus-ring grid h-11 w-11 cursor-pointer place-items-center rounded-full hover:bg-elev"
         >
-          <Star size={tam} strokeWidth={1.8} className={n <= valor ? "fill-fg text-fg" : "text-line-strong"} aria-hidden />
+          <Star size={tam} strokeWidth={1.8} className={n <= valor ? "fill-[#f5b301] text-[#f5b301]" : "text-line-strong"} aria-hidden />
         </button>
       ))}
     </span>
@@ -469,7 +469,7 @@ function TarjetasDestacadas({ tarjetas, compacto = false }: { tarjetas: Destacad
             </span>
             <p className={cn("num mt-3 font-light leading-none", compacto ? "text-[22px]" : "text-[28px]")}>
               {t.cifra}
-              {t.tipo === "promedio" ? <Star size={compacto ? 14 : 16} strokeWidth={1.8} className="ml-1 inline fill-fg align-baseline" aria-label="estrellas" /> : null}
+              {t.tipo === "promedio" ? <Star size={compacto ? 14 : 16} strokeWidth={1.8} className="ml-1 inline fill-[#f5b301] text-[#f5b301] align-baseline" aria-label="estrellas" /> : null}
             </p>
             <p className="mt-1.5 text-[13px] font-medium leading-tight">{t.titulo}</p>
             {t.detalle ? <p className="mt-1 line-clamp-2 text-[12px] leading-snug text-muted">{t.detalle}</p> : null}
