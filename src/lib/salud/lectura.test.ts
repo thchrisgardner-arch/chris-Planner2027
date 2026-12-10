@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarPagina, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, nuevoLibro, progreso } from "./lectura";
+import { alternarPagina, cambiarCapitulos, capitulosDe, capitulosRecienCompletos, destacados, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, moverCapitulo, nuevoLibro, progreso, repartirCapitulos, resenarCapitulo } from "./lectura";
 import type { Habit } from "@/types/db";
 
 const libro = () => nuevoLibro("  Cien años de soledad ", "García Márquez", 10, "2026-12-01", "l1")!;
@@ -60,5 +60,49 @@ describe("Mi libro", () => {
     const terminado = fusionarLectura(celular, { version: 1, actual: null, leidos: [{ ...base, fin: "2026-12-05" }] });
     expect(terminado.actual).toBeNull();
     expect(terminado.leidos.map((l) => l.id)).toEqual(["l1"]);
+  });
+});
+
+describe("Capítulos, reseñas y destacados", () => {
+  const conCaps = () => nuevoLibro("Libro", "", 100, "2026-12-01", "c1", { capitulos: 4, portada: "https://covers.openlibrary.org/b/id/1-M.jpg" })!;
+
+  it("reparte las páginas y arma los capítulos", () => {
+    expect(repartirCapitulos(100, 4)).toEqual([1, 26, 51, 76]);
+    expect(repartirCapitulos(3, 10)).toEqual([1, 2, 3]);
+    const l = conCaps();
+    expect(l.portada).toContain("https://");
+    expect(capitulosDe(l).map((c) => [c.desde, c.hasta])).toEqual([[1, 25], [26, 50], [51, 75], [76, 100]]);
+  });
+
+  it("detecta el capítulo recién completado y permite moverlo", () => {
+    const a = conCaps();
+    const b = leerHasta(a, 25, "2026-12-01");
+    expect(capitulosRecienCompletos(a, b)).toEqual([1]);
+    expect(moverCapitulo(b, 2, 30).capitulos).toEqual([1, 30, 51, 76]);
+    expect(moverCapitulo(b, 2, 60)).toBe(b);
+    expect(moverCapitulo(b, 1, 5)).toBe(b);
+  });
+
+  it("guarda reseñas válidas y descarta las malas", () => {
+    let l = resenarCapitulo(conCaps(), 2, { estrellas: 5, nota: " genial " });
+    expect(l.resenasCap["2"]).toEqual({ estrellas: 5, nota: "genial" });
+    l = resenarCapitulo(l, 3, { estrellas: 9, nota: "" });
+    expect(l.resenasCap["3"]).toBeUndefined();
+    expect(cambiarCapitulos(l, 1).resenasCap).toEqual({});
+    expect(migrarLectura({ actual: { ...l, portada: "javascript:alert(1)" } }).actual?.portada).toBeNull();
+  });
+
+  it("los destacados salen de las reseñas y del ritmo", () => {
+    let l = conCaps();
+    l = resenarCapitulo(l, 1, { estrellas: 3, nota: "" });
+    l = resenarCapitulo(l, 2, { estrellas: 5, nota: "el mejor" });
+    l = { ...l, porDia: { "2026-12-01": 10, "2026-12-02": 10, "2026-12-03": 40, "2026-12-04": 40 }, fin: "2026-12-04" };
+    const d = destacados(l, "2026-12-04");
+    expect(d.dias).toBe(4);
+    expect(d.pocasResenas).toBe(false);
+    expect(d.tarjetas[0]).toMatchObject({ tipo: "favorito", cifra: "Cap. 2", detalle: "«el mejor»" });
+    expect(d.tarjetas.map((t) => t.tipo)).toEqual(["favorito", "promedio", "mejorDia", "racha"]);
+    expect(d.tarjetas[2].cifra).toBe("40");
+    expect(destacados(nuevoLibro("X", "", 5, "2026-12-01", "x")!, "2026-12-01").pocasResenas).toBe(true);
   });
 });

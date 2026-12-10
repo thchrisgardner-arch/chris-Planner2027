@@ -18,6 +18,20 @@ export interface Libro {
   porDia: Record<string, number>;
   inicio: string;
   fin: string | null;
+  /** Portada del catálogo (Open Library), solo https */
+  portada: string | null;
+  /** Página donde empieza cada capítulo (la primera siempre es 1). Vacío: libro sin capítulos */
+  capitulos: number[];
+  /** Reseña de cada capítulo (número de capítulo → estrellas y nota) */
+  resenasCap: Record<string, Resena>;
+  /** Reseña del libro al terminarlo */
+  resena: Resena | null;
+}
+
+export interface Resena {
+  /** 1 a 5 */
+  estrellas: number;
+  nota: string;
 }
 
 export interface DatosLectura {
@@ -27,7 +41,26 @@ export interface DatosLectura {
 }
 
 export const MAX_PAGINAS = 3000;
+export const MAX_CAPITULOS = 300;
 const vacio = (): DatosLectura => ({ version: 1, actual: null, leidos: [] });
+
+function limpiarResena(x: unknown): Resena | null {
+  if (!x || typeof x !== "object") return null;
+  const r = x as Record<string, unknown>;
+  const estrellas = Math.round(Number(r.estrellas));
+  if (!Number.isFinite(estrellas) || estrellas < 1 || estrellas > 5) return null;
+  return { estrellas, nota: typeof r.nota === "string" ? r.nota.trim().slice(0, 2000) : "" };
+}
+
+/** Comienzos de capítulo válidos: enteros únicos dentro del libro, ordenados y empezando en 1 */
+function limpiarCapitulos(x: unknown, paginas: number): number[] {
+  if (!Array.isArray(x) || !x.length) return [];
+  const set = new Set((x as unknown[]).map(Number).filter((n) => Number.isInteger(n) && n >= 1 && n <= paginas));
+  set.add(1);
+  return [...set].sort((a, b) => a - b).slice(0, MAX_CAPITULOS);
+}
+
+const portadaValida = (x: unknown) => (typeof x === "string" && /^https:\/\/[^\s"'<>]+$/.test(x) ? x : null);
 
 function limpiarLibro(x: unknown): Libro | null {
   if (!x || typeof x !== "object") return null;
@@ -49,7 +82,21 @@ function limpiarLibro(x: unknown): Libro | null {
     porDia,
     inicio: typeof l.inicio === "string" ? l.inicio : "",
     fin: typeof l.fin === "string" ? l.fin : null,
+    portada: portadaValida(l.portada),
+    capitulos: limpiarCapitulos(l.capitulos, tope),
+    resenasCap: limpiarResenasCap(l.resenasCap),
+    resena: limpiarResena(l.resena),
   };
+}
+
+function limpiarResenasCap(x: unknown): Record<string, Resena> {
+  const out: Record<string, Resena> = {};
+  if (x && typeof x === "object")
+    for (const [k, v] of Object.entries(x as Record<string, unknown>)) {
+      const r = limpiarResena(v);
+      if (r && /^\d+$/.test(k)) out[k] = r;
+    }
+  return out;
 }
 
 export function migrarLectura(c: Record<string, unknown>): DatosLectura {
@@ -66,8 +113,176 @@ export const almacenLectura = crearAlmacen<DatosLectura>("lifeos:lectura", vacio
 const PALABRAS = /\bleer|lectura|libro|leyendo/i;
 export const habitoDeLectura = (habits: Habit[]) => habits.find((h) => PALABRAS.test(h.name)) ?? null;
 
-export function nuevoLibro(titulo: string, autor: string, paginas: number, hoy: string, id = `libro-${Date.now().toString(36)}`): Libro | null {
-  return limpiarLibro({ id, titulo, autor, paginas, leidas: [], porDia: {}, inicio: hoy, fin: null });
+export function nuevoLibro(
+  titulo: string,
+  autor: string,
+  paginas: number,
+  hoy: string,
+  id = `libro-${Date.now().toString(36)}`,
+  extra: { portada?: string | null; capitulos?: number; inicios?: number[] | null } = {},
+): Libro | null {
+  const n = Math.round(Number(paginas));
+  return limpiarLibro({
+    id,
+    titulo,
+    autor,
+    paginas,
+    leidas: [],
+    porDia: {},
+    inicio: hoy,
+    fin: null,
+    portada: extra.portada ?? null,
+    capitulos: extra.inicios && extra.inicios.length === extra.capitulos ? extra.inicios : extra.capitulos ? repartirCapitulos(n, extra.capitulos) : [],
+  });
+}
+
+/* ── Capítulos ── */
+
+/** Reparte las páginas por igual: dónde empieza cada uno de los n capítulos */
+export function repartirCapitulos(paginas: number, n: number): number[] {
+  const cuantos = Math.min(Math.max(0, Math.round(n)), MAX_CAPITULOS, Math.max(0, paginas));
+  if (cuantos < 2) return cuantos === 1 ? [1] : [];
+  return Array.from({ length: cuantos }, (_, i) => Math.floor((i * paginas) / cuantos) + 1);
+}
+
+export interface Capitulo {
+  /** 1, 2, 3… */
+  numero: number;
+  desde: number;
+  hasta: number;
+  paginas: number;
+  leidas: number;
+  completo: boolean;
+}
+
+export function capitulosDe(l: Libro): Capitulo[] {
+  const set = new Set(l.leidas);
+  return l.capitulos.map((desde, i) => {
+    const hasta = (l.capitulos[i + 1] ?? l.paginas + 1) - 1;
+    let leidas = 0;
+    for (let p = desde; p <= hasta; p++) if (set.has(p)) leidas++;
+    const paginas = hasta - desde + 1;
+    return { numero: i + 1, desde, hasta, paginas, leidas, completo: leidas === paginas };
+  });
+}
+
+/** Capítulos que quedaron completos con este cambio (para preguntar qué le parecieron) */
+export function capitulosRecienCompletos(antes: Libro, despues: Libro): number[] {
+  const a = capitulosDe(antes);
+  return capitulosDe(despues)
+    .filter((c, i) => c.completo && !a[i]?.completo)
+    .map((c) => c.numero);
+}
+
+/** Cambia la página donde empieza un capítulo (el 1 siempre empieza en la página 1) */
+export function moverCapitulo(l: Libro, numero: number, desde: number): Libro {
+  if (numero < 2 || numero > l.capitulos.length) return l;
+  const anterior = l.capitulos[numero - 2];
+  const siguiente = l.capitulos[numero] ?? l.paginas + 1;
+  const p = Math.round(desde);
+  if (!(p > anterior && p < siguiente)) return l;
+  const capitulos = [...l.capitulos];
+  capitulos[numero - 1] = p;
+  return { ...l, capitulos };
+}
+
+/** Pone otra cantidad de capítulos, repartidos por igual (las reseñas de capítulos que ya no existan se quitan) */
+export function cambiarCapitulos(l: Libro, n: number): Libro {
+  const capitulos = repartirCapitulos(l.paginas, n);
+  const resenasCap = Object.fromEntries(Object.entries(l.resenasCap).filter(([k]) => Number(k) <= capitulos.length));
+  return { ...l, capitulos, resenasCap };
+}
+
+export function resenarCapitulo(l: Libro, numero: number, r: Resena | null): Libro {
+  const resenasCap = { ...l.resenasCap };
+  const limpia = limpiarResena(r);
+  if (limpia) resenasCap[String(numero)] = limpia;
+  else delete resenasCap[String(numero)];
+  return { ...l, resenasCap };
+}
+
+/* ── Lo más destacado al terminar ── */
+
+const corto = (s: string, n = 70) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+
+/** Racha más larga de días seguidos leyendo */
+function mejorRacha(dias: string[]): number {
+  let mejor = 0;
+  let racha = 0;
+  let previo: string | null = null;
+  for (const d of [...dias].sort()) {
+    racha = previo && addDays(previo, 1) === d ? racha + 1 : 1;
+    mejor = Math.max(mejor, racha);
+    previo = d;
+  }
+  return mejor;
+}
+
+/** Una tarjeta de «Lo más destacado» */
+export interface Destacado {
+  /** Para elegir ícono y color */
+  tipo: "favorito" | "menos" | "promedio" | "acelero" | "freno" | "mejorDia" | "racha" | "duracion";
+  /** Lo grande: «Cap. 8», «4,6», «669» */
+  cifra: string;
+  /** Qué es la cifra */
+  titulo: string;
+  /** Línea extra opcional (la nota que escribió, las estrellas…) */
+  detalle?: string;
+}
+
+export interface Destacados {
+  dias: number;
+  tarjetas: Destacado[];
+  /** Pocas reseñas de capítulos: el resumen se apoya en el ritmo */
+  pocasResenas: boolean;
+}
+
+const coma = (n: number) => n.toFixed(1).replace(".", ",");
+
+/**
+ * Resumen corto de cómo fue la lectura, hecho con lo que la persona anotó (reseñas de capítulos y ritmo).
+ * No inventa nada del contenido del libro.
+ */
+export function destacados(l: Libro, hoy: string): Destacados {
+  const tarjetas: Destacado[] = [];
+  const fin = l.fin ?? hoy;
+  const dias = l.inicio ? Math.max(1, Math.round((parseISO(fin).getTime() - parseISO(l.inicio).getTime()) / 86400000) + 1) : Object.keys(l.porDia).length || 1;
+  const resenas = Object.entries(l.resenasCap)
+    .map(([k, r]) => ({ cap: Number(k), ...r }))
+    .sort((a, b) => a.cap - b.cap);
+
+  if (resenas.length) {
+    const max = Math.max(...resenas.map((r) => r.estrellas));
+    const fav = resenas.filter((r) => r.estrellas === max).sort((a, b) => b.nota.length - a.nota.length)[0];
+    tarjetas.push({ tipo: "favorito", cifra: `Cap. ${fav.cap}`, titulo: "Tu capítulo favorito", detalle: fav.nota ? `«${corto(fav.nota, 60)}»` : `${fav.estrellas} de 5 estrellas` });
+    if (resenas.length >= 2) {
+      const prom = resenas.reduce((s, r) => s + r.estrellas, 0) / resenas.length;
+      tarjetas.push({ tipo: "promedio", cifra: coma(prom), titulo: "Estrellas en promedio", detalle: `${resenas.length} capítulos calificados` });
+    }
+    const min = Math.min(...resenas.map((r) => r.estrellas));
+    if (resenas.length >= 3 && max - min >= 2) {
+      const peor = resenas.find((r) => r.estrellas === min)!;
+      tarjetas.push({ tipo: "menos", cifra: `Cap. ${peor.cap}`, titulo: "El que menos te gustó", detalle: peor.nota ? `«${corto(peor.nota, 60)}»` : `${peor.estrellas} de 5 estrellas` });
+    }
+  }
+
+  const fechas = Object.keys(l.porDia).sort();
+  if (fechas.length) {
+    const top = fechas.reduce((m, f) => (l.porDia[f] > l.porDia[m] ? f : m), fechas[0]);
+    if (l.porDia[top] >= 10) tarjetas.push({ tipo: "mejorDia", cifra: l.porDia[top].toLocaleString("es-CO"), titulo: "Páginas en tu mejor día" });
+    const racha = mejorRacha(fechas);
+    if (racha >= 3) tarjetas.push({ tipo: "racha", cifra: String(racha), titulo: "Días seguidos leyendo" });
+  }
+  if (fechas.length >= 2) {
+    const mitad = Math.ceil(fechas.length / 2);
+    const suma = (fs: string[]) => fs.reduce((s, f) => s + l.porDia[f], 0) / fs.length;
+    const a = suma(fechas.slice(0, mitad));
+    const b = suma(fechas.slice(mitad));
+    if (b > a * 1.25) tarjetas.push({ tipo: "acelero", cifra: `×${coma(b / a)}`, titulo: "Más rápido al final", detalle: "El libro te fue atrapando" });
+    else if (a > b * 1.25) tarjetas.push({ tipo: "freno", cifra: `×${coma(a / b)}`, titulo: "Más rápido al inicio", detalle: "Arrancaste con todo" });
+  }
+  tarjetas.push({ tipo: "duracion", cifra: String(dias), titulo: dias === 1 ? "Día para terminarlo" : "Días para terminarlo" });
+  return { dias, tarjetas: tarjetas.slice(0, 4), pocasResenas: resenas.length < 2 };
 }
 
 /** Ajusta lo leído hoy con la diferencia de páginas (nunca baja de 0) */
@@ -137,11 +352,13 @@ export function progreso(l: Libro, hoy: string): Progreso {
 
 export const empezarLibro = (l: Libro) => almacenLectura.cambiar((d) => ({ ...d, actual: l }));
 export const guardarLibro = (l: Libro) => almacenLectura.cambiar((d) => ({ ...d, actual: l }));
-export const editarLibro = (cambios: { titulo?: string; autor?: string; paginas?: number }) =>
+export const editarLibro = (cambios: { titulo?: string; autor?: string; paginas?: number; portada?: string | null }) =>
   almacenLectura.cambiar((d) => (d.actual ? { ...d, actual: limpiarLibro({ ...d.actual, ...cambios }) ?? d.actual } : d));
-/** Pasa el libro actual a «Libros leídos» */
-export const terminarLibro = (hoy: string) =>
-  almacenLectura.cambiar((d) => (d.actual ? { ...d, actual: null, leidos: [{ ...d.actual, fin: hoy }, ...d.leidos] } : d));
+/** Pasa el libro actual a «Libros leídos» (con su reseña, si la escribió) */
+export const terminarLibro = (hoy: string, resena: Resena | null = null) =>
+  almacenLectura.cambiar((d) =>
+    d.actual ? { ...d, actual: null, leidos: [{ ...d.actual, fin: hoy, resena: limpiarResena(resena) ?? d.actual.resena }, ...d.leidos] } : d,
+  );
 /** Deja el libro sin terminar (no pasa a leídos) */
 export const dejarLibro = () => almacenLectura.cambiar((d) => ({ ...d, actual: null }));
 
@@ -158,7 +375,15 @@ export function fusionarLectura(local: DatosLectura, remoto: DatosLectura): Dato
     const leidas = [...new Set([...a.actual.leidas, ...b.actual.leidas])].sort((x, y) => x - y);
     const porDia: Record<string, number> = { ...b.actual.porDia };
     for (const [f, n] of Object.entries(a.actual.porDia)) porDia[f] = Math.max(porDia[f] ?? 0, n);
-    actual = { ...a.actual, leidas, porDia };
+    actual = {
+      ...a.actual,
+      leidas,
+      porDia,
+      portada: a.actual.portada ?? b.actual.portada,
+      capitulos: a.actual.capitulos.length ? a.actual.capitulos : b.actual.capitulos,
+      resenasCap: { ...b.actual.resenasCap, ...a.actual.resenasCap },
+      resena: a.actual.resena ?? b.actual.resena,
+    };
   } else if (!a.actual && b.actual && !leidos.has(b.actual.id)) {
     actual = b.actual;
   }

@@ -70,6 +70,14 @@ Tarea: diseña el plan para crear y vender el producto o servicio que te dan (cu
 const SISTEMA_CONTENIDO = `${BASE_FUENTES}
 Tarea: arma un sistema de contenido con las plataformas que elige la persona (si no elige, máximo 3 que encajen con sus horas). Para cada plataforma: frecuencia realista para sus horas a la semana y formato. Cómo reutilizar una pieza en varias plataformas. El flujo: cómo cada fuente alimenta a las otras (por ejemplo contenido → lista de correo → producto → clientes que recomiendan), con 3 a 7 conexiones. Y las tareas del primer mes.`;
 
+const SISTEMA_CAPITULOS = `Eres un bibliotecario experto. Te dan el título, el autor y las páginas de un libro que alguien empieza a leer (puede estar en español, traducido).
+Tarea: identifica el libro y di cuántos capítulos numerados tiene su texto principal.
+Reglas:
+- Cuenta solo los capítulos numerados del cuerpo del libro. No cuentes prólogo, epílogo, interludios, apéndices, agradecimientos ni partes o libros que agrupan capítulos.
+- Si es parte de una saga, responde por ese volumen concreto (usa las páginas para distinguir ediciones o volúmenes divididos).
+- Si no conoces el libro con seguridad o no sabes cuántos capítulos tiene, responde conocido=false y capitulos=0. Nunca inventes un número.
+- libro: el título original y el autor tal como identificaste el libro.`;
+
 const S = { type: "string" } as const;
 const N = { type: "integer" } as const;
 const obj = (props: Record<string, unknown>) => ({ type: "object", properties: props, required: Object.keys(props), additionalProperties: false });
@@ -103,6 +111,7 @@ const ESQUEMAS = {
     entrega: S,
     mantenimiento: S,
   }),
+  capitulos: obj({ conocido: { type: "boolean" }, capitulos: { type: "integer" }, libro: { type: "string" }, confianza: { type: "string", enum: ["alta", "media", "baja"] } }),
   contenido: obj({
     plataformas: { type: "array", items: obj({ nombre: S, frecuencia: S, formato: S }) },
     reutilizar: { type: "array", items: S },
@@ -110,7 +119,7 @@ const ESQUEMAS = {
     primerMes: { type: "array", items: S },
   }),
 };
-const SISTEMAS_JSON = { ideas: SISTEMA_IDEAS, producto: SISTEMA_PRODUCTO, contenido: SISTEMA_CONTENIDO } as const;
+const SISTEMAS_JSON = { ideas: SISTEMA_IDEAS, producto: SISTEMA_PRODUCTO, contenido: SISTEMA_CONTENIDO, capitulos: SISTEMA_CAPITULOS } as const;
 type ModoJson = keyof typeof SISTEMAS_JSON;
 
 let cliente: Anthropic | null = null;
@@ -125,6 +134,7 @@ const CUPOS = {
  * POST /api/centavo  { pregunta, resumen, tono } → { frase }
  *                    { modo: "salario" | "idea", datos } → { frase }  (herramientas con IA)
  *                    { modo: "ideas" | "producto" | "contenido", datos } → { resultado }  (nuevas fuentes, JSON)
+ *                    { modo: "capitulos", datos: { titulo, autor, paginas } } → { resultado }  (Lectura: cuántos capítulos tiene)
  */
 export async function POST(request: Request) {
   if (!process.env.ANTHROPIC_API_KEY) {
@@ -144,7 +154,7 @@ export async function POST(request: Request) {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });
   }
   if (cuerpo.modo === "salario" || cuerpo.modo === "idea") return herramienta(cuerpo.modo, cuerpo.datos);
-  if (cuerpo.modo === "ideas" || cuerpo.modo === "producto" || cuerpo.modo === "contenido") return herramientaJson(cuerpo.modo, cuerpo.datos);
+  if (cuerpo.modo === "ideas" || cuerpo.modo === "producto" || cuerpo.modo === "contenido" || cuerpo.modo === "capitulos") return herramientaJson(cuerpo.modo, cuerpo.datos);
   const pregunta = typeof cuerpo.pregunta === "string" ? cuerpo.pregunta.trim().slice(0, 300) : "";
   const resumen = JSON.stringify(cuerpo.resumen ?? null);
   if (!pregunta || resumen.length > 20_000) return Response.json({ error: "Pedido inválido." }, { status: 400 });
