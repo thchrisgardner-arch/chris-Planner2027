@@ -296,39 +296,47 @@ async function capitulosGemini(request: Request, datos: unknown) {
   if (!limpios || typeof limpios.titulo !== "string") return Response.json({ error: "Faltan datos." }, { status: 400 });
   const cupo = await consumirCupo(contadorServidor(), "capitulos", clienteDe(request), CUPOS_CAPITULOS);
   if (!cupo.ok) return Response.json({ error: "Muchas búsquedas seguidas. Prueba más tarde." }, { status: 429, headers: { "retry-after": String(cupo.reintentarEn) } });
-  const modelo = process.env.GEMINI_MODEL || "gemini-flash-latest";
+  // Si un modelo está saturado (pasa seguido en el plan gratis) se prueba el siguiente
+  const modelos = (process.env.GEMINI_MODEL || "gemini-flash-latest,gemini-flash-lite-latest,gemini-2.5-flash,gemini-2.5-flash-lite")
+    .split(",")
+    .map((m) => m.trim())
+    .filter(Boolean);
   const libro = { titulo: String(limpios.titulo).slice(0, 200), autor: String(limpios.autor ?? "").slice(0, 120), paginas: Number(limpios.paginas) || undefined };
-  try {
-    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-goog-api-key": llave },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: SISTEMA_CAPITULOS }] },
-        contents: [{ role: "user", parts: [{ text: `Libro (JSON):\n${JSON.stringify(libro)}` }] }],
-        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI },
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
-    if (!r.ok) {
-      // Detalle corto de Google para diagnosticar (nunca incluye la clave)
-      const detalle = ((await r.text().catch(() => "")) || "").slice(0, 300);
-      console.error("[capitulos] Gemini", r.status, detalle);
-      if (r.status === 429) return Response.json({ error: "La IA gratis llegó a su límite. Prueba más tarde.", detalle }, { status: 429 });
-      if (r.status === 401 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida.", detalle }, { status: 503 });
-      return Response.json({ error: "La IA no respondió.", detalle, estado: r.status }, { status: 502 });
-    }
-    const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-    const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
-    let resultado: unknown;
+  const fin = Date.now() + 50_000;
+  let ultimo = { estado: 0, detalle: "" };
+  for (const modelo of modelos) {
+    if (Date.now() > fin) break;
     try {
-      resultado = JSON.parse(texto);
-    } catch {
-      return Response.json({ error: "La IA no respondió." }, { status: 502 });
+      const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-goog-api-key": llave },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: SISTEMA_CAPITULOS }] },
+          contents: [{ role: "user", parts: [{ text: `Libro (JSON):\n${JSON.stringify(libro)}` }] }],
+          generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI },
+        }),
+        signal: AbortSignal.timeout(Math.max(5_000, Math.min(25_000, fin - Date.now()))),
+      });
+      if (!r.ok) {
+        // Detalle corto de Google para diagnosticar (nunca incluye la clave)
+        const detalle = ((await r.text().catch(() => "")) || "").slice(0, 300);
+        console.error("[capitulos] Gemini", modelo, r.status, detalle);
+        if (r.status === 401 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida.", detalle }, { status: 503 });
+        ultimo = { estado: r.status, detalle };
+        continue;
+      }
+      const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+      const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+      try {
+        return Response.json({ resultado: JSON.parse(texto), modelo }, { headers: { "cache-control": "no-store" } });
+      } catch {
+        ultimo = { estado: 502, detalle: "respuesta sin JSON" };
+      }
+    } catch (e) {
+      ultimo = { estado: 0, detalle: e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "desconocido" };
+      console.error("[capitulos] sin conexión", modelo, ultimo.detalle);
     }
-    return Response.json({ resultado, modelo }, { headers: { "cache-control": "no-store" } });
-  } catch (e) {
-    const detalle = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "desconocido";
-    console.error("[capitulos] sin conexión", detalle);
-    return Response.json({ error: "No se pudo conectar con la IA.", detalle }, { status: 502 });
   }
+  if (ultimo.estado === 429 || ultimo.estado === 503) return Response.json({ error: "La IA gratis está ocupada. Prueba en un momento.", ...ultimo }, { status: 503 });
+  return Response.json({ error: "La IA no respondió.", ...ultimo }, { status: 502 });
 }
