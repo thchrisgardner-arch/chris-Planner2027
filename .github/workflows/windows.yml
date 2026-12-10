@@ -22,7 +22,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # para publicar la versión (Release) con los instaladores cuando es una etiqueta
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -91,3 +91,17 @@ jobs:
             src-tauri/target/release/bundle/msi/*.msi
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar los instaladores en la versión de GitHub (enlace directo)
+        if: github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Poku Poku ${{ github.ref_name }}
+          files: |
+            src-tauri/target/release/bundle/nsis/*.exe
+            src-tauri/target/release/bundle/msi/*.msi
+          fail_on_unmatched_files: true
+          body: |
+            Descargas directas de Poku Poku ${{ github.ref_name }}.
+            - Android: instala el archivo .apk en el celular (permite «instalar apps desconocidas»).
+            - Windows: ejecuta el instalador .exe (o el .msi).

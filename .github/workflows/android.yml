@@ -33,7 +33,7 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: read
+  contents: write  # para publicar la versión (Release) con el .apk cuando es una etiqueta
 
 concurrency:
   group: android-${{ github.ref }}
@@ -145,3 +145,15 @@ jobs:
           path: ${{ runner.temp }}/play/*
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publicar el .apk en la versión de GitHub (enlace directo)
+        if: steps.version.outputs.firmar == 'true' && github.ref_type == 'tag'
+        uses: softprops/action-gh-release@v2
+        with:
+          name: Poku Poku ${{ github.ref_name }}
+          files: ${{ runner.temp }}/play/*.apk
+          fail_on_unmatched_files: true
+          body: |
+            Descargas directas de Poku Poku ${{ github.ref_name }}.
+            - Android: instala el archivo .apk en el celular (permite «instalar apps desconocidas»).
+            - Windows: ejecuta el instalador .exe (o el .msi).
