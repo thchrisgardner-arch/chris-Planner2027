@@ -111,7 +111,6 @@ const ESQUEMAS = {
     entrega: S,
     mantenimiento: S,
   }),
-  capitulos: obj({ conocido: { type: "boolean" }, capitulos: { type: "integer" }, libro: { type: "string" }, confianza: { type: "string", enum: ["alta", "media", "baja"] } }),
   contenido: obj({
     plataformas: { type: "array", items: obj({ nombre: S, frecuencia: S, formato: S }) },
     reutilizar: { type: "array", items: S },
@@ -119,7 +118,7 @@ const ESQUEMAS = {
     primerMes: { type: "array", items: S },
   }),
 };
-const SISTEMAS_JSON = { ideas: SISTEMA_IDEAS, producto: SISTEMA_PRODUCTO, contenido: SISTEMA_CONTENIDO, capitulos: SISTEMA_CAPITULOS } as const;
+const SISTEMAS_JSON = { ideas: SISTEMA_IDEAS, producto: SISTEMA_PRODUCTO, contenido: SISTEMA_CONTENIDO } as const;
 type ModoJson = keyof typeof SISTEMAS_JSON;
 
 let cliente: Anthropic | null = null;
@@ -134,27 +133,29 @@ const CUPOS = {
  * POST /api/centavo  { pregunta, resumen, tono } → { frase }
  *                    { modo: "salario" | "idea", datos } → { frase }  (herramientas con IA)
  *                    { modo: "ideas" | "producto" | "contenido", datos } → { resultado }  (nuevas fuentes, JSON)
- *                    { modo: "capitulos", datos: { titulo, autor, paginas } } → { resultado }  (Lectura: cuántos capítulos tiene)
+ *                    { modo: "capitulos", datos: { titulo, autor, paginas } } → { resultado }  (Lectura, con Gemini: GEMINI_API_KEY)
  */
 export async function POST(request: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) {
-    return Response.json({ error: "La IA no está configurada en el servidor." }, { status: 503 });
-  }
   // Solo la propia web o la app nativa, y con cupo: cada pregunta cuesta en la cuenta de Anthropic
   if (!origenPermitido(request)) return Response.json({ error: "Pedido no permitido." }, { status: 403 });
-  const cupo = await consumirCupo(contadorServidor(), "centavo", clienteDe(request), CUPOS);
-  if (!cupo.ok) {
-    const error = cupo.motivo === "cliente" ? "Ya hiciste muchas preguntas esta hora. Prueba más tarde." : "Centavo con IA llegó a su límite de hoy. Vuelve mañana.";
-    return Response.json({ error }, { status: 429, headers: { "retry-after": String(cupo.reintentarEn), "cache-control": "no-store" } });
-  }
   let cuerpo: { pregunta?: unknown; resumen?: unknown; tono?: unknown; modo?: unknown; datos?: unknown };
   try {
     cuerpo = await request.json();
   } catch {
     return Response.json({ error: "Pedido inválido." }, { status: 400 });
   }
+  // Lectura: cuántos capítulos tiene un libro. Va con Gemini (plan gratis de Google), no con Claude
+  if (cuerpo.modo === "capitulos") return capitulosGemini(request, cuerpo.datos);
+  if (!process.env.ANTHROPIC_API_KEY) {
+    return Response.json({ error: "La IA no está configurada en el servidor." }, { status: 503 });
+  }
+  const cupo = await consumirCupo(contadorServidor(), "centavo", clienteDe(request), CUPOS);
+  if (!cupo.ok) {
+    const error = cupo.motivo === "cliente" ? "Ya hiciste muchas preguntas esta hora. Prueba más tarde." : "Centavo con IA llegó a su límite de hoy. Vuelve mañana.";
+    return Response.json({ error }, { status: 429, headers: { "retry-after": String(cupo.reintentarEn), "cache-control": "no-store" } });
+  }
   if (cuerpo.modo === "salario" || cuerpo.modo === "idea") return herramienta(cuerpo.modo, cuerpo.datos);
-  if (cuerpo.modo === "ideas" || cuerpo.modo === "producto" || cuerpo.modo === "contenido" || cuerpo.modo === "capitulos") return herramientaJson(cuerpo.modo, cuerpo.datos);
+  if (cuerpo.modo === "ideas" || cuerpo.modo === "producto" || cuerpo.modo === "contenido") return herramientaJson(cuerpo.modo, cuerpo.datos);
   const pregunta = typeof cuerpo.pregunta === "string" ? cuerpo.pregunta.trim().slice(0, 300) : "";
   const resumen = JSON.stringify(cuerpo.resumen ?? null);
   if (!pregunta || resumen.length > 20_000) return Response.json({ error: "Pedido inválido." }, { status: 400 });
@@ -267,6 +268,60 @@ ${JSON.stringify(limpios)}` }],
     if (e instanceof Anthropic.AuthenticationError) return Response.json({ error: "La clave de la IA no es válida." }, { status: 503 });
     if (e instanceof Anthropic.RateLimitError) return Response.json({ error: "Demasiados pedidos seguidos. Prueba en un momento." }, { status: 429 });
     if (e instanceof Anthropic.APIError) return Response.json({ error: "La IA no respondió." }, { status: 502 });
+    return Response.json({ error: "No se pudo conectar con la IA." }, { status: 502 });
+  }
+}
+
+/* ── Lectura: cuántos capítulos tiene un libro, con Gemini (plan gratis de Google AI Studio) ── */
+
+const CUPOS_CAPITULOS = {
+  porHora: enteroEnv(process.env.CAPITULOS_LIMITE_HORA, 30),
+  porDia: enteroEnv(process.env.CAPITULOS_LIMITE_DIA, 400),
+};
+const ESQUEMA_CAPITULOS_GEMINI = {
+  type: "OBJECT",
+  properties: {
+    conocido: { type: "BOOLEAN" },
+    capitulos: { type: "INTEGER" },
+    libro: { type: "STRING" },
+    confianza: { type: "STRING", enum: ["alta", "media", "baja"] },
+  },
+  required: ["conocido", "capitulos", "libro", "confianza"],
+};
+
+async function capitulosGemini(request: Request, datos: unknown) {
+  const llave = process.env.GEMINI_API_KEY;
+  if (!llave) return Response.json({ error: "La IA no está configurada en el servidor." }, { status: 503 });
+  const limpios = limpiarDatos(datos);
+  if (!limpios || typeof limpios.titulo !== "string") return Response.json({ error: "Faltan datos." }, { status: 400 });
+  const cupo = await consumirCupo(contadorServidor(), "capitulos", clienteDe(request), CUPOS_CAPITULOS);
+  if (!cupo.ok) return Response.json({ error: "Muchas búsquedas seguidas. Prueba más tarde." }, { status: 429, headers: { "retry-after": String(cupo.reintentarEn) } });
+  const modelo = process.env.GEMINI_MODEL || "gemini-flash-latest";
+  const libro = { titulo: String(limpios.titulo).slice(0, 200), autor: String(limpios.autor ?? "").slice(0, 120), paginas: Number(limpios.paginas) || undefined };
+  try {
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modelo)}:generateContent`, {
+      method: "POST",
+      headers: { "content-type": "application/json", "x-goog-api-key": llave },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: SISTEMA_CAPITULOS }] },
+        contents: [{ role: "user", parts: [{ text: `Libro (JSON):\n${JSON.stringify(libro)}` }] }],
+        generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI },
+      }),
+      signal: AbortSignal.timeout(20_000),
+    });
+    if (r.status === 400 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida." }, { status: 503 });
+    if (r.status === 429) return Response.json({ error: "La IA gratis llegó a su límite. Prueba más tarde." }, { status: 429 });
+    if (!r.ok) return Response.json({ error: "La IA no respondió." }, { status: 502 });
+    const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
+    const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
+    let resultado: unknown;
+    try {
+      resultado = JSON.parse(texto);
+    } catch {
+      return Response.json({ error: "La IA no respondió." }, { status: 502 });
+    }
+    return Response.json({ resultado, modelo }, { headers: { "cache-control": "no-store" } });
+  } catch {
     return Response.json({ error: "No se pudo conectar con la IA." }, { status: 502 });
   }
 }
