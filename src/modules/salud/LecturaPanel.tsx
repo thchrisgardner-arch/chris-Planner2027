@@ -10,7 +10,7 @@
  * Tachar páginas hoy marca solo el hábito de leer (suma a la racha).
  */
 import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, BookOpen, Check, ChevronDown, ChevronUp, Clock, Flame, Heart, Pencil, Plus, Rocket, Search, Sparkles, Star, ThumbsDown, Trophy, Zap, type LucideIcon } from "lucide-react";
+import { ArrowLeft, BookOpen, RotateCcw, Check, ChevronDown, ChevronUp, Clock, Flame, Heart, Pencil, Plus, Rocket, Search, Sparkles, Star, ThumbsDown, Trophy, Zap, type LucideIcon } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Field, Input } from "@/components/ui/Field";
@@ -34,6 +34,7 @@ import {
   capitulosDe,
   capitulosRecienCompletos,
   dejarLibro,
+  desmarcarDesde,
   destacados,
   editarLibro,
   empezarLibro,
@@ -318,7 +319,26 @@ function FormLibro({ libro, onClose }: { libro: Libro | null; onClose: () => voi
 /* ── Tarjeta para calificar un capítulo ── */
 
 /** Hoja que sube desde abajo para calificar un capítulo: aparece donde estés, sin tener que subir en la lista */
-function CalificarCapitulo({ numero, inicial, onGuardar, onSaltar }: { numero: number; inicial: Resena | null; onGuardar: (r: Resena | null) => void; onSaltar: () => void }) {
+function CalificarCapitulo({
+  numero,
+  inicial,
+  siguientes,
+  recien,
+  onGuardar,
+  onSaltar,
+  onDesmarcar,
+}: {
+  numero: number;
+  /** true si se acaba de terminar (al marcarlo); false si se abrió tocando un capítulo ya leído */
+  recien: boolean;
+  inicial: Resena | null;
+  /** Capítulos ya leídos después de este (también se desmarcan) */
+  siguientes: number;
+  onGuardar: (r: Resena | null) => void;
+  onSaltar: () => void;
+  onDesmarcar: () => void;
+}) {
+  const [quitando, setQuitando] = useState(false);
   const [estrellas, setEstrellas] = useState(inicial?.estrellas ?? 0);
   const [nota, setNota] = useState(inicial?.nota ?? "");
   // La nota se abre al tocarla: así el teclado no salta solo al abrir la hoja
@@ -329,8 +349,8 @@ function CalificarCapitulo({ numero, inicial, onGuardar, onSaltar }: { numero: n
       open
       size="sm"
       onClose={onSaltar}
-      title={inicial ? `Capítulo ${numero}` : `¡Terminaste el capítulo ${numero}!`}
-      description={inicial ? "Cambia tu calificación o tu nota." : "¿Qué te pareció?"}
+      title={recien ? `¡Terminaste el capítulo ${numero}!` : `Capítulo ${numero}`}
+      description={inicial ? "Cambia tu calificación o tu nota." : recien ? "¿Qué te pareció?" : "¿Qué te pareció este capítulo?"}
       footer={
         <>
           {inicial ? (
@@ -372,6 +392,26 @@ function CalificarCapitulo({ numero, inicial, onGuardar, onSaltar }: { numero: n
             className={cn("focus-ring w-full cursor-pointer rounded-[14px] bg-card p-3 text-left text-[14px] hover:bg-elev", nota ? "line-clamp-3 italic" : "text-dim")}
           >
             {nota || "Una nota corta (opcional)…"}
+          </button>
+        )}
+        {quitando ? (
+          <div className="rounded-[16px] bg-card p-3 text-center" role="alert">
+            <p className="text-[14px] font-bold">¿Desmarcar el capítulo {numero}?</p>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {siguientes === 1 ? `También queda sin leer el capítulo ${numero + 1}, con su reseña.` : siguientes ? `También quedan sin leer los capítulos ${numero + 1} a ${numero + siguientes}, con sus reseñas.` : "Sus páginas vuelven a quedar sin leer y se borra su reseña."}
+            </p>
+            <div className="mt-3 flex justify-center gap-2">
+              <Button size="sm" variant="secondary" className="bg-bg" onClick={() => setQuitando(false)}>
+                Cancelar
+              </Button>
+              <Button size="sm" variant="primary" onClick={onDesmarcar}>
+                Sí, desmarcar
+              </Button>
+            </div>
+          </div>
+        ) : (
+          <button type="button" onClick={() => setQuitando(true)} className="focus-ring mx-auto flex cursor-pointer items-center gap-1.5 rounded-full px-3 py-2 text-[13px] text-muted hover:bg-card hover:text-fg">
+            <RotateCcw size={14} aria-hidden /> Lo marqué por error · desmarcar
           </button>
         )}
       </div>
@@ -677,25 +717,41 @@ function Volver({ onClick }: { onClick: () => void }) {
 type Pestana = "capitulos" | "paginas" | "resenas";
 
 function DetalleLibro({ libro, onVolver, onEditar, onTerminado }: { libro: Libro; onVolver: () => void; onEditar: () => void; onTerminado: (titulo: string) => void }) {
-  const { db, insert } = useData();
+  const { db, insert, remove } = useData();
   const { toast } = useFeedback();
   const today = useToday();
   const [hasta, setHasta] = useState("");
   const [tramo, setTramo] = useState<number | null>(null);
   const [calificar, setCalificar] = useState<number | null>(null);
+  const [recienTerminado, setRecienTerminado] = useState(false);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [todos, setTodos] = useState(false);
   const [fin, setFin] = useState(false);
   const [pestana, setPestana] = useState<Pestana>(libro.capitulos.length ? "capitulos" : "paginas");
   const habito = habitoDeLectura(db.habits);
 
-  /** Guarda el cambio, pregunta por el capítulo que se completó y, si hoy es la primera página, marca el hábito */
+  /** Guarda el cambio, pregunta por el capítulo que se completó y marca (o desmarca) el hábito «Leer» de hoy */
   const aplicar = async (nuevo: Libro) => {
     if (!today) return;
-    const antesHoy = Object.values(almacenLectura.leer().leyendo).reduce((s, l) => s + (l.porDia[today] ?? 0), 0);
+    const hoyEnTodos = () => almacenLectura.leer().leyendo.reduce((s, l) => s + (l.porDia[today] ?? 0), 0);
+    const antesHoy = hoyEnTodos();
     guardarLibro(nuevo);
+    // Si se desmarcó todo lo de hoy (en todos los libros), el hábito de hoy también se quita
+    const log = habito ? logFor(db.habit_logs, habito.id, today) : null;
+    if (habito && log && antesHoy > 0 && hoyEnTodos() === 0) {
+      try {
+        await remove("habit_logs", log.id);
+        toast(`Hábito «${habito.name}» desmarcado por hoy.`);
+      } catch {
+        /* el libro ya quedó guardado */
+      }
+      return;
+    }
     const recien = capitulosRecienCompletos(libro, nuevo).filter((n) => !nuevo.resenasCap[String(n)]);
-    if (recien.length) setCalificar(recien[recien.length - 1]);
+    if (recien.length) {
+      setRecienTerminado(true);
+      setCalificar(recien[recien.length - 1]);
+    }
     if (nuevo.leidas.length === nuevo.paginas && libro.leidas.length < libro.paginas) setFin(true);
     if (habito && antesHoy === 0 && (nuevo.porDia[today] ?? 0) > 0 && !logFor(db.habit_logs, habito.id, today)) {
       try {
@@ -828,6 +884,14 @@ function DetalleLibro({ libro, onVolver, onEditar, onTerminado }: { libro: Libro
             setCalificar(null);
           }}
           onSaltar={() => setCalificar(null)}
+          recien={recienTerminado}
+          siguientes={caps.filter((c) => c.numero > calificar && c.completo).length}
+          onDesmarcar={() => {
+            void aplicar(desmarcarDesde(libro, calificar, today));
+            setCalificar(null);
+            setAbierto(null);
+            toast(`Capítulo ${calificar} desmarcado.`);
+          }}
         />
       ) : null}
 
@@ -859,7 +923,10 @@ function DetalleLibro({ libro, onVolver, onEditar, onTerminado }: { libro: Libro
                   resena={libro.resenasCap[String(c.numero)] ?? null}
                   abierto={abierto === c.numero}
                   onAbrir={() => {
-                    if (c.completo) setCalificar(c.numero);
+                    if (c.completo) {
+                      setRecienTerminado(false);
+                      setCalificar(c.numero);
+                    }
                     setAbierto(abierto === c.numero ? null : c.numero);
                   }}
                   onTerminar={() => void aplicar(leerHasta(libro, c.hasta, today))}

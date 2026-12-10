@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alternarPagina, cambiarCapitulos, capitulosDe, capitulosRecienCompletos, destacados, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, moverCapitulo, nuevoLibro, progreso, repartirCapitulos, resenarCapitulo, almacenLectura, dejarLibro, empezarLibro, guardarLibro, terminarLibro, type DatosLectura, type Libro } from "./lectura";
+import { desmarcarDesde, alternarPagina, cambiarCapitulos, capitulosDe, capitulosRecienCompletos, destacados, fusionarLectura, habitoDeLectura, leerHasta, migrarLectura, moverCapitulo, nuevoLibro, progreso, repartirCapitulos, resenarCapitulo, almacenLectura, dejarLibro, empezarLibro, guardarLibro, terminarLibro, type DatosLectura, type Libro } from "./lectura";
 import type { Habit } from "@/types/db";
 
 const libro = () => nuevoLibro("  Cien años de soledad ", "García Márquez", 10, "2026-12-01", "l1")!;
@@ -94,6 +94,16 @@ describe("Mi libro", () => {
 
 describe("Capítulos, reseñas y destacados", () => {
   const conCaps = () => nuevoLibro("Libro", "", 100, "2026-12-01", "c1", { capitulos: 4, portada: "https://covers.openlibrary.org/b/id/1-M.jpg" })!;
+
+  it("desmarca un capítulo mal marcado y los siguientes, con sus reseñas", () => {
+    let l = leerHasta(conCaps(), 75, "2026-12-02");
+    l = resenarCapitulo(resenarCapitulo(l, 1, { estrellas: 4, nota: "" }), 3, { estrellas: 2, nota: "" });
+    const d = desmarcarDesde(l, 2, "2026-12-02");
+    expect(d.leidas).toEqual(Array.from({ length: 25 }, (_, i) => i + 1));
+    expect(Object.keys(d.resenasCap)).toEqual(["1"]);
+    expect(d.porDia["2026-12-02"]).toBe(25);
+    expect(desmarcarDesde(l, 9, "2026-12-02")).toBe(l);
+  });
 
   it("reparte las páginas y arma los capítulos", () => {
     expect(repartirCapitulos(100, 4)).toEqual([1, 26, 51, 76]);

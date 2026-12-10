@@ -313,6 +313,15 @@ function conRegistro(l: Libro, leidas: number[], hoy: string): Libro {
   return { ...l, leidas, porDia };
 }
 
+/** Desmarca un capítulo mal marcado: quita sus páginas y las de los capítulos siguientes (y sus reseñas) */
+export function desmarcarDesde(l: Libro, numero: number, hoy: string): Libro {
+  const inicio = l.capitulos[numero - 1];
+  if (!inicio) return l;
+  const resenasCap: Record<string, Resena> = {};
+  for (const [k, v] of Object.entries(l.resenasCap)) if (Number(k) < numero) resenasCap[k] = v;
+  return { ...conRegistro(l, l.leidas.filter((p) => p < inicio), hoy), resenasCap };
+}
+
 /** Tacha o destacha una página */
 export function alternarPagina(l: Libro, pagina: number, hoy: string): Libro {
   if (!Number.isInteger(pagina) || pagina < 1 || pagina > l.paginas) return l;
