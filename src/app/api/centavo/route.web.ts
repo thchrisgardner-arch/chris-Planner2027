@@ -307,11 +307,16 @@ async function capitulosGemini(request: Request, datos: unknown) {
         contents: [{ role: "user", parts: [{ text: `Libro (JSON):\n${JSON.stringify(libro)}` }] }],
         generationConfig: { temperature: 0, responseMimeType: "application/json", responseSchema: ESQUEMA_CAPITULOS_GEMINI },
       }),
-      signal: AbortSignal.timeout(20_000),
+      signal: AbortSignal.timeout(45_000),
     });
-    if (r.status === 400 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida." }, { status: 503 });
-    if (r.status === 429) return Response.json({ error: "La IA gratis llegó a su límite. Prueba más tarde." }, { status: 429 });
-    if (!r.ok) return Response.json({ error: "La IA no respondió." }, { status: 502 });
+    if (!r.ok) {
+      // Detalle corto de Google para diagnosticar (nunca incluye la clave)
+      const detalle = ((await r.text().catch(() => "")) || "").slice(0, 300);
+      console.error("[capitulos] Gemini", r.status, detalle);
+      if (r.status === 429) return Response.json({ error: "La IA gratis llegó a su límite. Prueba más tarde.", detalle }, { status: 429 });
+      if (r.status === 401 || r.status === 403) return Response.json({ error: "La clave de la IA no es válida.", detalle }, { status: 503 });
+      return Response.json({ error: "La IA no respondió.", detalle, estado: r.status }, { status: 502 });
+    }
     const j = (await r.json()) as { candidates?: { content?: { parts?: { text?: string }[] } }[] };
     const texto = j.candidates?.[0]?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
     let resultado: unknown;
@@ -321,7 +326,9 @@ async function capitulosGemini(request: Request, datos: unknown) {
       return Response.json({ error: "La IA no respondió." }, { status: 502 });
     }
     return Response.json({ resultado, modelo }, { headers: { "cache-control": "no-store" } });
-  } catch {
-    return Response.json({ error: "No se pudo conectar con la IA." }, { status: 502 });
+  } catch (e) {
+    const detalle = e instanceof Error ? `${e.name}: ${e.message}`.slice(0, 200) : "desconocido";
+    console.error("[capitulos] sin conexión", detalle);
+    return Response.json({ error: "No se pudo conectar con la IA.", detalle }, { status: 502 });
   }
 }
