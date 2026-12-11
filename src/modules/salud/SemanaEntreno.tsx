@@ -8,7 +8,7 @@
  *  - Navegador de semanas: todas las semanas pasadas se pueden corregir. Debajo, «Tu balance».
  * «Fui» es el MISMO hábito «Entrenar» (habit_logs): marcarlo aquí es lo mismo que en el inicio.
  */
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Circle, Pause, Plus, X } from "lucide-react";
 import { Card } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
@@ -47,7 +47,7 @@ const ASPECTO: Record<EstadoDia, { clase: string; icono: React.ReactNode | null;
   descanso: { clase: "bg-elev/60 text-muted", icono: null, texto: "Descanso" },
 };
 
-export function SemanaEntreno({ habito }: { habito: Habit }) {
+export function SemanaEntreno({ habito, rutina }: { habito: Habit; rutina?: ReactNode }) {
   const { db } = useData();
   const open = useForms();
   const today = useToday();
@@ -211,6 +211,8 @@ export function SemanaEntreno({ habito }: { habito: Habit }) {
           ) : null}
         </div>
         {editando ? <DetalleEntrenoForm fecha={editando} onClose={() => setEditando(null)} /> : null}
+        {/* «Rutina de la semana»: dentro de la tarjeta, solo al ver la semana actual */}
+        {actual && rutina ? <div className="mt-4 grid grid-cols-1 gap-3 border-t border-line pt-5">{rutina}</div> : null}
       </Card>
 
       <BalanceEntreno habito={habito} marcas={marcas} viendo={viendo} onIr={ir} />

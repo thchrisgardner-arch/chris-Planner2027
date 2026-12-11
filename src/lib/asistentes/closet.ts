@@ -40,7 +40,7 @@ export const piezaDe = (acc: Accesorio) => CATALOGO_CLOSET.find((p) => p.acc ===
 export function condicionPieza(p: PiezaCloset): string {
   switch (p.fuente) {
     case "racha":
-      return `Racha de ${p.dias} días`;
+      return `Racha de ${p.dias} ${p.dias === 1 ? "día" : "días"}`;
     case "logro":
       return `Logro «${p.titulo}»`;
     case "temporada":

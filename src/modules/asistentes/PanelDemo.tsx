@@ -179,6 +179,27 @@ export function PanelDemo() {
             >
               Pop-up diario de racha
             </button>
+            {(
+              [
+                ["brillo", "Racha: ojos que brillan"],
+                ["ojos-candela", "Racha: ojos de candela"],
+                ["candela", "Racha: en candela"],
+                ["congelado", "Racha congelada"],
+                ["bravo", "Racha: bravo"],
+              ] as const
+            ).map(([n, t]) => (
+              <button
+                key={n}
+                type="button"
+                className={btn}
+                onClick={() => {
+                  setAbierto(false);
+                  g.saludoDemo(n);
+                }}
+              >
+                {t}
+              </button>
+            ))}
             <button
               type="button"
               className={btn}

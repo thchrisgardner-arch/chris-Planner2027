@@ -16,6 +16,16 @@ const ORIGENES_APPS = [
 
 async function cabecerasWeb() {
   return [
+    // Protecciones básicas en todas las páginas: nadie puede meter la App dentro de otra página, el navegador
+    // no adivina el tipo de los archivos y a otros sitios solo se les comparte el dominio, no la ruta
+    {
+      source: "/:path*",
+      headers: [
+        { key: "X-Frame-Options", value: "SAMEORIGIN" },
+        { key: "X-Content-Type-Options", value: "nosniff" },
+        { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      ],
+    },
     // El service worker de avisos nunca se cachea, para que los cambios lleguen de inmediato
     {
       source: "/sw.js",

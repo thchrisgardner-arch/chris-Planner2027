@@ -12,6 +12,7 @@ import { useToday } from "@/hooks/useToday";
 import { useAsistentes } from "@/lib/asistentes/estado";
 import { FICHAS } from "@/lib/asistentes/definiciones";
 import { getMensajeAsistente, type Mensaje } from "@/lib/asistentes/motor";
+import { fraseVacio } from "@/lib/asistentes/frasesVariantes";
 import type { AsistenteId } from "@/lib/asistentes/tipos";
 import { cn } from "@/utils/cn";
 import { useGamificacion } from "./Gamificacion";
@@ -28,11 +29,12 @@ function useMensaje(id: AsistenteId): Mensaje {
   const today = useToday();
   const { estado } = useAsistentes();
   const tono = estado.ajustes[id].tono;
+  const costeno = estado.ajustes[id].costeno === true;
   const g = useGamificacion();
   const forzar = g.demo ? g.forzarSalud : undefined;
   // Centavo avisa de los presupuestos: el mensaje se recalcula también al cambiar los topes
   const presupuestos = almacenPresupuestos.useValor().topes;
-  return useMemo(() => getMensajeAsistente(id, { db, today, tono, ahoraMin: ahoraBogota(), forzarSalud: forzar, presupuestos }), [id, db, today, tono, forzar, presupuestos]);
+  return useMemo(() => getMensajeAsistente(id, { db, today, tono, costeno, ahoraMin: ahoraBogota(), forzarSalud: forzar, presupuestos }), [id, db, today, tono, costeno, forzar, presupuestos]);
 }
 
 /* ═════════ Inicio: tarjeta del asistente principal ═════════ */
@@ -175,9 +177,10 @@ export function AsistenteModulo({ id, celebrar, oculto }: { id: AsistenteId; cel
 /* ═════════ Estado vacío: asistente del módulo + su frase ═════════ */
 export function useVacioAsistente(id: AsistenteId) {
   const { estado } = useAsistentes();
+  const today = useToday();
   const a = estado.ajustes[id];
   return {
-    frase: FICHAS[id].vacio[a.tono],
+    frase: fraseVacio(id, a.tono, today, a.costeno === true),
     aside: a.activo ? (
       <Asistente id={id} size={88} colores={a.colores} momento={MOMENTO_DE_LUGAR["estado-vacio"]} entrada="asomarse" accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} interactivo />
     ) : null,

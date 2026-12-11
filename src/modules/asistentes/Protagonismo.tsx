@@ -51,8 +51,8 @@ export function HeroAsistente({ nombreUsuario }: { nombreUsuario?: string }) {
   const a = estado.ajustes[id];
   const presupuestos = almacenPresupuestos.useValor().topes;
   const msg = useMemo(
-    () => getMensajeAsistente(id, { db, today, tono: a.tono, forzarSalud: g.demo ? g.forzarSalud : undefined, presupuestos }),
-    [id, db, today, a.tono, g.demo, g.forzarSalud, presupuestos],
+    () => getMensajeAsistente(id, { db, today, tono: a.tono, costeno: a.costeno === true, forzarSalud: g.demo ? g.forzarSalud : undefined, presupuestos }),
+    [id, db, today, a.tono, a.costeno, g.demo, g.forzarSalud, presupuestos],
   );
   const pose = a.expresion !== "idle" ? ESTADO_DE_EXPRESION_VIEJA[a.expresion] : estadoDeAnimo(g.saludes[id].animo, today);
   const radiante = g.general.animo === "radiante";
@@ -139,7 +139,7 @@ export function PildorasProgreso({ compacto }: { compacto?: boolean }) {
   if (!g.activo) return null;
   const pct = g.nivel.xpParaSiguiente ? Math.round((g.nivel.xpEnNivel / g.nivel.xpParaSiguiente) * 100) : 100;
   return (
-    <Link href="/progreso" aria-label={`Racha de ${g.progreso.racha.actual} días, nivel ${g.nivel.nivel}. Ver progreso`} className="focus-ring flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-card px-3 text-[13.5px] font-medium hover:bg-elev">
+    <Link href="/progreso" aria-label={`Racha de ${g.progreso.racha.actual} ${g.progreso.racha.actual === 1 ? "día" : "días"}, nivel ${g.nivel.nivel}. Ver progreso`} className="focus-ring flex h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-card px-3 text-[13.5px] font-medium hover:bg-elev">
       <span className="flex items-center gap-1">
         <IconoRacha size={18} apagado={!g.progreso.racha.actual} />
         <span className="num">{g.progreso.racha.actual}</span>

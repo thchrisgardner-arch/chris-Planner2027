@@ -17,7 +17,7 @@ import { formatKpiCOP, sum } from "@/utils/money";
 import { FICHAS, type Datos, type Tono } from "./definiciones";
 import type { AsistenteId, Expresion } from "./tipos";
 import { animoDePuntaje, calcularSalud, poseDeAnimo, type Animo } from "./animo";
-import { FRASES_ANIMO } from "./frasesAnimo";
+import { fraseAnimo, fraseSituacion } from "./frasesVariantes";
 
 export interface Mensaje {
   texto: string;
@@ -34,6 +34,8 @@ export interface ContextoAsistente {
   db: Database;
   today: string;
   tono: Tono;
+  /** Habla costeño: sus frases de Barranquilla reemplazan las del tono */
+  costeno?: boolean;
   /** Minutos desde la medianoche en Bogotá (para la agenda) */
   ahoraMin?: number;
   /** Topes de presupuesto por categoría (si no se pasan, se leen de este dispositivo) */
@@ -48,7 +50,10 @@ export interface MotorAsistentes {
 }
 
 /* ───────── utilidades ───────── */
-const t = (id: AsistenteId, regla: string, tono: Tono, d: Datos = {}) => FICHAS[id].plantillas[regla][tono](d);
+// Día y modo costeño del mensaje que se está armando: eligen la variante del día (motorLocal los fija al empezar)
+let diaFrase = "";
+let costenoFrase = false;
+const t = (id: AsistenteId, regla: string, tono: Tono, d: Datos = {}) => fraseSituacion(id, regla, tono, d, diaFrase, costenoFrase);
 const m = (texto: string, expresion: Expresion, prioridad: number, accion?: Mensaje["accion"]): Mensaje => ({ texto, expresion, prioridad, accion });
 const toMin = (hhmm: string | null) => {
   if (!hhmm) return null;
@@ -253,6 +258,8 @@ const ANIMO_HABLA: Animo[] = ["radiante", "preocupado", "triste", "dormido"];
 
 export const motorLocal: MotorAsistentes = {
   mensaje(id, ctx) {
+    diaFrase = ctx.today;
+    costenoFrase = ctx.costeno === true;
     const regla = REGLAS[id](ctx);
     const forzada = ctx.forzarSalud && id in ctx.forzarSalud;
     const salud = forzada ? (ctx.forzarSalud![id] ?? null) : calcularSalud(id, ctx.db, ctx.today).puntaje;
@@ -260,10 +267,12 @@ export const motorLocal: MotorAsistentes = {
     const pose = poseDeAnimo(animo, ctx.today);
     // Los avisos (prioridad 2 o más) mandan; si no, el asistente habla y posa según su ánimo
     if (regla.prioridad >= 2 && !forzada) return { ...regla, animo, salud };
-    if (ANIMO_HABLA.includes(animo) || forzada) return { texto: FRASES_ANIMO[id][animo][ctx.tono], expresion: pose, prioridad: animo === "dormido" ? 0 : 1, accion: regla.accion, animo, salud };
+    if (ANIMO_HABLA.includes(animo) || forzada) return { texto: fraseAnimo(id, animo, ctx.tono, ctx.today, ctx.costeno === true), expresion: pose, prioridad: animo === "dormido" ? 0 : 1, accion: regla.accion, animo, salud };
     return { ...regla, expresion: regla.expresion === "idle" ? pose : regla.expresion, animo, salud };
   },
   responder(id, pregunta, ctx) {
+    diaFrase = ctx.today;
+    costenoFrase = ctx.costeno === true;
     const q = normalizar(pregunta.trim());
     if (!q) return m(NO_SE[ctx.tono], "idle", 0);
     if (/^(hola|buenas|hey|que mas)/.test(q)) return m(SALUDO[ctx.tono](FICHAS[id].nombre), "feliz", 0);

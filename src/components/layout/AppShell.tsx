@@ -42,6 +42,7 @@ const MigracionReuniones = lazy(() => import("@/modules/proyectos/MigracionReuni
 const AvisosDinero = lazy(() => import("@/modules/proyectos/AvisosDinero").then((m) => ({ default: m.AvisosDinero })));
 const MigracionOrden = lazy(() => import("@/modules/proyectos/OrdenTareas").then((m) => ({ default: m.MigracionOrden })));
 const SincronizarObjetivosCompra = lazy(() => import("@/modules/other/ObjetivosCompra").then((m) => ({ default: m.SincronizarObjetivosCompra })));
+const FlujoPlus = lazy(() => import("@/modules/plus/FlujoPlus").then((m) => ({ default: m.FlujoPlus })));
 const PanelDemo = lazy(() => import("@/modules/asistentes/PanelDemo").then((m) => ({ default: m.PanelDemo })));
 
 const RAIL_KEY = "lifeos:ui:rail-expanded";
@@ -158,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Sincronizador />
             <PWA />
             <ModoEnfoque />
+            <FlujoPlus />
             {mode === "demo" ? <PanelDemo /> : null}
           </Diferido>
         </>

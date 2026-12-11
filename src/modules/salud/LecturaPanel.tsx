@@ -490,9 +490,9 @@ const ESTILO_DESTACADO: Record<Destacado["tipo"], { icono: LucideIcon; fondo: st
   favorito: { icono: Heart, fondo: "var(--char-lime)" },
   promedio: { icono: Star, fondo: "var(--color-warn-fill)" },
   menos: { icono: ThumbsDown, fondo: "var(--char-gray-light)" },
-  mejorDia: { icono: Zap, fondo: "var(--char-cobalt-soft)" },
+  mejorDia: { icono: Zap, fondo: "var(--char-yellow-soft)" },
   racha: { icono: Flame, fondo: "var(--char-lime-soft)" },
-  acelero: { icono: Rocket, fondo: "var(--char-cobalt-soft)" },
+  acelero: { icono: Rocket, fondo: "var(--char-yellow-soft)" },
   freno: { icono: Rocket, fondo: "var(--char-sand)" },
   duracion: { icono: Clock, fondo: "var(--char-cream-shade)" },
 };

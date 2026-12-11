@@ -16,6 +16,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Check, Cloud, Download, FlaskConical, GraduationCap, Upload, HardDrive, Monitor, Moon, Plus, Sun, Trash2, X } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card, CardHeader } from "@/components/ui/Card";
+import { TarjetaPlus } from "@/modules/plus/TarjetaPlus";
 import { Button } from "@/components/ui/Button";
 import { ChoiceGroup, Field, Input, Select } from "@/components/ui/Field";
 import { Segmented } from "@/components/ui/misc";
@@ -84,6 +85,7 @@ export function SettingsPage() {
       {seccion === "perfil" ? (
         <div className="grid max-w-[820px] grid-cols-1 gap-3">
           <ProfileCard />
+          <TarjetaPlus />
           <Card>
             <CardHeader title="Tutorial" subtitle="Un recorrido corto que te señala cómo funciona cada parte de la app" />
             <Button variant="primary" onClick={iniciarTutorial}>

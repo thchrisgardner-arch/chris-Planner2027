@@ -33,10 +33,15 @@ import {
   type LogroDef,
   type Progreso,
 } from "@/lib/asistentes/progreso";
+import type { NivelRacha } from "@/lib/asistentes/nivelRacha";
+
+/** Días de ejemplo para cada nivel de racha en la demo */
+const DIAS_DEMO: Record<NivelRacha, number> = { normal: 3, brillo: 12, "ojos-candela": 30, candela: 142, congelado: 47, bravo: 29 };
 import { ASISTENTE_IDS, type Accesorio, type AsistenteId } from "@/lib/asistentes/tipos";
 import { CrecimientoCtx, crecimientoDeVinculo, type EtapaCrecimiento } from "@/lib/asistentes/crecimiento";
 import { almacenCloset, condicionPieza, ganarPiezas, piezasNuevas } from "@/lib/asistentes/closet";
 import { prepararAudio, retro } from "@/lib/asistentes/sonido";
+import { almacenPlus, reparacionesLibres, usarReparacion } from "@/lib/plus/plus";
 import { marcarMomento } from "@/lib/recomendar";
 import { todayISO } from "@/utils/dates";
 
@@ -124,13 +129,18 @@ interface Valor {
   nivel: ReturnType<typeof nivelConPiso>;
   /** Meta diaria y misiones de hoy */
   dia: EstadoDia;
-  /** Racha rota que todavía se puede reparar pagando XP (null si no aplica) */
+  /** Racha rota que todavía se puede reparar pagando XP, o gratis con Plus (null si no aplica) */
   reparable: ReturnType<typeof rachaReparable>;
+  /** Racha rota que no se puede reparar ahora (no alcanza el XP o ya usaste las de Plus), pero sí con Plus */
+  reparableConPlus: ReturnType<typeof rachaReparable>;
   repararRacha: () => void;
   /** Pop-up diario de racha (una vez al día al abrir la app) */
   saludoVisible: boolean;
   cerrarSaludo: () => void;
-  saludoDemo: () => void;
+  /** Solo demo: abre el pop-up de racha; con nivel, lo muestra en ese nivel animado con días de ejemplo */
+  saludoDemo: (nivel?: NivelRacha) => void;
+  /** Solo demo: nivel de racha forzado para el pop-up */
+  rachaDemo: { nivel: NivelRacha; dias: number } | null;
   vinculos: Record<AsistenteId, ReturnType<typeof vinculoDeXP>>;
   saludes: Record<AsistenteId, SaludModulo>;
   general: { puntaje: number | null; animo: Animo };
@@ -182,6 +192,7 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
   const [revisionOculta, setRevisionOculta] = useState(false);
   const [negativaDemo, setNegativaDemo] = useState(0);
   const [saludoForzado, setSaludoForzado] = useState(false);
+  const [rachaDemo, setRachaDemo] = useState<{ nivel: NivelRacha; dias: number } | null>(null);
   const seqR = useRef(0);
   const principal = estado.principal;
 
@@ -334,7 +345,16 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
       ) as Record<AsistenteId, EtapaCrecimiento>,
     [vinculos, forzarCrecimiento, progreso.ajustes.gamificacion],
   );
-  const reparable = useMemo(() => (today && progreso.ajustes.gamificacion ? rachaReparable(progreso, today) : null), [progreso, today]);
+  const plus = almacenPlus.useValor();
+  const libresPlus = today ? reparacionesLibres(plus, today) : 0;
+  const reparable = useMemo(
+    () => (today && progreso.ajustes.gamificacion ? rachaReparable(progreso, today, { sinCosto: libresPlus > 0 }) : null),
+    [progreso, today, libresPlus],
+  );
+  const reparableConPlus = useMemo(
+    () => (!reparable && !plus.activo && today && progreso.ajustes.gamificacion ? rachaReparable(progreso, today, { sinCosto: true }) : null),
+    [reparable, plus.activo, progreso, today],
+  );
   const general = animoGeneral(ASISTENTE_IDS.filter((id) => estado.ajustes[id].activo).map((id) => saludes[id]));
   const semana = today ? semanaDe(today) : "";
   const revisionPendiente =
@@ -347,14 +367,16 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
     nivel,
     dia,
     reparable,
+    reparableConPlus,
     repararRacha: () => {
       const prev = leer();
-      const info = today ? rachaReparable(prev, today) : null;
+      const gratis = today ? reparacionesLibres(almacenPlus.leer(), today) > 0 : false;
+      const info = today ? rachaReparable(prev, today, { sinCosto: gratis }) : null;
       if (!info) return;
       const pagos: EventoXP[] = info.dias.map((d) => ({
         id: `rr${Date.now().toString(36)}${d}`,
         tipo: "reparar-racha",
-        xp: TABLA_XP["reparar-racha"].xp,
+        xp: info.gratis ? 0 : TABLA_XP["reparar-racha"].xp,
         fecha: today,
         refId: `rr:${d}`,
         asistente: principal,
@@ -363,15 +385,22 @@ export function GamificacionProvider({ children }: { children: React.ReactNode }
       const reparados = [...(prev.racha.reparados ?? []), ...info.dias];
       const racha = calcularRacha([...prev.racha.diasActivos, ...eventos.map((e) => e.fecha)], today, prev.racha.mejor, reparados);
       guardar({ ...prev, eventos, racha });
+      if (info.gratis) almacenPlus.cambiar((e) => usarReparacion(e, today));
       setCelebraciones((c) => [...c, { tipo: "reparada", dias: racha.actual }]);
     },
     saludoVisible,
     cerrarSaludo: () => {
       setSaludoForzado(false);
+      setRachaDemo(null);
       const p = leer();
       if (p.ui.ultimoSaludo !== today) guardar({ ...p, ui: { ...p.ui, ultimoSaludo: today } });
     },
-    saludoDemo: () => mode === "demo" && setSaludoForzado(true),
+    saludoDemo: (nivel?: NivelRacha) => {
+      if (mode !== "demo") return;
+      setRachaDemo(nivel ? { nivel, dias: DIAS_DEMO[nivel] } : null);
+      setSaludoForzado(true);
+    },
+    rachaDemo,
     vinculos,
     saludes,
     general,

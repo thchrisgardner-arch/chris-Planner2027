@@ -77,7 +77,7 @@ function ModalRevision({ abierta, onClose }: { abierta: boolean; onClose: () => 
   }, [estado, g.saludes]);
   const am = estado.ajustes[menor];
   const sm = g.saludes[menor];
-  const msg = useMemo(() => getMensajeAsistente(menor, { db, today, tono: am.tono, forzarSalud: g.demo ? g.forzarSalud : undefined }), [menor, db, today, am.tono, g.demo, g.forzarSalud]);
+  const msg = useMemo(() => getMensajeAsistente(menor, { db, today, tono: am.tono, costeno: am.costeno === true, forzarSalud: g.demo ? g.forzarSalud : undefined }), [menor, db, today, am.tono, am.costeno, g.demo, g.forzarSalud]);
   const cerrar = () => {
     setPaso(0);
     onClose();

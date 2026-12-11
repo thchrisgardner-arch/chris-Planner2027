@@ -181,7 +181,7 @@ export const FICHAS: Record<AsistenteId, Ficha> = {
     prop: "el lápiz",
     combinaciones: [c("sand", "cream", "charcoal"), c("yellow", "yellow-soft", "charcoal"), c("gray-light", "white", "sand"), c("cream", "white", "lime")],
     vacio: {
-      seco: "Nada que construir todavía.",
+      seco: "Ni un plano sobre la mesa.",
       motivador: "Arma tu primer proyecto. Yo traigo el lápiz.",
       tranquilo: "Crea un proyecto y lo dividimos en tareas.",
     },
@@ -230,7 +230,7 @@ export const FICHAS: Record<AsistenteId, Ficha> = {
     prop: "el reloj",
     combinaciones: [c("charcoal", "white", "lime"), c("yellow", "white", "charcoal"), c("cream", "white", "lime"), c("gray-light", "white", "yellow")],
     vacio: {
-      seco: "Agenda vacía. Sospechosamente vacía.",
+      seco: "Ni un evento. Mi reloj se aburre.",
       motivador: "Agenda libre. Llénala con algo bueno.",
       tranquilo: "No tienes eventos por ahora.",
     },
@@ -323,7 +323,7 @@ export const FICHAS: Record<AsistenteId, Ficha> = {
     prop: "la bolsa",
     combinaciones: [c("gray-light", "white", "ink"), c("sand", "cream", "charcoal"), c("cream", "white", "charcoal"), c("yellow-soft", "white", "ink")],
     vacio: {
-      seco: "Nada en la mira. Qué aburrido.",
+      seco: "Wishlist vacía. Qué desperdicio de bolsa.",
       motivador: "Guarda eso que quieres. Planeamos la compra.",
       tranquilo: "Agrega deseos y te digo cuándo comprarlos.",
     },

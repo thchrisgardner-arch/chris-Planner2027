@@ -296,10 +296,15 @@ export const proximoHito = (actual: number) => HITOS_RACHA.find((h) => h.dias > 
 
 /* ═════════ Reparar una racha rota ═════════
  * Si perdiste 1 o 2 días (sin protector) y la racha anterior era de 3 días o más, durante esos
- * 2 días puedes recuperarla pagando 100 XP por día perdido. El nivel no baja (tiene piso). */
+ * 2 días puedes recuperarla pagando 100 XP por día perdido. El nivel no baja (tiene piso).
+ * Con Plus (sinCosto) la reparación es gratis y no depende del XP que tengas. */
 export const COSTO_REPARAR_DIA = -TABLA_XP["reparar-racha"].xp;
 
-export function rachaReparable(p: Progreso, today: string): { dias: string[]; anterior: number; costo: number; nueva: number } | null {
+export function rachaReparable(
+  p: Progreso,
+  today: string,
+  opciones: { sinCosto?: boolean } = {},
+): { dias: string[]; anterior: number; costo: number; nueva: number; gratis: boolean } | null {
   const reparados = p.racha.reparados ?? [];
   const activos = new Set([...p.racha.diasActivos, ...reparados]);
   const protegidos = new Set(p.racha.usados);
@@ -322,10 +327,11 @@ export function rachaReparable(p: Progreso, today: string): { dias: string[]; an
     anterior = cuentaHasta(y3);
   }
   if (!dias.length || anterior < 3) return null;
-  const costo = dias.length * COSTO_REPARAR_DIA;
+  const gratis = opciones.sinCosto === true;
+  const costo = gratis ? 0 : dias.length * COSTO_REPARAR_DIA;
   if (xpTotal(p) < costo) return null;
   const nueva = anterior + dias.length + (activos.has(today) ? 1 : 0);
-  return { dias, anterior, costo, nueva };
+  return { dias, anterior, costo, nueva, gratis };
 }
 
 /* ═════════ Reconciliar datos → eventos ═════════ */

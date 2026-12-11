@@ -9,7 +9,7 @@ import { useState } from "react";
 import { Check, ChevronDown, Circle, Clock, Dumbbell, Flame, Pause, Pencil, Plus, X } from "lucide-react";
 import { Asistente } from "@/components/asistentes/Asistente";
 import { useAsistentes } from "@/lib/asistentes/estado";
-import { FICHAS } from "@/lib/asistentes/definiciones";
+import { fraseSituacion } from "@/lib/asistentes/frasesVariantes";
 import { conteoSemana, diasDeSemana, estadoDia, type EstadoDia, HITOS_SEMANAS_GYM, rachaSemanasEntreno, reaccionEntreno, XP_SEMANA_ENTRENO } from "@/lib/salud/semanaEntreno";
 import { almacenEntrenos } from "@/lib/salud/entrenos";
 import { useMarcarEntreno } from "./useMarcarEntreno";
@@ -180,48 +180,11 @@ export function EntrenamientoPanel() {
   return (
     // Escritorio ancho: «Tu balance» y «Tus rangos» (clase .lado) van uno al lado del otro, del mismo alto; lo demás, a todo el ancho
     <div className="grid grid-cols-1 gap-3 xl:grid-cols-2 xl:[&>*]:col-span-2 xl:[&>.lado]:col-span-1">
-      <SemanaEntreno habito={habito} />
-      <RangosMusculo />
-      <Card>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h2 className="text-[18px] font-bold">Tu semana de entrenamiento</h2>
-            <p className="mt-0.5 text-[13px] text-muted">
-              {diasEntreno} {diasEntreno === 1 ? "día" : "días"} según tu hábito «{habito.name}»: {habito.days.map((d) => WEEKDAYS_MED[d]).join(", ")}
-            </p>
-          </div>
-          <Button variant="secondary" className="bg-bg" onClick={() => open({ kind: "habit", record: habito })}>
-            Cambiar días
-          </Button>
-        </div>
-        <button
-          type="button"
-          onClick={() => setEditarRutina((v) => !v)}
-          aria-expanded={editarRutina}
-          className="focus-ring mt-3 flex cursor-pointer items-center gap-1.5 rounded-full px-1 py-1 text-[13.5px] font-medium text-muted hover:text-fg"
-        >
-          <ChevronDown size={16} className={cn("transition-transform", editarRutina && "rotate-180")} />
-          {editarRutina ? "Cerrar" : "Editar rutina (lugar, nivel y objetivo)"}
-        </button>
-        {editarRutina ? <div className="mt-3">{preferencias}</div> : null}
-      </Card>
-
-      {/* Brote reacciona a la semana: celebra si está completa, se preocupa o se pone triste si faltaste */}
-      {reaccion ? (
-        <div
-          role="status"
-          className={cn(
-            "card flex items-center gap-3 p-4",
-            reaccion.clave === "gymSemana" ? "bg-brand/25" : reaccion.clave === "gymFalta" ? "bg-warn/10" : "bg-danger/10",
-          )}
-        >
-          {brote.activo ? <Asistente id="brote" size={64} pose={reaccion.expresion} colores={brote.colores} accesorio={brote.accesorio} decorativo /> : null}
-          <p className="min-w-0 flex-1 text-[14px] leading-snug">
-            <span className="font-medium">{brote.nombre}:</span> {FICHAS.brote.plantillas[reaccion.clave][brote.tono](reaccion.datos)}
-          </p>
-        </div>
-      ) : null}
-
+      {/* La rutina de la semana va dentro de la tarjeta de la semana (solo en la semana actual) */}
+      <SemanaEntreno
+        habito={habito}
+        rutina={
+          <>
       {/* Recomendada (la arma la App) o Mi rutina (la que la persona organiza a mano) */}
       <div className="flex flex-wrap items-center justify-between gap-2 px-1">
         <Segmented
@@ -298,7 +261,7 @@ export function EntrenamientoPanel() {
           const realizado = estado === "fui";
           const chip = CHIP[estado];
           return (
-            <li key={d.dia} className={cn("card overflow-hidden p-0", esHoy && "ring-2 ring-[var(--color-brand)]")}>
+            <li key={d.dia} className={cn("card overflow-hidden bg-bg p-0", esHoy && "ring-2 ring-[var(--color-brand)]")}>
               <button
                 type="button"
                 onClick={() => setAbierto(desplegado ? -1 : d.dia)}
@@ -408,6 +371,50 @@ export function EntrenamientoPanel() {
       <p className="text-center text-[12.5px] text-dim">
         Rutina orientativa. Calienta 5–10 minutos antes y, si tienes una lesión o condición médica, consulta a un profesional.
       </p>
+          </>
+        }
+      />
+      <RangosMusculo />
+      <Card>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-[18px] font-bold">Tu semana de entrenamiento</h2>
+            <p className="mt-0.5 text-[13px] text-muted">
+              {diasEntreno} {diasEntreno === 1 ? "día" : "días"} según tu hábito «{habito.name}»: {habito.days.map((d) => WEEKDAYS_MED[d]).join(", ")}
+            </p>
+          </div>
+          <Button variant="secondary" className="bg-bg" onClick={() => open({ kind: "habit", record: habito })}>
+            Cambiar días
+          </Button>
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditarRutina((v) => !v)}
+          aria-expanded={editarRutina}
+          className="focus-ring mt-3 flex cursor-pointer items-center gap-1.5 rounded-full px-1 py-1 text-[13.5px] font-medium text-muted hover:text-fg"
+        >
+          <ChevronDown size={16} className={cn("transition-transform", editarRutina && "rotate-180")} />
+          {editarRutina ? "Cerrar" : "Editar rutina (lugar, nivel y objetivo)"}
+        </button>
+        {editarRutina ? <div className="mt-3">{preferencias}</div> : null}
+      </Card>
+
+      {/* Brote reacciona a la semana: celebra si está completa, se preocupa o se pone triste si faltaste */}
+      {reaccion ? (
+        <div
+          role="status"
+          className={cn(
+            "card flex items-center gap-3 p-4",
+            reaccion.clave === "gymSemana" ? "bg-brand/25" : reaccion.clave === "gymFalta" ? "bg-warn/10" : "bg-danger/10",
+          )}
+        >
+          {brote.activo ? <Asistente id="brote" size={64} pose={reaccion.expresion} colores={brote.colores} accesorio={brote.accesorio} decorativo /> : null}
+          <p className="min-w-0 flex-1 text-[14px] leading-snug">
+            <span className="font-medium">{brote.nombre}:</span> {fraseSituacion("brote", reaccion.clave, brote.tono, reaccion.datos, today, brote.costeno === true)}
+          </p>
+        </div>
+      ) : null}
+
       {editor !== null && miRutina.dias ? <EditorMiRutina inicial={miRutina.dias} diaInicial={editor} musculos={miRutina.musculos} onClose={() => setEditor(null)} /> : null}
       {anotar ? <AnotarCarga ejercicio={anotar.ejercicio} fecha={anotar.fecha} onClose={() => setAnotar(null)} /> : null}
     </div>

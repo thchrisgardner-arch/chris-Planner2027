@@ -100,8 +100,8 @@ export const FRASES_ANIMO: Record<AsistenteId, Frases> = {
       tranquilo: "Tienes varias tareas vencidas.",
     },
     dormido: {
-      seco: "Nada que construir todavía.",
-      motivador: "Crea un proyecto y lo levantamos juntos.",
+      seco: "Ni una obra en marcha. Me echo un rato.",
+      motivador: "Crea un proyecto y lo construimos de a poco.",
       tranquilo: "Aún no tienes proyectos activos.",
     },
   },
@@ -132,9 +132,9 @@ export const FRASES_ANIMO: Record<AsistenteId, Frases> = {
       tranquilo: "Tienes vencimientos atrasados.",
     },
     dormido: {
-      seco: "Agenda vacía. Sospechosamente vacía.",
+      seco: "Nada agendado. Me quedo quieto en el hielo.",
       motivador: "Agrega un evento y me pongo en marcha.",
-      tranquilo: "No tienes eventos próximos.",
+      tranquilo: "Tu agenda no tiene eventos cercanos.",
     },
   },
   cima: {
@@ -164,9 +164,9 @@ export const FRASES_ANIMO: Record<AsistenteId, Frases> = {
       tranquilo: "Tus objetivos necesitan avance.",
     },
     dormido: {
-      seco: "Sin objetivos no hay montaña.",
+      seco: "Sin metas. Me quedo pastando.",
       motivador: "Define una meta 2027 y subimos juntos.",
-      tranquilo: "Aún no tienes objetivos para 2027.",
+      tranquilo: "No hay objetivos 2027 creados todavía.",
     },
   },
   antojo: {
@@ -196,9 +196,9 @@ export const FRASES_ANIMO: Record<AsistenteId, Frases> = {
       tranquilo: "Algunas compras se hicieron sin la meta lista.",
     },
     dormido: {
-      seco: "Nada en la mira. Qué aburrido.",
+      seco: "Nada que vigilar. Bostezo en la bolsa.",
       motivador: "Guarda un deseo y lo planeamos.",
-      tranquilo: "Tu wishlist está vacía.",
+      tranquilo: "No hay deseos guardados por ahora.",
     },
   },
 };

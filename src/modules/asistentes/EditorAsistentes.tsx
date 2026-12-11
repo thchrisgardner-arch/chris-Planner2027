@@ -223,9 +223,9 @@ function Escenario({
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setRespuesta(null);
-  }, [id, a.tono]);
+  }, [id, a.tono, a.costeno]);
 
-  const ctx = useMemo(() => ({ db, today, tono: a.tono }), [db, today, a.tono]);
+  const ctx = useMemo(() => ({ db, today, tono: a.tono, costeno: a.costeno === true }), [db, today, a.tono, a.costeno]);
   const mensaje = respuesta?.r ?? motorLocal.mensaje(id, ctx);
   // La expresión elegida manda; si es neutral, el mensaje propone la suya
   const expresion = a.expresion !== "idle" ? a.expresion : mensaje.expresion;
@@ -501,6 +501,13 @@ function Propiedades({
       <Bloque titulo="Personalidad">
         <Segmented size="sm" label="Tono" value={a.tono} onChange={(t) => onCambio({ tono: t })} options={TONOS.map((t) => ({ value: t.value, label: t.label }))} />
         <p className="mt-2 text-[12.5px] text-muted">{TONOS.find((t) => t.value === a.tono)?.descripcion}</p>
+        <div className="mt-4 flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[14px] font-medium">Habla costeño</p>
+            <p className="mt-0.5 text-[12.5px] text-muted">Sus mensajes salen con sabor de Barranquilla: ajá, erda, qué molleja.</p>
+          </div>
+          <Switch checked={a.costeno === true} onChange={(v) => onCambio({ costeno: v })} label="Habla costeño" />
+        </div>
       </Bloque>
 
       <Bloque titulo="Avisos">

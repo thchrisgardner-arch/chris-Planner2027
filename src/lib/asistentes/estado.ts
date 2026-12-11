@@ -20,6 +20,8 @@ export type AjustesAsistente = {
   accesorio: Accesorio;
   mostrarProp: boolean;
   tono: Tono;
+  /** Habla costeño (frases de Barranquilla) en sus mensajes, en vez de las del tono */
+  costeno?: boolean;
   avisos: Avisos;
 };
 
@@ -143,7 +145,7 @@ export function useAsistentes(opciones?: { crudo?: boolean }) {
   const conTono = useMemo(
     () =>
       dificil
-        ? { ...guardado, ajustes: Object.fromEntries(Object.entries(guardado.ajustes).map(([id, a]) => [id, { ...a, tono: "tranquilo" as const }])) as EstadoAsistentes["ajustes"] }
+        ? { ...guardado, ajustes: Object.fromEntries(Object.entries(guardado.ajustes).map(([id, a]) => [id, { ...a, tono: "tranquilo" as const, costeno: false }])) as EstadoAsistentes["ajustes"] }
         : guardado,
     [guardado, dificil],
   );
