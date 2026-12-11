@@ -21,6 +21,7 @@ import { formatCOP, formatKpiCOP, pct, sum } from "@/utils/money";
 import { priorityLabel } from "@/modules/projects/constants";
 import { cn } from "@/utils/cn";
 import { StoreLogo } from "@/components/ui/StoreLogo";
+import { BotonFiltros, CampoFiltro, PildorasFiltro, type FiltroActivo } from "@/components/ui/FiltrosMovil";
 import { STORES, findStore } from "./stores";
 import { WISH_CATEGORIES, WISH_CLASSIFICATIONS, WISH_STATUSES, wishStatusLabel, wishStatusTone } from "./constants";
 
@@ -40,16 +41,54 @@ export function WishlistPage() {
   const items = useMemo(
     () =>
       db.wishlist_items
-        .filter((w) =>
-          (status === "" || (status === "activos" ? w.status !== "comprado" && w.status !== "descartado" : w.status === status)) &&
-          (!category || w.category === category) &&
-          (!store || (store === "ninguna" ? !findStore(w.store) : w.store === store)),
+        .filter(
+          (w) =>
+            (status === "" || (status === "activos" ? w.status !== "comprado" && w.status !== "descartado" : w.status === status)) &&
+            (!category || w.category === category) &&
+            (!store || (store === "ninguna" ? !findStore(w.store) : w.store === store)),
         )
         .sort((a, b) => b.created_at.localeCompare(a.created_at)),
     [db.wishlist_items, status, category, store],
   );
   const activeTotal = sum(db.wishlist_items.filter((w) => w.status !== "comprado" && w.status !== "descartado").map((w) => enPesos(w) ?? 0));
   const bought = db.wishlist_items.filter((w) => w.status === "comprado").length;
+
+  const selEstado = (clase?: string) => (
+    <Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Estado" className={clase}>
+      <option value="activos">Pendientes</option>
+      <option value="">Todos</option>
+      {WISH_STATUSES.map((s) => (
+        <option key={s.value} value={s.value}>
+          {s.label}
+        </option>
+      ))}
+    </Select>
+  );
+  const selCategoria = (clase?: string) => (
+    <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría" className={clase}>
+      <option value="">Todas las categorías</option>
+      {WISH_CATEGORIES.map((c) => (
+        <option key={c}>{c}</option>
+      ))}
+    </Select>
+  );
+  const selTienda = (clase?: string) => (
+    <Select value={store} onChange={(e) => setStore(e.target.value)} aria-label="Tienda" className={clase}>
+      <option value="">Todas las tiendas</option>
+      {STORES.filter((s) => db.wishlist_items.some((w) => w.store === s.id)).map((s) => (
+        <option key={s.id} value={s.id}>
+          {s.name}
+        </option>
+      ))}
+      <option value="ninguna">Sin tienda</option>
+    </Select>
+  );
+
+  const activos: FiltroActivo[] = [
+    ...(status !== "activos" ? [{ label: status ? wishStatusLabel(status) : "Todos los estados", quitar: () => setStatus("activos") }] : []),
+    ...(category ? [{ label: category, quitar: () => setCategory("") }] : []),
+    ...(store ? [{ label: store === "ninguna" ? "Sin tienda" : findStore(store)?.name ?? store, quitar: () => setStore("") }] : []),
+  ];
 
   return (
     <>
@@ -84,30 +123,18 @@ export function WishlistPage() {
               <h2 className="text-[14px]">Comprados</h2>
               <p className={cn("figure mt-auto pt-4 text-[38px]", bought === 0 && "text-dim")}>{bought}</p>
             </Card>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as typeof status)} aria-label="Estado" className="max-md:col-span-2 md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev">
-              <option value="activos">Pendientes</option>
-              <option value="">Todos</option>
-              {WISH_STATUSES.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {s.label}
-                </option>
-              ))}
-            </Select>
-            <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría" className="max-md:col-span-2 md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev">
-              <option value="">Todas las categorías</option>
-              {WISH_CATEGORIES.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </Select>
-            <Select value={store} onChange={(e) => setStore(e.target.value)} aria-label="Tienda" className="max-md:col-span-2 md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev">
-              <option value="">Todas las tiendas</option>
-              {STORES.filter((s) => db.wishlist_items.some((w) => w.store === s.id)).map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-              <option value="ninguna">Sin tienda</option>
-            </Select>
+            {selEstado("hidden md:flex md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev")}
+            {selCategoria("hidden md:flex md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev")}
+            {selTienda("hidden md:flex md:h-auto md:min-h-[120px] md:items-start md:rounded-[24px] md:bg-card md:p-5 md:text-[14px] md:font-bold md:hover:bg-elev")}
+            {/* Celular: un botón «Filtros» con hoja desde abajo y, al lado, lo que está filtrado */}
+            <div className="col-span-2 flex flex-wrap items-center gap-2 md:hidden">
+              <BotonFiltros activos={activos} resultados={`${items.length} ${items.length === 1 ? "deseo" : "deseos"}`}>
+                <CampoFiltro label="Estado">{selEstado()}</CampoFiltro>
+                <CampoFiltro label="Categoría">{selCategoria()}</CampoFiltro>
+                <CampoFiltro label="Tienda">{selTienda()}</CampoFiltro>
+              </BotonFiltros>
+              <PildorasFiltro activos={activos} />
+            </div>
           </div>
           {items.length === 0 ? (
             <EmptyState compact icon={<Gift size={20} />} title="Nada con estos filtros" />
@@ -116,7 +143,7 @@ export function WishlistPage() {
             <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 2xl:grid-cols-4">
               {items.map((w) => {
                 const goal = db.savings_goals.find((g) => g.id === w.savings_goal_id);
-                const saved = goal ? (ahorros.get(w.id) ?? 0) : 0;
+                const saved = goal ? ahorros.get(w.id) ?? 0 : 0;
                 const shop = findStore(w.store);
                 const acciones = (clase: string) => (
                   <div className={clase}>
@@ -169,7 +196,17 @@ export function WishlistPage() {
                         </span>
                         {w.link ? (
                           <a href={w.link} target="_blank" rel="noopener noreferrer" className="flex min-w-0 shrink-0 items-center gap-1 text-info hover:underline max-sm:shrink">
-                            <span className="truncate">{shop ? (<><span className="max-sm:hidden">Ver en </span>{shop.name}</>) : "Ver"}</span> <ExternalLink size={12} className="shrink-0" />
+                            <span className="truncate">
+                              {shop ? (
+                                <>
+                                  <span className="max-sm:hidden">Ver en </span>
+                                  {shop.name}
+                                </>
+                              ) : (
+                                "Ver"
+                              )}
+                            </span>{" "}
+                            <ExternalLink size={12} className="shrink-0" />
                           </a>
                         ) : (
                           <span className="sm:hidden" />

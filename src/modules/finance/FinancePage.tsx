@@ -33,6 +33,7 @@ import { Deudas } from "./DeudasTab";
 import { PagosFijos } from "./PagosFijosTab";
 import { AvisoSueldo, TarjetaFondo } from "./FondoEmergencia";
 import { ImportarExtracto } from "./ImportarExtracto";
+import { BotonFiltros, CampoFiltro, PildorasFiltro, type FiltroActivo } from "@/components/ui/FiltrosMovil";
 import { MenuExportar } from "@/components/ui/MenuExportar";
 import { documentoMovimientos } from "@/lib/exportar/datos";
 import { mesTexto, proyeccionMeta } from "@/lib/finanzas/proyeccionMeta";
@@ -483,55 +484,89 @@ function Movements() {
     );
   }
 
+  const selTipo = (
+    <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Tipo">
+      <option value="">Todos los tipos</option>
+      <option value="ingreso">Ingresos</option>
+      <option value="gasto">Gastos</option>
+      <option value="transferencia">Transferencias</option>
+    </Select>
+  );
+  const selCategoria = (
+    <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
+      <option value="">Todas las categorías</option>
+      {allCats.map((c) => (
+        <option key={c}>{c}</option>
+      ))}
+    </Select>
+  );
+  const selMes = (
+    <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mes">
+      <option value="">Todas las fechas</option>
+      {months.map((m) => (
+        <option key={m} value={m}>
+          {monthLabel(m)}
+        </option>
+      ))}
+    </Select>
+  );
+  const selOrden = (
+    <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Ordenar">
+      {SORT_OPTIONS.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </Select>
+  );
+  const TIPOS: Record<string, string> = { ingreso: "Ingresos", gasto: "Gastos", transferencia: "Transferencias" };
+  const activos: FiltroActivo[] = [
+    ...(type ? [{ label: TIPOS[type] ?? type, quitar: () => setType("") }] : []),
+    ...(category ? [{ label: category, quitar: () => setCategory("") }] : []),
+    ...(month ? [{ label: monthLabel(month), quitar: () => setMonth("") }] : []),
+    ...(sort !== SORT_OPTIONS[0].value ? [{ label: SORT_OPTIONS.find((o) => o.value === sort)?.label ?? sort, quitar: () => setSort(SORT_OPTIONS[0].value) }] : []),
+  ];
+  const acciones = (
+    <>
+      <Button onClick={() => setImportar(true)} className="flex-1 lg:flex-none">
+        <Upload size={18} /> Importar
+      </Button>
+      <div className="flex-1 lg:flex-none [&>div]:w-full">
+        <MenuExportar
+          className="w-full"
+          alinear="end"
+          archivo="movimientos"
+          vacio="No hay movimientos para exportar con estos filtros."
+          crear={() => documentoMovimientos(rows, db, today, filtrosTexto)}
+        />
+      </div>
+    </>
+  );
+
   return (
     <Card className="p-4 sm:p-6">
-      <div className="mb-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-[1fr_150px_180px_170px_190px_auto]">
-        <div className="relative">
+      {/* Celular: búsqueda + «Filtros» (hoja desde abajo) en una sola fila; desde lg, los selectores en fila como siempre */}
+      <div className="mb-3 flex gap-2 lg:mb-4 lg:grid lg:grid-cols-[1fr_150px_180px_170px_190px_auto]">
+        <div className="relative min-w-0 flex-1">
           <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-dim" />
-          <Input placeholder="Buscar por descripción" className="pl-10" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
+          <Input placeholder="Buscar por descripción" className="text-ellipsis pl-10" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
         </div>
-        <Select value={type} onChange={(e) => setType(e.target.value)} aria-label="Tipo">
-          <option value="">Todos los tipos</option>
-          <option value="ingreso">Ingresos</option>
-          <option value="gasto">Gastos</option>
-          <option value="transferencia">Transferencias</option>
-        </Select>
-        <Select value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Categoría">
-          <option value="">Todas las categorías</option>
-          {allCats.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </Select>
-        <Select value={month} onChange={(e) => setMonth(e.target.value)} aria-label="Mes">
-          <option value="">Todas las fechas</option>
-          {months.map((m) => (
-            <option key={m} value={m}>
-              {monthLabel(m)}
-            </option>
-          ))}
-        </Select>
-        <Select value={sort} onChange={(e) => setSort(e.target.value as SortKey)} aria-label="Ordenar">
-          {SORT_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>
-              {o.label}
-            </option>
-          ))}
-        </Select>
-        <div className="flex gap-2">
-          <Button onClick={() => setImportar(true)} className="flex-1 lg:flex-none">
-            <Upload size={18} /> Importar
-          </Button>
-          <div className="flex-1 lg:flex-none [&>div]:w-full">
-            <MenuExportar
-              className="w-full"
-              alinear="end"
-              archivo="movimientos"
-              vacio="No hay movimientos para exportar con estos filtros."
-              crear={() => documentoMovimientos(rows, db, today, filtrosTexto)}
-            />
-          </div>
+        <div className="hidden lg:contents">
+          {selTipo}
+          {selCategoria}
+          {selMes}
+          {selOrden}
         </div>
+        <BotonFiltros className="lg:hidden" activos={activos} resultados={`${rows.length} movimientos`}>
+          <CampoFiltro label="Tipo">{selTipo}</CampoFiltro>
+          <CampoFiltro label="Categoría">{selCategoria}</CampoFiltro>
+          <CampoFiltro label="Fecha">{selMes}</CampoFiltro>
+          <CampoFiltro label="Ordenar">{selOrden}</CampoFiltro>
+        </BotonFiltros>
+        <div className="hidden gap-2 lg:flex">{acciones}</div>
       </div>
+      <PildorasFiltro activos={activos} className="mb-3 lg:hidden" />
+      <div className="mb-4 flex gap-2 lg:hidden">{acciones}</div>
       {importador}
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="text-[12px] text-dim">{rows.length} movimientos</p>

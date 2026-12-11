@@ -5,8 +5,8 @@ import Link from "@/components/Enlace";
 import { rutaPanel } from "@/modules/proyectos/EspacioDesdeRuta";
 import { espacio } from "@/lib/proyectos/espacio";
 import { almacenDocumentos, documentos } from "@/lib/proyectos/documentos";
-import { ArrowUpRight, CornerDownRight, Plus, Search, SlidersHorizontal, Timer } from "lucide-react";
-import { Popover } from "@/components/ui/Popover";
+import { ArrowUpRight, CornerDownRight, Plus, Search, Timer } from "lucide-react";
+import { BotonFiltros, CampoFiltro, PildorasFiltro } from "@/components/ui/FiltrosMovil";
 import { iniciarEnfoque, useHorasEnfoque } from "@/modules/enfoque/ModoEnfoque";
 import { AsistenteModulo, useVacioAsistente } from "@/modules/asistentes/Presencia";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -69,6 +69,8 @@ export function ProjectsPage() {
     </Select>
   );
 
+  const activos = status ? [{ label: PROJECT_STATUSES.find((x) => x.value === status)?.label ?? status, quitar: () => setStatus("") }] : [];
+
   return (
     <>
       <PageHeader title="Proyectos" subtitle="Proyectos personales, tareas y subtareas con progreso automático." asistente={<AsistenteModulo id="tuerca" oculto={db.projects.length === 0 && db.tasks.length === 0} />}>
@@ -91,37 +93,13 @@ export function ProjectsPage() {
         />
       ) : (
         <>
-          {/* Una sola fila. En pantallas anchas va todo a la vista; en celular, el estado va en «Filtros» */}
-          <div className="mb-4 flex items-center gap-2">
-            <div className="relative min-w-0 flex-1">
+          {/* Escritorio: una sola fila. Celular: la búsqueda arriba (completa) y debajo la vista y «Filtros» */}
+          <div className="mb-4 flex flex-wrap items-center gap-2 lg:flex-nowrap">
+            <div className="relative min-w-0 basis-full lg:basis-0 lg:flex-1">
               <Search size={18} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-dim" />
               <Input placeholder="Buscar proyectos o tareas" className="text-ellipsis pl-10" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Buscar" />
             </div>
             <div className="hidden shrink-0 lg:block">{filtroEstado("w-[200px]")}</div>
-            {/* Al final de la fila: el panel se abre hacia la izquierda y cabe en la pantalla */}
-            <div className="order-last shrink-0 lg:hidden">
-              <Popover
-                trigger={({ open, toggle }) => (
-                  <button
-                    type="button"
-                    onClick={toggle}
-                    aria-expanded={open}
-                    aria-label={`Filtros${status ? " (estado filtrado)" : ""}`}
-                    className="focus-ring relative grid h-11 w-11 cursor-pointer place-items-center rounded-[14px] bg-elev text-fg transition-colors hover:bg-line-strong/50"
-                  >
-                    <SlidersHorizontal size={18} />
-                    {status ? <span aria-hidden className="absolute right-2 top-2 h-2 w-2 rounded-full bg-fg" /> : null}
-                  </button>
-                )}
-              >
-                {() => (
-                  <div className="grid w-[240px] gap-1.5 p-3">
-                    <p className="text-[12px] font-medium text-muted">Estado</p>
-                    {filtroEstado("w-full")}
-                  </div>
-                )}
-              </Popover>
-            </div>
             <Segmented
               className="shrink-0"
               size="md"
@@ -133,6 +111,10 @@ export function ProjectsPage() {
                 { value: "kanban", label: "Kanban" },
               ]}
             />
+            <BotonFiltros className="ml-auto lg:hidden" activos={activos} resultados={`${projects.length} ${projects.length === 1 ? "proyecto" : "proyectos"}`}>
+              <CampoFiltro label="Estado">{filtroEstado("w-full")}</CampoFiltro>
+            </BotonFiltros>
+            <PildorasFiltro activos={activos} className="basis-full lg:hidden" />
           </div>
           {view === "lista" ? <ListView projects={projects} loose={loose} /> : <KanbanView projects={projects} />}
         </>
