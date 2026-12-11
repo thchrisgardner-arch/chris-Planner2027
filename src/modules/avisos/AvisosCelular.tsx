@@ -8,7 +8,8 @@
  * En iPhone solo funcionan con la app instalada en la pantalla de inicio (iOS 16.4 o más).
  * En las apps de iPhone y Android (Capacitor) no hay Web Push: el teléfono programa los mismos avisos él mismo
  * (lib/nativo/avisosLocales), sin servidor.
- * El permiso se pide solo al tocar "Activar avisos", nunca al abrir la app.
+ * En la web el permiso se pide solo al tocar "Activar avisos". En las apps los avisos vienen activados: el permiso
+ * del sistema se pide una sola vez, unos segundos después de la primera apertura.
  */
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BellRing, Share, SquarePlus } from "lucide-react";
@@ -39,12 +40,14 @@ const nativo = () => esCapacitor();
 const locales = () => import("@/lib/nativo/avisosLocales");
 
 const CLAVE = "lifeos:avisos";
+/** Marca que ya se pidió el permiso de avisos en la app (solo una vez) */
+const PEDIDO = "lifeos:avisos-pedido";
 const LLAVE = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 const HORAS_OPC = Array.from({ length: 17 }, (_, i) => i + 6); // 6 a. m. a 10 p. m.
 
 type Recordatorios = NonNullable<EstadoAvisos["recordatorios"]>;
 type Config = { activo: boolean; horas: number[]; recordatorios: Recordatorios };
-const REC_DEFECTO: Recordatorios = { habitos: 19, agenda: 8, racha: true, gastos: 21 };
+const REC_DEFECTO: Recordatorios = { habitos: 19, agenda: 8, racha: true, gastos: 21, regreso: true };
 
 function leerConfig(): Config {
   try {
@@ -321,6 +324,16 @@ export function AvisosCelular() {
       detalle: "A las 8:00 p. m., si ese día no has registrado nada.",
       control: <Switch checked={rec.racha} onChange={(v) => cambiar({ racha: v })} label="Recordatorio de racha en riesgo" disabled={demo} />,
     },
+    ...(nativo()
+      ? [
+          {
+            id: asistentes.principal,
+            titulo: "Avisos para volver",
+            detalle: "Si no abres la app: a los 2, 4, 7 y 14 días, cada asistente a su hora.",
+            control: <Switch checked={rec.regreso !== false} onChange={(v) => cambiar({ regreso: v })} label="Avisos para volver" disabled={demo} />,
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -378,10 +391,15 @@ export function AvisosCelular() {
                 </Button>
               )}
             </div>
+            {fase === "activo" && nativo() && (
+              <p className="basis-full text-[12.5px] text-muted">
+                Para apagarlos toca «Desactivar», o hazlo desde {esAndroid() ? "Ajustes → Apps → Poku Poku → Notificaciones" : "Ajustes del iPhone → Notificaciones → Poku Poku"}.
+              </p>
+            )}
           </div>
           <div className="rounded-[20px] bg-bg-2 p-4">
             <p className="text-[14.5px] font-medium">Recordatorios</p>
-            <p className="mt-0.5 text-[13px] text-muted">{nativo() ? "Hora de tu teléfono; se programan para hoy y mañana, y se actualizan cada vez que abres la app." : "Hora de Colombia; pueden llegar unos minutos tarde."} Para silenciar a un asistente, elige «Nunca» en sus avisos (Configuración → Asistentes).</p>
+            <p className="mt-0.5 text-[13px] text-muted">{nativo() ? "Hora de tu teléfono; los programa tu propio teléfono y se actualizan cada vez que abres la app." : "Hora de Colombia; pueden llegar unos minutos tarde."} Para silenciar a un asistente, elige «Nunca» en sus avisos (Configuración → Asistentes).</p>
             <ul className="mt-3 grid gap-2">
               {filas.map((f) => {
                 const a = asistentes.ajustes[f.id];
@@ -413,6 +431,31 @@ export function SincronizarAvisos() {
   const estado = useEstadoAvisos(rec);
   const ultimo = useRef("");
   const clave = estado ? JSON.stringify(estado) : "";
+  const [encendidos, setEncendidos] = useState(0);
+
+  // Apps de iPhone y Android: los avisos vienen activados. En la primera apertura se pide el permiso del sistema
+  // (Apple y Google lo exigen) una sola vez; si la persona dice que no, no se vuelve a preguntar.
+  useEffect(() => {
+    if (mode === "demo" || !nativo()) return;
+    try {
+      if (localStorage.getItem(PEDIDO) || localStorage.getItem(CLAVE)) return;
+    } catch {
+      return;
+    }
+    const t = setTimeout(async () => {
+      try {
+        localStorage.setItem(PEDIDO, "1");
+      } catch {
+        return;
+      }
+      const permiso = await (await locales()).pedirPermisoAvisos().catch(() => "denegado" as const);
+      if (permiso !== "concedido") return;
+      guardarConfig({ activo: true, horas: horasDeRecordatorios({ recordatorios: REC_DEFECTO }), recordatorios: REC_DEFECTO });
+      ultimo.current = "";
+      setEncendidos((n) => n + 1);
+    }, 4000);
+    return () => clearTimeout(t);
+  }, [mode]);
 
   useEffect(() => {
     if (mode === "demo" || !estado || clave === ultimo.current || !leerConfig().activo) return;
@@ -435,7 +478,7 @@ export function SincronizarAvisos() {
     return () => clearTimeout(t);
     // clave resume `estado`
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clave, mode]);
+  }, [clave, mode, encendidos]);
 
   return null;
 }

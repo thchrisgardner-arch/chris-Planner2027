@@ -30,6 +30,8 @@ export interface EstadoAvisos {
     racha: boolean;
     /** Centavo: «¿Anotaste tus gastos de hoy?» (sin el campo, a las 9 p. m.) */
     gastos?: number | null;
+    /** Solo apps de iPhone y Android: avisos para volver si no se abre la app (sin el campo, encendidos) */
+    regreso?: boolean;
   };
   hoy?: DiaAvisos;
   /** Lo de mañana, por si el dispositivo no se abre ese día */
