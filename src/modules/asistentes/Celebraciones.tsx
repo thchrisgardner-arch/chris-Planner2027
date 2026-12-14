@@ -107,24 +107,6 @@ function Confeti({ semilla }: { semilla: number }) {
   );
 }
 
-/** Subir de nivel: estrella de cinco puntas (se redondea con un trazo grueso de esquinas redondas) */
-function puntosEstrella(ext: number, int: number): string {
-  return Array.from({ length: 10 }, (_, k) => {
-    const ang = -Math.PI / 2 + (k * Math.PI) / 5;
-    const r = k % 2 ? int : ext;
-    return `${(Math.cos(ang) * r).toFixed(1)},${(Math.sin(ang) * r).toFixed(1)}`;
-  }).join(" ");
-}
-const ESTRELLA = puntosEstrella(88, 44);
-
-/** Estrellas grandes y translúcidas que flotan en el fondo verde */
-const ESTRELLAS_FONDO = [
-  { x: "-6%", y: "4%", tam: 150, giro: -14, retraso: 0.25 },
-  { x: "74%", y: "-4%", tam: 120, giro: 18, retraso: 0.4 },
-  { x: "-4%", y: "56%", tam: 130, giro: 10, retraso: 0.55 },
-  { x: "72%", y: "52%", tam: 170, giro: -8, retraso: 0.35 },
-];
-
 /** Destellos de cuatro puntas que titilan */
 const DESTELLOS = [
   { x: "22%", y: "28%", tam: 22, retraso: 0.6 },
@@ -305,32 +287,21 @@ export function CapaCelebraciones() {
         : "pose:celebrando"
       : undefined;
 
-  // Subir de nivel: pantalla completa. Arriba, escena verde con estrellas y la mascota;
-  // abajo, el número que rueda del nivel anterior al nuevo.
+  // Subir de nivel: misma tarjeta que el pop-up de racha (un solo color de arriba abajo): arriba el rótulo,
+  // el número grande que rueda del nivel anterior al nuevo y la mascota celebrando; abajo el texto y el botón.
   if (c.tipo === "nivel") {
     return createPortal(
-      <div
-        ref={panel}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="celebracion-titulo"
-        aria-describedby="celebracion-sub"
-        className="nivel-fondo fixed inset-0 z-[95] flex flex-col overflow-hidden bg-bg text-center"
-      >
-        {/* Arriba: fondo verde con rayos de sol, estrellas que flotan, la estrella grande y la mascota */}
-        <div className="nivel-escena relative flex h-[56%] min-h-[330px] items-center justify-center overflow-hidden" key={`e-${i}`}>
-          <span className="nivel-sol" aria-hidden />
-          {ESTRELLAS_FONDO.map((s, k) => (
-            <svg key={k} className="nivel-estrella-fondo absolute" viewBox="-100 -100 200 200" width={s.tam} height={s.tam} style={{ left: s.x, top: s.y, "--retraso": `${s.retraso}s`, "--giro": `${s.giro}deg` } as React.CSSProperties} aria-hidden>
-              <polygon points={ESTRELLA} fill="rgb(255 255 255 / 0.2)" stroke="rgb(255 255 255 / 0.2)" strokeWidth="26" strokeLinejoin="round" />
-            </svg>
-          ))}
-          {/* Estrella grande y redondeada detrás de la mascota: borde blanco y relleno verde claro (la mascota resalta) */}
-          <svg className="nivel-boom absolute" viewBox="-120 -120 240 240" width="350" height="350" aria-hidden>
-            <polygon points={ESTRELLA} fill="#ffffff" stroke="#ffffff" strokeWidth="52" strokeLinejoin="round" />
-            <polygon points={ESTRELLA} fill="color-mix(in srgb, var(--color-brand) 45%, #ffffff)" stroke="color-mix(in srgb, var(--color-brand) 45%, #ffffff)" strokeWidth="26" strokeLinejoin="round" />
-            <polygon points={ESTRELLA} transform="scale(0.72)" fill="rgb(255 255 255 / 0.35)" stroke="rgb(255 255 255 / 0.35)" strokeWidth="20" strokeLinejoin="round" />
-          </svg>
+      <div className="fixed inset-0 z-[95] flex items-center justify-center p-4">
+        <div className="absolute inset-0 bg-black/40 backdrop-blur-[3px] animate-in" onClick={cerrar} aria-hidden />
+        <div
+          ref={panel}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="celebracion-titulo"
+          aria-describedby="celebracion-sub"
+          className="relative w-full max-w-[420px] overflow-hidden rounded-[28px] bg-[linear-gradient(165deg,#7ee86f,#34c759_70%,#22a94a)] px-6 pb-6 pt-8 text-center text-white animate-in"
+          key={`n-${i}`}
+        >
           {DESTELLOS.map((d, k) => (
             <span key={k} className="nivel-destello absolute" style={{ left: d.x, top: d.y, "--retraso": `${d.retraso}s` } as React.CSSProperties} aria-hidden>
               <svg viewBox="-10 -10 20 20" width={d.tam} height={d.tam}>
@@ -338,41 +309,35 @@ export function CapaCelebraciones() {
               </svg>
             </span>
           ))}
-          <div className="nivel-mascota relative mt-6">
-            <Asistente id={id} size={200} pose="celebrando" momento={momento} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} celebrar={i + 1} />
-          </div>
-          {/* Borde de abajo en zigzag, como una grieta que da paso al blanco */}
-          <svg className="nivel-grieta absolute inset-x-0 bottom-[-1px] w-full" viewBox="0 0 400 60" preserveAspectRatio="none" height="64" aria-hidden>
-            <polygon points="0,60 0,30 30,44 58,14 84,40 120,22 150,48 182,10 214,38 246,20 272,46 306,16 338,40 368,24 400,36 400,60" fill="var(--color-bg)" />
-          </svg>
-        </div>
-
-        {/* Abajo: el número grande en verde y el cierre */}
-        <div className="flex flex-1 flex-col items-center px-6 pb-8">
+          <p className="relative text-[15px] font-medium text-white/90">{c.cambioEtapa ? "Nueva etapa" : "Subiste de nivel"}</p>
           <h2 id="celebracion-titulo" className="sr-only">
             Nivel {c.nivel}
           </h2>
-          <div className="num relative h-[120px] overflow-hidden text-[120px] font-bold leading-[120px] tracking-[-0.04em]" aria-hidden key={`n-${i}`}>
-            <div className="nivel-numero" style={{ color: "var(--color-brand)" }}>
+          <div className="num relative mx-auto h-[96px] overflow-hidden text-[96px] font-black leading-[96px] tracking-[-0.04em]" aria-hidden>
+            <div className="nivel-numero">
               <div className="nivel-rodillo flex flex-col">
                 <span>{c.anterior ?? c.nivel - 1}</span>
                 <span>{c.nivel}</span>
               </div>
             </div>
           </div>
-          <p className="nivel-aparece mt-2 text-[20px] font-bold leading-snug" style={{ color: "var(--color-brand)" }}>
-            {c.cambioEtapa ? `Nueva etapa: ${c.etapa}` : `Subiste al nivel ${c.nivel}`}
-          </p>
-          <p id="celebracion-sub" className="nivel-aparece mx-auto mt-1 max-w-[320px] text-[15px] text-muted" style={{ "--retraso": "1.85s" } as React.CSSProperties}>
+          <p className="relative mt-1 text-[20px] font-medium">{`Etapa ${c.etapa}`}</p>
+          <div className="nivel-mascota relative mx-auto mt-2 flex justify-center" style={{ rotate: "0deg" }}>
+            <span aria-hidden className="absolute inset-x-6 bottom-2 top-8 rounded-full bg-white/25 blur-2xl" />
+            <div className="relative">
+              <Asistente id={id} size={190} pose="celebrando" momento={momento} colores={a.colores} accesorio={a.accesorio} mostrarProp={a.mostrarProp} nombre={a.nombre} celebrar={i + 1} />
+            </div>
+          </div>
+          <p id="celebracion-sub" className="nivel-aparece relative mx-auto mt-2 max-w-[320px] text-[15px] text-white/90" style={{ "--retraso": "1.3s" } as React.CSSProperties}>
             {sub}
           </p>
           {cola.length > 1 ? (
-            <p className="nivel-aparece mt-2 text-[12px] text-dim" aria-live="polite" style={{ "--retraso": "1.9s" } as React.CSSProperties}>
+            <p className="relative mt-2 text-[12px] text-white/75" aria-live="polite">
               {i + 1} de {cola.length}
             </p>
           ) : null}
-          <div className="nivel-aparece mt-auto w-full max-w-[340px] pt-5" style={{ "--retraso": "2s" } as React.CSSProperties}>
-            <Button variant="primary" data-autofocus onClick={siguiente} className="w-full">
+          <div className="relative mt-5 flex justify-center">
+            <Button variant="primary" data-autofocus onClick={siguiente} className="bg-white text-[#0a0a0a] hover:bg-white/90">
               {i + 1 < cola.length ? "Siguiente" : "Continuar"}
             </Button>
           </div>
