@@ -22,6 +22,7 @@ import {
   almacenPagosFijos,
   completarPendiente,
   etiquetasUsadas,
+  fechaDelMes,
   MAX_ETIQUETAS,
   mismaEtiqueta,
   nuevoIdPago,
@@ -277,7 +278,7 @@ function ConfirmarPago({ item, mov, onClose }: { item: PagoDelMes; mov: MovFijo;
 function PagoFijoForm({ pago, mov, onClose }: { pago?: PagoFijo; mov: MovFijo; onClose: () => void }) {
   const ingreso = mov === "ingreso";
   const tipos = ingreso ? TIPOS_INGRESO_FIJO : TIPOS_PAGO_FIJO;
-  const { db } = useData();
+  const { db, update } = useData();
   const today = useToday();
   const [nombre, setNombre] = useState(pago?.nombre ?? "");
   const [tipo, setTipo] = useState<string>(pago?.tipo ?? (ingreso ? "salario" : "servicio"));
@@ -310,7 +311,21 @@ function PagoFijoForm({ pago, mov, onClose }: { pago?: PagoFijo; mov: MovFijo; o
           ...d,
           pagos: pago ? d.pagos.map((x) => (x.id === pago.id ? { ...x, ...datos } : x)) : [...d.pagos, { id: nuevoIdPago(), activo: true, creado: today, ...datos }],
         }));
-        return ingreso ? (pago ? "Ingreso fijo actualizado. El pendiente de este mes no cambia." : "Ingreso fijo agregado.") : pago ? "Gasto fijo actualizado. El pendiente de este mes no cambia." : "Gasto fijo agregado.";
+        // El pendiente que ya se creó para este mes toma los datos nuevos; lo ya pagado o recibido no se toca
+        if (pago) {
+          for (const [mesTx, txId] of Object.entries(almacenPagosFijos.leer().generados[pago.id] ?? {})) {
+            const tx = db.transactions.find((t) => t.id === txId);
+            if (!tx || tx.status !== "pendiente") continue;
+            await update("transactions", tx.id, {
+              amount: datos.monto,
+              description: datos.nombre,
+              category: datos.categoria,
+              date: fechaDelMes({ dia: datos.dia }, mesTx),
+              ...(datos.cuentaId && db.accounts.some((a) => a.id === datos.cuentaId) ? { account_id: datos.cuentaId } : {}),
+            });
+          }
+        }
+        return ingreso ? (pago ? "Ingreso fijo actualizado." : "Ingreso fijo agregado.") : pago ? "Gasto fijo actualizado." : "Gasto fijo agregado.";
       }}
     >
       <Field label="Nombre" error={errores.nombre}>

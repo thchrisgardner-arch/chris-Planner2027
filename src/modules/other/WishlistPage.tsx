@@ -2,8 +2,11 @@
 
 import { ImagenGuardada } from "@/components/ui/ImagenGuardada";
 import { enPesos, enPesosOInfinito, equivalente, formatoPrecio } from "@/lib/monedas";
-import { useMemo, useState } from "react";
-import { ExternalLink, Gift, ImageOff, Plus } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ExternalLink, Gift, ImageOff, Plus, TrendingDown, TrendingUp } from "lucide-react";
+import { almacenPreciosWishlist, cambioPrecio, debeRevisar, MAX_POR_VISITA, precioNuevo } from "@/lib/wishlist/preciosAuto";
+import { rutaApi } from "@/lib/nativo/api";
+import type { WishlistItem } from "@/types/db";
 import { AsistenteModulo, useVacioAsistente } from "@/modules/asistentes/Presencia";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -25,8 +28,46 @@ import { BotonFiltros, CampoFiltro, PildorasFiltro, type FiltroActivo } from "@/
 import { STORES, findStore } from "./stores";
 import { WISH_CATEGORIES, WISH_CLASSIFICATIONS, WISH_STATUSES, wishStatusLabel, wishStatusTone } from "./constants";
 
+/** Al abrir la Wishlist, vuelve a leer el precio de los deseos pendientes con enlace (una vez al día cada uno) */
+function useActualizarPrecios(items: WishlistItem[], listo: boolean) {
+  const { update } = useData();
+  const hecho = useRef(false);
+  useEffect(() => {
+    if (!listo || hecho.current) return;
+    hecho.current = true;
+    const ahora = new Date();
+    const registros = almacenPreciosWishlist.leer().items;
+    const cola = items.filter((w) => debeRevisar(w, registros[w.id], ahora)).slice(0, MAX_POR_VISITA);
+    if (!cola.length) return;
+    let vivo = true;
+    (async () => {
+      for (const w of cola) {
+        if (!vivo) return;
+        try {
+          const r = await fetch(rutaApi(`/api/producto?url=${encodeURIComponent(w.link!)}`));
+          const json = (await r.json()) as { price?: number | null; currency?: string | null; error?: string };
+          const revisado = new Date().toISOString();
+          const nuevo = r.ok && !json.error ? precioNuevo(w, { price: json.price ?? null, currency: json.currency ?? null }) : null;
+          if (nuevo !== null) await update("wishlist_items", w.id, { price: nuevo });
+          almacenPreciosWishlist.cambiar((d) => ({
+            ...d,
+            items: { ...d.items, [w.id]: nuevo !== null ? { revisado, anterior: w.price, cambio: revisado } : { ...d.items[w.id], revisado } },
+          }));
+        } catch {
+          /* sin conexión o la tienda no respondió: se intenta en la próxima visita */
+        }
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [items, listo, update]);
+}
+
 export function WishlistPage() {
-  const { db } = useData();
+  const { db, status: estadoDatos } = useData();
+  useActualizarPrecios(db.wishlist_items, estadoDatos === "ready");
+  const precios = almacenPreciosWishlist.useValor().items;
   // Si varios deseos comparten meta, el ahorro se reparte (antes cada uno mostraba el total)
   const ahorros = useMemo(() => ahorroPorDeseo(db.wishlist_items, db.savings_goals), [db.wishlist_items, db.savings_goals]);
   const open = useForms();
@@ -181,6 +222,16 @@ export function WishlistPage() {
                       </div>
                       <p className="num mt-2 text-[17px] font-medium sm:mt-3 sm:text-[22px]">{formatoPrecio(w)}</p>
                       {equivalente(w) ? <p className="num text-[12.5px] text-muted">{equivalente(w)}</p> : null}
+                      {(() => {
+                        const c = cambioPrecio(w, precios[w.id]);
+                        if (!c) return null;
+                        return (
+                          <p className={cn("mt-1 inline-flex items-center gap-1 text-[12px] font-medium", c.bajo ? "text-brand-soft" : "text-muted")} title={`Antes: ${formatoPrecio({ ...w, price: c.anterior })}`}>
+                            {c.bajo ? <TrendingDown size={14} aria-hidden /> : <TrendingUp size={14} aria-hidden />}
+                            {c.bajo ? "Bajó" : "Subió"} {formatoPrecio({ ...w, price: c.diferencia })}
+                          </p>
+                        );
+                      })()}
                       {goal ? (
                         <div className="mt-3">
                           <Progress value={pct(saved, enPesosOInfinito(w))} label={`Ahorro para ${w.name}`} />

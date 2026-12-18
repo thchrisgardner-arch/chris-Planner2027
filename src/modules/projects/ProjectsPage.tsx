@@ -42,7 +42,7 @@ export function ProjectsPage() {
   const open = useForms();
 
   const vacio = useVacioAsistente("tuerca");
-  const [view, setView] = useState<View>("lista");
+  const [view, setView] = useState<View>("kanban");
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<"" | ProjectStatus>("");
 
@@ -107,8 +107,8 @@ export function ProjectsPage() {
               value={view}
               onChange={setView}
               options={[
-                { value: "lista", label: "Lista" },
                 { value: "kanban", label: "Kanban" },
+                { value: "lista", label: "Lista" },
               ]}
             />
             <BotonFiltros className="ml-auto lg:hidden" activos={activos} resultados={`${projects.length} ${projects.length === 1 ? "proyecto" : "proyectos"}`}>
