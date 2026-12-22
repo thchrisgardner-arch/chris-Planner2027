@@ -25,7 +25,9 @@ describe("comun", () => {
     expect(() => req({}, "smlmv")).toThrow(ErrorCalculo);
   });
   it("parametrosEnFecha dice cuáles faltan", () => {
-    expect(parametrosEnFecha(datos.parametros, ["smlmv"], "2027-03-01").faltan).toEqual(["smlmv"]);
+    expect(parametrosEnFecha(datos.parametros, ["smlmv"], "2028-03-01").faltan).toEqual(["smlmv"]);
+    expect(parametrosEnFecha(datos.parametros, ["smlmv", "auxilio_transporte", "uvt"], "2027-01-01").P).toEqual({ smlmv: 1_927_746, auxilio_transporte: 294_254, uvt: 55_673 });
+    expect(parametrosEnFecha(datos.parametros, ["smlmv"], "2026-12-31").P).toEqual({ smlmv: 1_750_905 });
   });
   it("días 360: un año completo son 360 días y un mes 30", () => {
     expect(dias360("2026-01-01", "2026-12-31")).toBe(360);

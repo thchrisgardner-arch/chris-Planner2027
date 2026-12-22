@@ -14,6 +14,18 @@
       "notas": "Sigue en litigio de fondo ante el Consejo de Estado. Si cambia, cerrar esta vigencia y cargar la nueva."
     },
     {
+      "clave": "smlmv",
+      "vigente_desde": "2027-01-01",
+      "vigente_hasta": "2027-12-31",
+      "valor": 1927746,
+      "unidad": "cop",
+      "descripcion": "Salario mínimo mensual legal vigente",
+      "fuente_nombre": "Acuerdo de la Comisión de Concertación del 15/12/2026 (decreto pendiente de publicar)",
+      "fuente_url": null,
+      "notas": "POR CONFIRMAR: al 22/12/2026 no había decreto. Cuando salga, confirmar el monto y poner su número.",
+      "verificado_en": "2026-12-22"
+    },
+    {
       "clave": "auxilio_transporte",
       "vigente_desde": "2026-01-01",
       "vigente_hasta": "2026-12-31",
@@ -23,6 +35,18 @@
       "fuente_nombre": "Decreto 1470 de 2025",
       "fuente_url": null,
       "notas": "Número del decreto tomado de fuentes secundarias; el monto está confirmado."
+    },
+    {
+      "clave": "auxilio_transporte",
+      "vigente_desde": "2027-01-01",
+      "vigente_hasta": "2027-12-31",
+      "valor": 294254,
+      "unidad": "cop",
+      "descripcion": "Auxilio de transporte mensual",
+      "fuente_nombre": "Anuncio del Gobierno del 15/12/2026 (decreto pendiente de publicar)",
+      "fuente_url": null,
+      "notas": "POR CONFIRMAR: al 22/12/2026 no había decreto. Cuando salga, confirmar el monto y poner su número.",
+      "verificado_en": "2026-12-22"
     },
     {
       "clave": "tope_auxilio_transporte_smlmv",
@@ -45,6 +69,18 @@
       "fuente_nombre": "Resolución DIAN 000238 del 15/12/2025",
       "fuente_url": "https://normograma.dian.gov.co/dian/compilacion/docs/resolucion_dian_0238_2025.htm",
       "notas": null
+    },
+    {
+      "clave": "uvt",
+      "vigente_desde": "2027-01-01",
+      "vigente_hasta": "2027-12-31",
+      "valor": 55673,
+      "unidad": "cop",
+      "descripcion": "Unidad de Valor Tributario",
+      "fuente_nombre": "Proyecto de resolución de la DIAN del 25/11/2026 (resolución definitiva pendiente)",
+      "fuente_url": "https://www.dian.gov.co/normatividad/Proyectosnormas/Proyecto-Resolucion-000000-de-25-11-2026.pdf",
+      "notas": "POR CONFIRMAR: al 22/12/2026 la DIAN no había publicado la resolución definitiva. Cuando salga, confirmar el monto y poner su número.",
+      "verificado_en": "2026-12-22"
     },
     {
       "clave": "jornada_max_semanal",
@@ -553,6 +589,18 @@
       "notas": "Se certifica cada mes."
     },
     {
+      "clave": "interes_bancario_corriente_ea",
+      "vigente_desde": "2026-12-01",
+      "vigente_hasta": "2026-12-31",
+      "valor": 19.51,
+      "unidad": "pct",
+      "descripcion": "Interés bancario corriente, consumo y ordinario (efectivo anual)",
+      "fuente_nombre": "Resolución Superintendencia Financiera 1908 de 2026",
+      "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10829",
+      "notas": "Se certifica cada mes.",
+      "verificado_en": "2026-12-22"
+    },
+    {
       "clave": "tasa_usura_consumo_ea",
       "vigente_desde": "2026-11-01",
       "vigente_hasta": "2026-11-30",
@@ -562,6 +610,18 @@
       "fuente_nombre": "Resolución Superintendencia Financiera 1707 de 2026",
       "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10116308/superfinanciera-certifica-el-interes-bancario-corriente/",
       "notas": "Se certifica cada mes: cargar la de diciembre antes del 01/12."
+    },
+    {
+      "clave": "tasa_usura_consumo_ea",
+      "vigente_desde": "2026-12-01",
+      "vigente_hasta": "2026-12-31",
+      "valor": 29.27,
+      "unidad": "pct",
+      "descripcion": "Tasa de usura, crédito de consumo y ordinario (efectivo anual)",
+      "fuente_nombre": "Resolución Superintendencia Financiera 1908 de 2026",
+      "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10829",
+      "notas": "Se certifica cada mes: cargar la de enero antes del 01/01.",
+      "verificado_en": "2026-12-22"
     },
     {
       "clave": "tasa_usura_bajo_monto_ea",
@@ -575,6 +635,18 @@
       "notas": null
     },
     {
+      "clave": "tasa_usura_bajo_monto_ea",
+      "vigente_desde": "2026-12-01",
+      "vigente_hasta": "2026-12-31",
+      "valor": 73.19,
+      "unidad": "pct",
+      "descripcion": "Tasa de usura, consumo de bajo monto (efectivo anual)",
+      "fuente_nombre": "Resolución Superintendencia Financiera 1908 de 2026",
+      "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10829",
+      "notas": null,
+      "verificado_en": "2026-12-22"
+    },
+    {
       "clave": "tasa_usura_popular_urbano_ea",
       "vigente_desde": "2026-11-01",
       "vigente_hasta": "2026-11-30",
@@ -586,6 +658,18 @@
       "notas": "Reemplaza al antiguo «microcrédito» desde 2023."
     },
     {
+      "clave": "tasa_usura_popular_urbano_ea",
+      "vigente_desde": "2026-12-01",
+      "vigente_hasta": "2026-12-31",
+      "valor": 91.91,
+      "unidad": "pct",
+      "descripcion": "Tasa de usura, crédito popular productivo urbano (efectivo anual)",
+      "fuente_nombre": "Resolución Superintendencia Financiera 1908 de 2026",
+      "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10829",
+      "notas": "Reemplaza al antiguo «microcrédito» desde 2023.",
+      "verificado_en": "2026-12-22"
+    },
+    {
       "clave": "tasa_usura_popular_rural_ea",
       "vigente_desde": "2026-11-01",
       "vigente_hasta": "2026-11-30",
@@ -595,6 +679,18 @@
       "fuente_nombre": "Resolución Superintendencia Financiera 1707 de 2026",
       "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10116308/superfinanciera-certifica-el-interes-bancario-corriente/",
       "notas": null
+    },
+    {
+      "clave": "tasa_usura_popular_rural_ea",
+      "vigente_desde": "2026-12-01",
+      "vigente_hasta": "2026-12-31",
+      "valor": 76.17,
+      "unidad": "pct",
+      "descripcion": "Tasa de usura, crédito popular productivo rural (efectivo anual)",
+      "fuente_nombre": "Resolución Superintendencia Financiera 1908 de 2026",
+      "fuente_url": "https://www.superfinanciera.gov.co/publicaciones/10829",
+      "notas": null,
+      "verificado_en": "2026-12-22"
     }
   ],
   "temporadas": [

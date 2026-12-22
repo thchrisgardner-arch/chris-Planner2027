@@ -8,7 +8,7 @@ const q = (v) => (v === null || v === undefined ? "null" : typeof v === "number"
 
 const filas = datos.parametros.map(
   (p) =>
-    `  (${[p.clave, p.vigente_desde, p.vigente_hasta, p.valor, p.unidad, p.descripcion, p.fuente_nombre, p.fuente_url, datos.verificado_en, datos.verificado_en, p.notas].map(q).join(", ")})`,
+    `  (${[p.clave, p.vigente_desde, p.vigente_hasta, p.valor, p.unidad, p.descripcion, p.fuente_nombre, p.fuente_url, p.verificado_en ?? datos.verificado_en, p.verificado_en ?? datos.verificado_en, p.notas].map(q).join(", ")})`,
 );
 const temporadas = datos.temporadas.map((t) => `  (${[t.clave, t.nombre, t.descripcion, t.regla_fecha, t.orden].map(q).join(", ")})`);
 const tarifas = datos.tarifas_medio_pago.map((t) => `  (${[t.clave, t.medio, t.nombre, t.pct, Math.round(t.fijo * 100), t.iva_sobre_comision, t.retencion_pct, t.fecha_referencia, t.fuente].map((v) => (typeof v === "boolean" ? String(v) : q(v))).join(", ")})`);

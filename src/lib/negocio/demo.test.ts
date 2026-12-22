@@ -61,8 +61,8 @@ describe("demo con dos negocios", () => {
     const smlmv = lista.find((p) => p.clave === "smlmv")!;
     const base = { ...smlmv, id: undefined };
     await expect(adaptadorDemo.guardarParametro(null, { ...base, vigente_desde: "2026-06-01", vigente_hasta: null })).rejects.toThrow(/se cruza/);
-    await adaptadorDemo.guardarParametro(null, { ...base, vigente_desde: "2027-01-01", vigente_hasta: "2027-12-31", valor: 1_900_000 });
-    expect((await adaptadorDemo.parametrosLegales()).filter((p) => p.clave === "smlmv")).toHaveLength(2);
+    await adaptadorDemo.guardarParametro(null, { ...base, vigente_desde: "2028-01-01", vigente_hasta: "2028-12-31", valor: 2_100_000 });
+    expect((await adaptadorDemo.parametrosLegales()).filter((p) => p.clave === "smlmv")).toHaveLength(3);
     cambiarRolDemo("admin");
     expect(await adaptadorDemo.soyAdminPlataforma()).toBe(false);
     await expect(adaptadorDemo.borrarParametro(smlmv.id)).rejects.toThrow();

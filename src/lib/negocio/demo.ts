@@ -493,8 +493,8 @@ function parametrosIniciales(): ParametroLegal[] {
     ...p,
     id: `par-${i}`,
     unidad: p.unidad as ParametroLegal["unidad"],
-    fuente_fecha: datosReferencia.verificado_en,
-    verificado_en: datosReferencia.verificado_en,
+    fuente_fecha: p.verificado_en ?? datosReferencia.verificado_en,
+    verificado_en: p.verificado_en ?? datosReferencia.verificado_en,
   }));
 }
 let parametros = parametrosIniciales();

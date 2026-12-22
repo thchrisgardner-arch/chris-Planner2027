@@ -22,7 +22,7 @@ describe("parámetros legales: valor vigente por fecha", () => {
     expect(exigirParametro(lista, "jornada_max_semanal", "2026-07-15")).toBe(42);
   });
   it("si falta el valor, no se inventa: error", () => {
-    expect(() => exigirParametro(lista, "smlmv", "2027-01-15")).toThrow(FaltaParametro);
+    expect(() => exigirParametro(lista, "smlmv", "2028-01-15")).toThrow(FaltaParametro);
     expect(valorVigente(lista, "no_existe", "2026-11-28")).toBeNull();
   });
   it("cada parámetro trae su fuente", () => {
@@ -55,11 +55,11 @@ describe("vigencias y avisos", () => {
     expect(g.vigente?.valor).toBe(90);
     expect(g.vigencias).toHaveLength(3);
   });
-  it("avisa que la usura de noviembre vence sin la de diciembre", () => {
-    const a = avisosParametros(lista, "2026-11-28");
+  it("avisa que la usura de diciembre vence sin la de enero", () => {
+    const a = avisosParametros(lista, "2026-12-22");
     expect(a.some((x) => x.clave === "tasa_usura_consumo_ea" && x.tipo === "por_vencer")).toBe(true);
   });
-  it("después de diciembre, el SMLMV de 2026 queda sin valor vigente", () => {
-    expect(avisosParametros(lista, "2027-01-10").some((x) => x.clave === "smlmv" && x.tipo === "falta")).toBe(true);
+  it("después de diciembre, el SMLMV de 2027 queda sin valor vigente", () => {
+    expect(avisosParametros(lista, "2028-01-10").some((x) => x.clave === "smlmv" && x.tipo === "falta")).toBe(true);
   });
 });
