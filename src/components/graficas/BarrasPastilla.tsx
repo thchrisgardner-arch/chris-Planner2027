@@ -121,7 +121,8 @@ export function BarrasPastilla<P extends string = string>({
                     />
                   ) : null}
                   <text x={cx} y={alto - 8} textAnchor="middle" style={{ fill: destacada ? "var(--g-texto)" : "var(--g-texto-suave)", fontSize: 11.5, fontWeight: destacada ? 700 : 400 }}>
-                    {d.etiqueta}
+                    {/* Sin espacio (12 meses en celular): solo la inicial, el nombre completo va en el globo y la tabla */}
+                    {paso < 28 && /^\p{L}{3,}$/u.test(d.etiqueta) ? d.etiqueta[0].toUpperCase() : d.etiqueta}
                   </text>
                   <title>{`${d.detalle ?? d.etiqueta}: ${formatoLargo(v)}`}</title>
                 </g>

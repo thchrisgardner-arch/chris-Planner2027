@@ -4,7 +4,7 @@ import { aPesos, formatoMonto, monedaCuenta, saldoEnMoneda } from "@/lib/finanza
 import { almacenMonedas } from "@/lib/monedas";
 import { useEffect, useMemo, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Archive, ArchiveRestore, ArrowLeftRight, CalendarClock, CarFront, CreditCard, Dices, Dumbbell, Ellipsis, FolderInput, HandHeart, HeartPulse, House, Popcorn, Smartphone, Utensils, Pencil, PiggyBank, Plus, Repeat, Search, Shapes, ShoppingBag, Tag, Trash2, Unlink, Upload, Users, Zap, type LucideIcon } from "lucide-react";
+import { Archive, ArchiveRestore, ArrowLeftRight, CalendarClock, Ellipsis, FolderInput, Pencil, PiggyBank, Plus, Search, Tag, Trash2, Unlink, Upload } from "lucide-react";
 import { Deslizable } from "@/components/ui/Deslizable";
 import { completarPendiente } from "@/lib/finanzas/pagosFijos";
 import { AsistenteModulo } from "@/modules/asistentes/Presencia";
@@ -37,16 +37,19 @@ import { BotonFiltros, CampoFiltro, PildorasFiltro, type FiltroActivo } from "@/
 import { MenuExportar } from "@/components/ui/MenuExportar";
 import { documentoMovimientos } from "@/lib/exportar/datos";
 import { mesTexto, proyeccionMeta } from "@/lib/finanzas/proyeccionMeta";
+import { Dona, ICONO_CATEGORIA, type Parte } from "./Dona";
+import { Graficas } from "./GraficasTab";
 import { EnQueSeVa } from "./EnQueSeVa";
 import { PreguntaCentavo } from "./PreguntaCentavo";
 import { Presupuestos } from "./Presupuestos";
 import { AsignarProyecto } from "./AsignarProyecto";
 import { accountBalance, avisoBorrarCuenta, expensesByBeneficiary, expensesByCategory, monthTotals, sumaAlTotal, totalBalance } from "./selectors";
 
-type Tab = "resumen" | "movimientos" | "cuentas" | "ahorros" | "deudas" | "fijos" | "ingresos-fijos";
+type Tab = "resumen" | "graficas" | "movimientos" | "cuentas" | "ahorros" | "deudas" | "fijos" | "ingresos-fijos";
 
 const TABS: { value: Tab; label: string }[] = [
   { value: "resumen", label: "Resumen" },
+  { value: "graficas", label: "Gráficas" },
   { value: "movimientos", label: "Movimientos" },
   { value: "cuentas", label: "Cuentas" },
   { value: "ahorros", label: "Ahorros" },
@@ -76,6 +79,7 @@ export function FinancePage() {
         </Button>
       </div>
       {tab === "resumen" && <Summary />}
+      {tab === "graficas" && <Graficas lista={(rows) => <ListaMovimientos rows={rows} completo />} />}
       {tab === "movimientos" && <Movements />}
       {tab === "cuentas" && <Accounts />}
       {tab === "ahorros" && <Savings />}
@@ -131,7 +135,7 @@ function Summary() {
         <Presupuestos className="md:col-span-2 xl:col-span-12" />
         <PreguntaCentavo className="md:col-span-2 xl:col-span-12" />
         <ActivityWidget className="md:col-span-2 xl:col-span-7" />
-        <TarjetaGastosCategoria className="xl:col-span-5" items={byCat} total={m.expense} subtitle={monthLabel(key)} onElegir={setCategoria} elegida={categoria} />
+        <TarjetaGastosCategoria className="xl:col-span-5" items={byCat} total={m.expense} subtitle={monthLabel(key)} onElegir={setCategoria} elegida={categoria} href="/finanzas?tab=graficas" />
         <EnQueSeVa className="md:col-span-2 xl:col-span-12" categoria={categoria} onQuitarCategoria={() => setCategoria(null)} />
         <Card className="md:col-span-2 xl:col-span-12">
           <CardHeader title="¿Para quién fue el gasto?" subtitle="Distribución del mes, solo informativa" />
@@ -173,39 +177,9 @@ function Summary() {
   );
 }
 
-/** Ícono de cada categoría de gasto (las nuevas usan la etiqueta) */
-const ICONO_CATEGORIA: Record<string, LucideIcon> = {
-  Vivienda: House,
-  Servicios: Zap,
-  Alimentación: Utensils,
-  Transporte: CarFront,
-  Salud: HeartPulse,
-  Gimnasio: Dumbbell,
-  Entretenimiento: Popcorn,
-  Apuestas: Dices,
-  "Compras personales": ShoppingBag,
-  Tecnología: Smartphone,
-  Suscripciones: Repeat,
-  Familia: Users,
-  "Ayuda a otras personas": HandHeart,
-  Deudas: CreditCard,
-  Otros: Shapes,
-};
-
 /** Paleta de la app (verde marca, negro y grises) en orden fijo; el resto se agrupa en «Otras categorías» */
 const SERIES = [1, 2, 3, 4, 5].map((n) => ({ color: `var(--serie-${n})`, tinta: `var(--tinta-${n})` }));
 const OTRAS = { color: "var(--serie-otras)", tinta: "var(--tinta-otras)" };
-
-interface Parte {
-  name: string;
-  value: number;
-  color: string;
-  /** Color del ícono encima del color de la serie */
-  tinta: string;
-  icono: LucideIcon;
-  /** Categorías que agrupa (una sola si no es «Otras categorías») */
-  categorias: string[];
-}
 
 function partesDona(items: { name: string; value: number }[]): Parte[] {
   const conValor = items.filter((c) => c.value > 0);
@@ -233,6 +207,7 @@ export function TarjetaGastosCategoria({
   vacio = "Aquí verás en qué se va tu plata cuando registres gastos.",
   onElegir,
   elegida,
+  href,
 }: {
   items: { name: string; value: number }[];
   total: number;
@@ -242,6 +217,8 @@ export function TarjetaGastosCategoria({
   /** Tocar una categoría (filtra «¿En qué se va tu plata?») */
   onElegir?: (categoria: string | null) => void;
   elegida?: string | null;
+  /** Botón ↗ hacia la gráfica completa */
+  href?: string;
 }) {
   const partes = useMemo(() => partesDona(items), [items]);
   const [activa, setActiva] = useState<number | null>(null);
@@ -256,7 +233,7 @@ export function TarjetaGastosCategoria({
 
   return (
     <Card className={className}>
-      <CardHeader title="Gastos por categoría" subtitle={subtitle} />
+      <CardHeader title="Gastos por categoría" subtitle={subtitle} href={href} hrefLabel="Ver la gráfica completa" />
       {partes.length === 0 ? (
         <div>
           <GhostBars />
@@ -313,103 +290,6 @@ export function TarjetaGastosCategoria({
         </div></div>
       )}
     </Card>
-  );
-}
-
-/** Dona en SVG: segmentos separados ≈2px; en el centro, el total o la parte señalada */
-function Dona({
-  partes,
-  base,
-  foco,
-  elegida,
-  clicable,
-  onActiva,
-  onElegir,
-}: {
-  partes: Parte[];
-  base: number;
-  foco: number | null;
-  elegida: number;
-  clicable: boolean;
-  onActiva: (i: number | null) => void;
-  onElegir: (p: Parte) => void;
-}) {
-  const R = 78;
-  const GROSOR = 24;
-  const C = 2 * Math.PI * R;
-  const HUECO = partes.length > 1 ? 1.8 : 0; // ≈2px con la dona a 232–260px
-  const totalPartes = sum(partes.map((p) => p.value)) || 1;
-  const largos = partes.map((p) => (p.value / totalPartes) * C);
-  const segmentos = partes.map((p, i) => ({
-    p,
-    desde: sum(largos.slice(0, i)),
-    largo: Math.max(0.5, largos[i] - HUECO),
-  }));
-  const enFoco = foco !== null ? partes[foco] : null;
-  // Etiqueta que sigue al cursor sobre cada color
-  const [cursor, setCursor] = useState<{ i: number; x: number; y: number } | null>(null);
-  const mover = (i: number, e: React.MouseEvent<SVGCircleElement>) => {
-    const caja = e.currentTarget.ownerSVGElement?.parentElement?.getBoundingClientRect();
-    if (caja) setCursor({ i, x: e.clientX - caja.left, y: e.clientY - caja.top });
-  };
-  const señalada = cursor ? partes[cursor.i] : null;
-
-  return (
-    <div className="relative h-[204px] w-[204px] shrink-0 @[340px]:h-[172px] @[340px]:w-[172px] @[460px]:h-[208px] @[460px]:w-[208px] @[600px]:h-[240px] @[600px]:w-[240px]">
-      <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90 overflow-visible" role="img" aria-label={`Gastos por categoría, total ${formatCOP(base)}`}>
-        {segmentos.map(({ p, desde, largo }, i) => (
-          <circle
-            key={p.name}
-            cx="100"
-            cy="100"
-            r={R}
-            fill="none"
-            stroke={p.color}
-            strokeWidth={foco === i ? GROSOR + 6 : GROSOR}
-            strokeDasharray={`${largo} ${C - largo}`}
-            strokeDashoffset={-desde}
-            className={cn(
-              "transition-[stroke-width,opacity] duration-200",
-              clicable && p.categorias.length === 1 && "cursor-pointer",
-              elegida >= 0 && elegida !== i && foco !== i && "opacity-35",
-            )}
-            onMouseEnter={(e) => {
-              onActiva(i);
-              mover(i, e);
-            }}
-            onMouseMove={(e) => mover(i, e)}
-            onMouseLeave={() => {
-              onActiva(null);
-              setCursor(null);
-            }}
-            onClick={() => onElegir(p)}
-          />
-        ))}
-      </svg>
-      <div className="pointer-events-none absolute inset-0 grid place-items-center text-center">
-        <div className="max-w-[60%]">
-          <p className="line-clamp-2 text-[13px] leading-snug text-muted">{enFoco ? enFoco.name : "Total"}</p>
-          <p className="figure text-[24px] leading-tight text-fg @[340px]:text-[20px] @[460px]:text-[24px] @[600px]:text-[28px]">{formatKpiCOP(enFoco ? enFoco.value : base)}</p>
-          <p className="num text-[12px] text-muted">{enFoco ? `${Math.round(pct(enFoco.value, base))} %` : formatCOP(base)}</p>
-        </div>
-      </div>
-      {señalada && cursor ? (
-        <div
-          role="tooltip"
-          className="pointer-events-none absolute z-20 w-max max-w-[220px] -translate-x-1/2 -translate-y-[calc(100%+12px)] rounded-[14px] bg-fg px-3 py-2 text-on-fg shadow-lg"
-          style={{ left: cursor.x, top: cursor.y }}
-        >
-          <p className="flex items-center gap-2 text-[13px] font-medium">
-            <span className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-on-fg/30" style={{ background: señalada.color }} aria-hidden />
-            {señalada.name}
-          </p>
-          <p className="num mt-0.5 text-[12px] opacity-70">
-            {formatCOP(señalada.value)} · {Math.round(pct(señalada.value, base))} %
-          </p>
-          {señalada.categorias.length > 1 ? <p className="mt-1 text-[11.5px] opacity-70">{señalada.categorias.join(", ")}</p> : null}
-        </div>
-      ) : null}
-    </div>
   );
 }
 
@@ -590,7 +470,18 @@ function Movements() {
  * Lista de movimientos (la de Finanzas). El panel Dinero de un proyecto la usa filtrada y con
  * «Quitar del proyecto»; en Finanzas, deslizar ofrece «Proyecto» para asignarlo.
  */
-export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transaction[]; onQuitar?: (t: Transaction) => void; onAsignar?: (t: Transaction) => void }) {
+export function ListaMovimientos({
+  rows,
+  onQuitar,
+  onAsignar,
+  completo,
+}: {
+  rows: Transaction[];
+  onQuitar?: (t: Transaction) => void;
+  onAsignar?: (t: Transaction) => void;
+  /** Nombre y detalle sin recortar (Gráficas). En celular, editar y borrar quedan solo al deslizar */
+  completo?: boolean;
+}) {
   const { db, insert, remove } = useData();
   const open = useForms();
   const del = useDeleteRecord();
@@ -602,6 +493,22 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
       {rows.map((t) => {
         const sign = t.type === "ingreso" ? "+" : t.type === "gasto" ? "−" : "";
         const shop = t.type === "transferencia" ? undefined : detectStoreInText(t.description);
+        // Los pendientes no suman al saldo: se dice y se pueden completar con un toque. En celular va debajo del nombre
+        const pendiente = (clase: string) =>
+          t.status === "pendiente" ? (
+            <button
+              type="button"
+              title="Aún no suma a tus saldos. Toca para marcarlo como completado."
+              aria-label={`${t.description}: pendiente, aún no suma a tus saldos. Marcar como completado`}
+              onClick={async () => {
+                await completarPendiente(t, { insert, remove });
+                toast("Movimiento completado: ya suma a tus saldos.");
+              }}
+              className={cn("focus-ring shrink-0 cursor-pointer rounded-full", clase)}
+            >
+              <Badge tone="warn">Pendiente · completar</Badge>
+            </button>
+          ) : null;
         return (
           <li key={t.id}>
             <Deslizable
@@ -623,27 +530,14 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
               <IconoMovimiento descripcion={t.description} categoria={t.category} tipo={t.type} />
             )}
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[14px]">{t.description}</p>
-              <p className="truncate text-[12px] text-muted">
+              <p className={cn("text-[14px]", completo ? "leading-snug [overflow-wrap:anywhere]" : "truncate")}>{t.description}</p>
+              <p className={cn("text-[12px] text-muted", !completo && "truncate")}>
                 {t.type === "transferencia" ? `${accountName(t.account_id)} → ${accountName(t.to_account_id)}` : `${t.category ?? "—"} · ${accountName(t.account_id)}`}
                 <span className="text-dim"> · {relativeDay(t.date, today) === formatShortDate(t.date) ? formatShortDate(t.date) : relativeDay(t.date, today)}</span>
               </p>
+              {pendiente("mt-1 sm:hidden")}
             </div>
-            {t.status === "pendiente" ? (
-              // Los pendientes no suman al saldo: se dice y se pueden completar con un toque
-              <button
-                type="button"
-                title="Aún no suma a tus saldos. Toca para marcarlo como completado."
-                aria-label={`${t.description}: pendiente, aún no suma a tus saldos. Marcar como completado`}
-                onClick={async () => {
-                  await completarPendiente(t, { insert, remove });
-                  toast("Movimiento completado: ya suma a tus saldos.");
-                }}
-                className="focus-ring shrink-0 cursor-pointer rounded-full"
-              >
-                <Badge tone="warn">Pendiente · completar</Badge>
-              </button>
-            ) : null}
+            {pendiente("max-sm:hidden")}
             <p
               className={cn(
                 "num shrink-0 text-right text-[14.5px] font-medium",
@@ -659,11 +553,13 @@ export function ListaMovimientos({ rows, onQuitar, onAsignar }: { rows: Transact
                 <Unlink size={16} />
               </Button>
             ) : null}
-            <RowActions
-              label={t.description}
-              onEdit={() => open({ kind: "transaction", record: t })}
-              onDelete={() => del("transactions", t.id, "¿Eliminar este movimiento?", `${t.description} · ${formatCOP(t.amount)}`)}
-            />
+            <div className={cn("shrink-0", completo && "max-sm:hidden")}>
+              <RowActions
+                label={t.description}
+                onEdit={() => open({ kind: "transaction", record: t })}
+                onDelete={() => del("transactions", t.id, "¿Eliminar este movimiento?", `${t.description} · ${formatCOP(t.amount)}`)}
+              />
+            </div>
             </div>
             </Deslizable>
           </li>

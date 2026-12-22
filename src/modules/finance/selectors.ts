@@ -132,15 +132,17 @@ export function savingsSummary(goals: SavingsGoal[]) {
 }
 
 /** Gastos agrupados por categoría en un rango. */
-export function expensesByCategory(txs: Transaction[], from: string, to: string) {
+export function totalsByCategory(txs: Transaction[], type: "gasto" | "ingreso", from: string, to: string) {
   const map = new Map<string, number>();
   for (const t of txs) {
-    if (t.type !== "gasto" || !counts(t) || t.date < from || t.date > to) continue;
+    if (t.type !== type || !counts(t) || t.date < from || t.date > to) continue;
     const k = t.category ?? "Sin categoría";
     map.set(k, (map.get(k) ?? 0) + t.amount);
   }
   return [...map.entries()].map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value);
 }
+
+export const expensesByCategory = (txs: Transaction[], from: string, to: string) => totalsByCategory(txs, "gasto", from, to);
 
 /** Distribución neutral: para mí / para otras personas / compartido. */
 export function expensesByBeneficiary(txs: Transaction[], from: string, to: string) {
