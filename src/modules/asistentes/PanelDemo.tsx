@@ -86,6 +86,10 @@ export function PanelDemo() {
             </button>
           </div>
 
+          <a href="/acceso" className="focus-ring mb-4 flex h-11 items-center justify-center rounded-full bg-fg px-4 text-[13.5px] font-medium text-on-fg hover:bg-fg/85">
+            Ver inicio de sesión (prototipo)
+          </a>
+
           <p className="mb-2 text-[12.5px] text-muted">Ánimo de cada asistente</p>
           <div className="mb-2">
             <Select aria-label="Ánimo de todos" value="auto" onChange={(e) => todos(e.target.value)}>
