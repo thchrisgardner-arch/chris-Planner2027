@@ -8,6 +8,8 @@
 #      una ejecución manual con «Subir a TestFlight» marcado.
 #    · Si no sube, deja el .ipa firmado como artefacto del flujo.
 #
+# Etiquetas: v1.2.3 lanza las tres apps; ios-v1.2.3 lanza SOLO esta y agrega el .ipa a la versión v1.2.3 ya publicada.
+#
 # Versión: la de la etiqueta (v1.2.3 → 1.2.3) o la que escribas al lanzarlo a mano. Número de build: automático
 # (el número de ejecución de este flujo + BUILD_BASE), siempre creciente.
 #
@@ -36,7 +38,7 @@ on:
         type: boolean
         default: false
   push:
-    tags: ["v*"]
+    tags: ["v*", "ios-v*"]
 
 permissions:
   contents: write  # para publicar el .ipa de prueba en la versión (Release) cuando es una etiqueta
@@ -51,7 +53,8 @@ env:
 
 jobs:
   ios:
-    runs-on: macos-26
+    # Mac Intel: los Mac arm64 (macos-26) de GitHub se quedan sin cupo y cancelan la compilación a los 15 min
+    runs-on: macos-26-intel
     timeout-minutes: 60
     env:
       NEXT_PUBLIC_SUPABASE_URL: ${{ vars.NEXT_PUBLIC_SUPABASE_URL || 'https://ycogtehtkvlkxuszgqtc.supabase.co' }}
@@ -80,7 +83,7 @@ jobs:
           CUENTA_ACTIVA: ${{ vars.APPLE_CUENTA_ACTIVA }}
           TIENE_LLAVE: ${{ secrets.APPSTORE_API_KEY_P8 != '' && secrets.APPSTORE_API_KEY_ID != '' && secrets.APPSTORE_API_ISSUER_ID != '' && secrets.APPLE_TEAM_ID != '' }}
         run: |
-          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#v}"; else VERSION="$VERSION_MANUAL"; fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then VERSION="${GITHUB_REF_NAME#ios-}"; VERSION="${VERSION#v}"; else VERSION="$VERSION_MANUAL"; fi
           if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+(\.[0-9]+)?$'; then
             echo "::error::Versión no válida: «$VERSION». Usa números como 1.0.0 (etiqueta v1.0.0)."; exit 1
           fi
@@ -143,7 +146,8 @@ jobs:
       - if: steps.version.outputs.firmar != 'true' && github.ref_type == 'tag'
         uses: softprops/action-gh-release@v2
         with:
-          name: Poku Poku ${{ github.ref_name }}
+          tag_name: v${{ steps.version.outputs.version }}
+          name: Poku Poku v${{ steps.version.outputs.version }}
           files: ${{ runner.temp }}/ipa/PokuPoku-*-iPhone-sin-firmar.ipa
           fail_on_unmatched_files: true
 
